@@ -34,6 +34,7 @@ export interface Project {
   stack: string[];
   cover: ImageAsset;
   links: ProjectLink[];
+  /** Featured projects are the case studies shown in Selected work. */
   featured: boolean;
   status: ProjectStatus;
   year?: number;
@@ -45,9 +46,11 @@ export interface Capability {
   skills: string[];
 }
 
-export interface Stat {
-  value: string;
-  label: string;
+export interface PhoneNumber {
+  /** Human-readable form shown on the page. */
+  display: string;
+  /** E.164 form for `tel:` links. */
+  tel: string;
 }
 
 export interface Profile {
@@ -55,13 +58,16 @@ export interface Profile {
   shortName: string;
   handle: string;
   role: string;
+  /** The line under the name in the hero. */
+  tagline: string;
+  availability: string;
   location: string;
   email: string;
+  phone: PhoneNumber;
   /** Used for metadata and link previews. */
   description: string;
   portrait: ImageAsset;
   bio: string[];
-  stats: Stat[];
   capabilities: Capability[];
   socials: Link[];
 }

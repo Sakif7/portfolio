@@ -8,9 +8,8 @@ export default function HomePage() {
         <h1 className="font-display text-5xl font-extrabold tracking-tight [font-stretch:125%] sm:text-7xl">
           {profile.name}
         </h1>
-        <p className="mt-4 text-lg text-muted">
-          {profile.role} in {profile.location}. The new site is being built.
-        </p>
+        <p className="mt-4 text-lg">{profile.tagline}</p>
+        <p className="mt-2 text-muted">{profile.availability}</p>
       </div>
     </main>
   );

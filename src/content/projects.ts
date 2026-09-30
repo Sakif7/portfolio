@@ -74,7 +74,7 @@ export const projects: Project[] = [
       height: 1165,
     },
     links: [{ kind: "live", url: "https://model-showcase-sigma.vercel.app" }],
-    featured: true,
+    featured: false,
     status: "live",
   },
   {
