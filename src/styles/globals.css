@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Design tokens. Proposed "viewport" palette: neutral studio greys so the work
+ * supplies the color, plus one selection color for interactive state.
+ */
+@theme {
+  --color-void: #2a2c30;
+  --color-viewport: #3a3d42;
+  --color-grid: #4a4e54;
+  --color-paper: #e8e9eb;
+  --color-muted: #a9aeb5;
+  --color-clay: #b9b4ac;
+  --color-select: #ff9e2c;
+  --color-axis-x: #e5484d;
+  --color-axis-y: #7ec243;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
 }
 
+/* next/font sets these variables on <html>, so reference them inline. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-hubot-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-mona-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background-color: var(--color-viewport);
+    color: var(--color-paper);
+    color-scheme: dark;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply font-sans antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-select);
+    color: var(--color-void);
+  }
 }
