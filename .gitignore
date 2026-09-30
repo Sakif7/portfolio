@@ -47,3 +47,6 @@ CLAUDE.local.md
 AGENTS.md
 .claude/
 .docs/
+
+# Playwright MCP screenshots and logs
+.playwright-mcp/
