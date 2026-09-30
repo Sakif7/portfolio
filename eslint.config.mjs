@@ -6,6 +6,25 @@ import prettier from "eslint-config-prettier/flat";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Content goes through the getters in src/lib/content.ts, so the seed data
+  // can be swapped for the CMS without touching components.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/content.ts", "src/content/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/content", "@/content/*"],
+              message: "Read content through the getters in @/lib/content.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Turns off stylistic rules that would fight Prettier. Keep last.
   prettier,
   // Override default ignores of eslint-config-next.

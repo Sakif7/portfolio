@@ -1,7 +1,9 @@
-import { profile } from "@/content/profile";
+import { getProfile } from "@/lib/content";
 
 // Placeholder until the home page is built.
-export default function HomePage() {
+export default async function HomePage() {
+  const profile = await getProfile();
+
   return (
     <main className="grid min-h-svh items-center px-page">
       <div className="mx-auto w-full max-w-content">

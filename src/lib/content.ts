@@ -1,0 +1,46 @@
+import "server-only";
+
+import { cache } from "react";
+
+import { profile } from "@/content/profile";
+import { projects } from "@/content/projects";
+import type { Profile, Project, ProjectCategory } from "@/content/types";
+
+// The one way components read content. These return the typed seed data for
+// now and will query Payload later without changing their signatures.
+// cache() dedupes calls within a render, e.g. generateMetadata plus the page.
+
+export type {
+  Capability,
+  ImageAsset,
+  Link,
+  PhoneNumber,
+  Profile,
+  Project,
+  ProjectCategory,
+  ProjectLink,
+  ProjectStatus,
+} from "@/content/types";
+
+export const getProfile = cache(async (): Promise<Profile> => profile);
+
+export const getProjects = cache(async (): Promise<Project[]> => projects);
+
+/** The case studies shown in Selected work, in order. */
+export const getFeaturedProjects = cache(async (): Promise<Project[]> =>
+  projects.filter((p) => p.featured),
+);
+
+export const getProjectsByCategory = cache(
+  async (category: ProjectCategory): Promise<Project[]> =>
+    projects.filter((p) => p.category === category),
+);
+
+export const getProject = cache(
+  async (slug: string): Promise<Project | undefined> =>
+    projects.find((p) => p.slug === slug),
+);
+
+export const getProjectSlugs = cache(async (): Promise<string[]> =>
+  projects.map((p) => p.slug),
+);
