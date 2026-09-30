@@ -2,21 +2,23 @@
 
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { getGPUTier } from "detect-gpu";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { AgXToneMapping } from "three";
 
 import { useScene } from "@/stores/scene";
 import { useViewport, type QualityTier } from "@/stores/viewport";
 
-import { forcedTier, TIERS } from "./quality";
+import { TIERS } from "./quality";
 import { ViewRenderer } from "./view-renderer";
 import { DefaultCubeView } from "./views/default-cube-view";
 
 type DrawTier = Exclude<QualityTier, 0>;
 
-/** The persistent canvas: fixed behind the page, mounted once, never remounted. */
-export function Scene() {
+/**
+ * The persistent canvas: fixed behind the page, mounted once, never remounted.
+ * `ceiling` is the detected tier the performance monitor can climb back to.
+ */
+export function Scene({ ceiling }: { ceiling: DrawTier }) {
   const quality = useViewport((s) => s.quality);
   const setQuality = useViewport((s) => s.setQuality);
   const setStatus = useScene((s) => s.setStatus);
@@ -26,27 +28,12 @@ export function Scene() {
     () => document.visibilityState === "visible",
     () => true,
   );
-  // The detected tier is the ceiling the performance monitor can climb back to.
-  const [ceiling, setCeiling] = useState<DrawTier | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    detectTier().then((tier) => {
-      if (cancelled) return;
-      setQuality(tier);
-      if (tier === 0) {
-        setStatus("posters");
-        return;
-      }
-      setCeiling(tier);
-      setStatus("ready");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [setQuality, setStatus]);
+    setStatus("ready");
+  }, [setStatus]);
 
-  if (ceiling === null || quality === 0) return null;
+  if (quality === 0) return null;
   const settings = TIERS[quality];
   const active = anyVisible && pageVisible;
 
@@ -82,18 +69,4 @@ export function Scene() {
 function subscribeVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
   return () => document.removeEventListener("visibilitychange", onChange);
-}
-
-async function detectTier(): Promise<QualityTier> {
-  const forced = forcedTier();
-  if (forced !== null) return forced;
-  try {
-    // Benchmarks are copied into public/ on install, so no CDN request.
-    const gpu = await getGPUTier({ benchmarksURL: "/gpu-benchmarks" });
-    if (gpu.type === "WEBGL_UNSUPPORTED" || gpu.type === "BLOCKLISTED")
-      return 0;
-    return Math.max(1, gpu.tier) as QualityTier;
-  } catch {
-    return 1;
-  }
 }

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { useScene } from "@/stores/scene";
-import { useViewport } from "@/stores/viewport";
+import { useViewport, type QualityTier } from "@/stores/viewport";
 
 import { forcedTier } from "./quality";
 
@@ -13,32 +13,59 @@ const Scene = dynamic(() => import("./scene").then((m) => m.Scene), {
   ssr: false,
 });
 
+type DrawTier = Exclude<QualityTier, 0>;
+
 /**
- * Mounts the persistent WebGL canvas once the page is idle, or switches every
- * scene anchor to its poster when WebGL can't or shouldn't run.
+ * Mounts the persistent WebGL canvas once the page has loaded and gone idle,
+ * so the 3D never competes with the first paint. The GPU is checked first;
+ * when it gets posters, the 3D chunk is never downloaded.
  */
 export function SceneLoader() {
-  const [load, setLoad] = useState(false);
+  const [ceiling, setCeiling] = useState<DrawTier | null>(null);
   const setStatus = useScene((s) => s.setStatus);
   const setQuality = useViewport((s) => s.setQuality);
 
   useEffect(() => {
-    const forced = forcedTier();
-    if (forced === 0 || (forced === null && !canRunWebGL())) {
+    let cancelled = false;
+    const posters = () => {
       setQuality(0);
       setStatus("posters");
+    };
+    const start = async () => {
+      const { detectTier } = await import("./detect-tier");
+      const tier = await detectTier();
+      if (cancelled) return;
+      if (tier === 0) return posters();
+      setQuality(tier);
+      setCeiling(tier);
+    };
+
+    if (forcedTier() === 0 || !canRunWebGL()) {
+      posters();
       return;
     }
-    const start = () => setLoad(true);
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(start, { timeout: 2000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = setTimeout(start, 200);
-    return () => clearTimeout(timer);
+    let cancelIdle = () => {};
+    const whenIdle = () => {
+      if ("requestIdleCallback" in window) {
+        const id = window.requestIdleCallback(start, { timeout: 3000 });
+        cancelIdle = () => window.cancelIdleCallback(id);
+      } else {
+        // Safari has no requestIdleCallback.
+        const id = setTimeout(start, 200);
+        cancelIdle = () => clearTimeout(id);
+      }
+    };
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", whenIdle);
+      cancelIdle();
+    };
   }, [setQuality, setStatus]);
 
-  return load ? <Scene /> : null;
+  return ceiling === null ? null : <Scene ceiling={ceiling} />;
 }
 
 function canRunWebGL() {
