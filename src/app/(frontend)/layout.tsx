@@ -31,6 +31,15 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${profile.name}`,
     },
     description: profile.description,
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      siteName: profile.name,
+      locale: "en",
+      url: "/",
+    },
+    // The image comes from opengraph-image.tsx; this makes it large on X.
+    twitter: { card: "summary_large_image" },
   };
 }
 

@@ -1,5 +1,6 @@
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
-import { getProfile } from "@/lib/content";
+import { env } from "@/env";
+import { getProfile, type Profile } from "@/lib/content";
 
 // Placeholder until the home page is built.
 export default async function HomePage() {
@@ -7,6 +8,7 @@ export default async function HomePage() {
 
   return (
     <section className="grid min-h-svh items-center px-page pt-16 md:pt-20">
+      <PersonJsonLd profile={profile} />
       <div className="mx-auto grid w-full max-w-content items-center gap-gutter lg:grid-cols-12">
         <SceneAnchor
           id="hero"
@@ -21,5 +23,40 @@ export default async function HomePage() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** schema.org Person, so search engines know whose site this is. */
+function PersonJsonLd({ profile }: { profile: Profile }) {
+  const site = env.NEXT_PUBLIC_SITE_URL;
+  const [city, country] = profile.location.split(", ");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: profile.name,
+    alternateName: profile.shortName,
+    url: site,
+    image: new URL(profile.portrait.src, site).toString(),
+    jobTitle: profile.role,
+    description: profile.description,
+    email: `mailto:${profile.email}`,
+    telephone: profile.phone.tel,
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: city,
+      addressCountry: country,
+    },
+    knowsAbout: profile.capabilities.flatMap((c) => c.skills),
+    sameAs: profile.socials.map((s) => s.url),
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      // Escape "<" so no string in the data can close the script tag.
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+      }}
+    />
   );
 }
