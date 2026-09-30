@@ -6,7 +6,7 @@ export default async function HomePage() {
   const profile = await getProfile();
 
   return (
-    <main className="grid min-h-svh items-center px-page">
+    <section className="grid min-h-svh items-center px-page pt-16 md:pt-20">
       <div className="mx-auto grid w-full max-w-content items-center gap-gutter lg:grid-cols-12">
         <SceneAnchor
           id="hero"
@@ -20,6 +20,6 @@ export default async function HomePage() {
           <p className="mt-2 text-meta text-muted">{profile.availability}</p>
         </div>
       </div>
-    </main>
+    </section>
   );
 }

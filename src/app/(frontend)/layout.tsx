@@ -3,6 +3,8 @@ import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
 import { SceneLoader } from "@/components/canvas/scene-loader";
 import { Providers } from "@/components/layout/providers";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
 import { env } from "@/env";
 import { getProfile } from "@/lib/content";
 import "lenis/dist/lenis.css";
@@ -41,9 +43,19 @@ export default function FrontendLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
       <body>
+        <a
+          href="#main"
+          className="sr-only z-20 rounded-control bg-void px-4 py-3 text-meta focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3"
+        >
+          Skip to content
+        </a>
         <Providers>
           <SceneLoader />
-          {children}
+          <SiteHeader />
+          <main id="main" tabIndex={-1} className="outline-none">
+            {children}
+          </main>
+          <SiteFooter />
         </Providers>
       </body>
     </html>
