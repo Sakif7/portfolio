@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
+import { SceneLoader } from "@/components/canvas/scene-loader";
 import { Providers } from "@/components/layout/providers";
 import { env } from "@/env";
 import { getProfile } from "@/lib/content";
@@ -40,7 +41,10 @@ export default function FrontendLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <SceneLoader />
+          {children}
+        </Providers>
       </body>
     </html>
   );

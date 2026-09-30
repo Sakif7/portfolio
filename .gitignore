@@ -50,3 +50,6 @@ AGENTS.md
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
+
+# GPU benchmark data, copied from detect-gpu on install (scripts/copy-gpu-benchmarks.mjs)
+/public/gpu-benchmarks/
