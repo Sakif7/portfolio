@@ -103,4 +103,16 @@
     background-color: var(--color-select);
     color: var(--color-void);
   }
+
+  /* Safety net for reduced motion: CSS transitions and animations end
+     instantly. JS motion checks useReducedMotion() itself. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

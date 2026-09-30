@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
+import { Providers } from "@/components/layout/providers";
 import { env } from "@/env";
 import { getProfile } from "@/lib/content";
+import "lenis/dist/lenis.css";
 import "@/styles/globals.css";
 
 const hubotSans = Hubot_Sans({
@@ -37,7 +39,9 @@ export const viewport: Viewport = {
 export default function FrontendLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
