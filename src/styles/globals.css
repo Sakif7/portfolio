@@ -1,19 +1,59 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Proposed "viewport" palette: neutral studio greys so the work
- * supplies the color, plus one selection color for interactive state.
+ * Design tokens. Only these exist: Tailwind's default palette, type scale,
+ * radii and shadows are reset so nothing drifts off the system.
  */
 @theme {
-  --color-void: #2a2c30;
-  --color-viewport: #3a3d42;
-  --color-grid: #4a4e54;
-  --color-paper: #e8e9eb;
-  --color-muted: #a9aeb5;
-  --color-clay: #b9b4ac;
-  --color-select: #ff9e2c;
-  --color-axis-x: #e5484d;
+  /* Neutral studio greys, so the work supplies the color. Contrast is on viewport. */
+  --color-*: initial;
+  --color-void: #2a2c30; /* deepest surface: footer, contact, panels, 3D fog */
+  --color-viewport: #3a3d42; /* page background */
+  --color-grid: #4a4e54; /* dividers and grid lines; structure only (1.3:1) */
+  --color-edge: #858b93; /* control borders (3.2:1) */
+  --color-paper: #e8e9eb; /* primary text (9:1) */
+  --color-muted: #a9aeb5; /* secondary text (4.9:1), never below 14px */
+  --color-clay: #b9b4ac; /* solid-mode clay */
+  --color-select: #ff9e2c; /* selected, active and focused only (5.3:1) */
+  --color-error: #ff8a80; /* form errors (4.8:1) */
+  --color-axis-x: #e5484d; /* axis lines and the gizmo only */
   --color-axis-y: #7ec243;
+  --color-axis-z: #5b9cf5;
+
+  /* Type scale: one token per role, with its line height, tracking and weight. */
+  --text-*: initial;
+  --text-display: clamp(3.5rem, 1rem + 10vw, 11rem);
+  --text-display--line-height: 0.9;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 800;
+  --text-title: clamp(2.5rem, 1rem + 5vw, 5.5rem);
+  --text-title--line-height: 1;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 700;
+  --text-heading: clamp(1.75rem, 1rem + 2.5vw, 3rem);
+  --text-heading--line-height: 1.1;
+  --text-heading--letter-spacing: -0.015em;
+  --text-heading--font-weight: 700;
+  --text-lead: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  --text-lead--line-height: 1.45;
+  --text-body: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
+  --text-body--line-height: 1.6;
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.5;
+  --text-meta--letter-spacing: 0.005em;
+  --text-meta--font-weight: 500;
+
+  /* Layout: page margin, column gutter, the silence between sections. */
+  --spacing-page: clamp(1rem, 4vw, 4rem);
+  --spacing-gutter: clamp(0.75rem, 1.5vw, 1.5rem);
+  --spacing-section: clamp(6rem, 12vw, 12.5rem);
+  --container-content: 100rem;
+
+  /* Shape: media stays square, controls get 6px, toggles use rounded-full.
+     No shadows on UI; the 3D scene has real ones. */
+  --radius-*: initial;
+  --radius-control: 6px;
+  --shadow-*: initial;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
@@ -26,14 +66,37 @@
 }
 
 @layer base {
+  /* Motion durations, mirrored in src/lib/motion.ts. Use as duration-(--duration-fast). */
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 160ms;
+    --duration-base: 320ms;
+    --duration-slow: 640ms;
+    --duration-scene: 1200ms;
+  }
+
   html {
     background-color: var(--color-viewport);
     color: var(--color-paper);
     color-scheme: dark;
+    scrollbar-color: var(--color-grid) transparent;
   }
 
   body {
-    @apply font-sans antialiased;
+    @apply font-sans text-body antialiased;
+  }
+
+  /* Even heading lines; no single-word last lines in running text. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  figcaption {
+    text-wrap: pretty;
   }
 
   ::selection {

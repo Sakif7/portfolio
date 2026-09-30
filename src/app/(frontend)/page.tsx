@@ -3,13 +3,13 @@ import { profile } from "@/content/profile";
 // Placeholder until the home page is built.
 export default function HomePage() {
   return (
-    <main className="grid min-h-svh place-items-center p-6">
-      <div className="max-w-2xl">
-        <h1 className="font-display text-5xl font-extrabold tracking-tight [font-stretch:125%] sm:text-7xl">
+    <main className="grid min-h-svh items-center px-page">
+      <div className="mx-auto w-full max-w-content">
+        <h1 className="font-display text-display font-stretch-125%">
           {profile.name}
         </h1>
-        <p className="mt-4 text-lg">{profile.tagline}</p>
-        <p className="mt-2 text-muted">{profile.availability}</p>
+        <p className="mt-6 max-w-prose text-lead">{profile.tagline}</p>
+        <p className="mt-2 text-meta text-muted">{profile.availability}</p>
       </div>
     </main>
   );
