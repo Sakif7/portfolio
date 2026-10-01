@@ -1,5 +1,6 @@
 import type { Profile } from "./types";
 
+// From Sakif's CV (September 2026) and his answers on 2026-10-01.
 export const profile: Profile = {
   name: "Saadman Sakif",
   shortName: "Sakif",
@@ -7,54 +8,125 @@ export const profile: Profile = {
   role: "Software and game developer",
   tagline: "Software and game developer. I also make the 3D.",
   availability: "Available for freelance projects and full-time roles.",
-  location: "Chittagong, Bangladesh",
+  location: "Chattogram, Bangladesh",
   email: "saadmansakif7@gmail.com",
-  phone: { display: "+880 1837-574124", tel: "+8801837574124" },
+  phones: [
+    { label: "Bangladesh", display: "+880 1837 574124", tel: "+8801837574124" },
+    { label: "UK", display: "+44 7342 135842", tel: "+447342135842" },
+  ],
   description:
-    "Saadman Sakif is a software and game developer in Chittagong, Bangladesh. He builds web apps and games, and models the 3D for them in Blender.",
+    "Saadman Sakif is a software and game developer in Chattogram, Bangladesh. He builds web apps and games, and models the 3D for them in Blender.",
   portrait: {
     src: "/images/about/portrait.webp",
     alt: "Sakif sitting on a wooden bench by a lake, looking at his phone",
     width: 1200,
     height: 1600,
   },
-  // Copy from the old site, kept verbatim until it is rewritten.
   bio: [
-    "I'm a passionate software developer with a deep love for creating robust, scalable applications and immersive gaming experiences. With expertise in multiple programming languages and frameworks, I build solutions that combine technical excellence with creative problem-solving.",
-    "I build enterprise solutions using PHP, Laravel, .Net, React, and Python, with a focus on Next.js. In my free time, I create engaging games with Unity and C#.",
+    "I started programming by tinkering on my own. Since 2022, most of my work has been in health tech. I founded Zenhcare, where our team of 18 builds a hospital management system that covers everything from the wards and theatre to the lab, pharmacy and billing, and Telimedo, a white-label telemedicine platform. I'm also CTO at Spiber Med, and before that I spent two and a half years as a senior developer at Phoenix Occupational Health in the UK.",
+    "People usually come to me for the architecture and the hard technical calls, for turning a loose idea into a product, and for keeping releases going out with tests and CI behind them. Outside of that I make games in Unity and C# and model in Blender, and lately I've been bringing real-time 3D to the web, which is what this site runs on. Right now I'm also working on Telimedo's mobile app and on applied AI, which I've kept up since my MSc in Artificial Intelligence and Data Science at Keele.",
   ],
+  experience: [
+    {
+      role: "Director and CTO",
+      organization: "Spiber Med",
+      location: "Dhaka, Bangladesh",
+      start: "2026-06",
+      summary:
+        "Built and shipped the platform behind its five business lines, in English, Bangla and Japanese.",
+    },
+    {
+      role: "Founder and CEO",
+      organization: "Zenhcare",
+      location: "Chattogram, Bangladesh",
+      start: "2025-09",
+      summary:
+        "Lead a team of 18 building a multi-tenant hospital management system and Telimedo, a white-label telemedicine platform.",
+    },
+    {
+      role: "Senior Software Developer",
+      organization: "Phoenix Occupational Health",
+      location: "Stoke-on-Trent, UK",
+      start: "2022-11",
+      end: "2025-05",
+      summary:
+        "Built the in-house and CRM applications in PHP and Laravel, and led the migration off the legacy systems.",
+    },
+    {
+      role: "Software Engineer",
+      organization: "Pacific Jeans",
+      location: "Chattogram, Bangladesh",
+      start: "2020-09",
+      end: "2021-10",
+      summary:
+        "Full-stack developer and database analyst, on Oracle databases and internal .NET MVC applications.",
+    },
+  ],
+  education: [
+    {
+      degree: "MSc Artificial Intelligence and Data Science",
+      institution: "Keele University, UK",
+      start: "2021-09",
+      end: "2022-10",
+      note: "Distinction",
+    },
+    {
+      degree: "BSc Computer Science and Engineering",
+      institution: "Chittagong Independent University",
+      start: "2014-10",
+      end: "2019-01",
+    },
+  ],
+  awards: [
+    {
+      title: "NASA Space Apps Challenge, regional winner and global nominee",
+      year: 2016,
+      detail: "With Project Jade",
+      url: "https://2016.spaceappschallenge.org/challenges/earth/aircheck/projects/project-jade",
+    },
+  ],
+  resume: { src: "/Saadman_Sakif_CV.pdf", label: "CV (PDF)" },
   capabilities: [
     {
       name: "Software",
       skills: [
-        "React",
-        "Next.js",
+        "PHP and Laravel",
+        "C# and .NET",
         "TypeScript",
-        "Node.js",
-        "Express",
-        "PHP / Laravel",
-        ".NET",
+        "Next.js and React",
+        "Node.js and Express",
+        "Svelte",
+        "React Native and Expo",
+        "Electron",
         "Python",
-        "PostgreSQL",
-        "Supabase",
-        "React Native / Expo",
       ],
     },
     {
-      name: "Games and 3D",
+      name: "Data and delivery",
       skills: [
-        "Unity",
-        "C#",
-        "Three.js",
-        "Blender",
-        "Shader programming",
-        "Game design",
-        "OpenCV",
+        "MySQL",
+        "MSSQL",
+        "Oracle",
+        "PostgreSQL",
+        "MongoDB",
+        "AWS",
+        "Docker",
+        "Linux servers",
+        "GitHub Actions",
+        "Vitest and Playwright",
       ],
     },
     {
-      name: "Tools",
-      skills: ["Git", "Docker", "AWS", "Figma", "Jira"],
+      name: "Games, 3D and AI",
+      skills: [
+        "Unity and C#",
+        "Game AI and pathfinding",
+        "Blender",
+        "Three.js",
+        "React Three Fiber",
+        "OpenCV",
+        "Machine learning in Python",
+      ],
     },
   ],
   socials: [

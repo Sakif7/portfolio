@@ -19,7 +19,7 @@ export const projects: Project[] = [
       height: 1298,
     },
     links: [{ kind: "live", url: "https://crown-capture.vercel.app/" }],
-    featured: true,
+    featured: false,
     status: "live",
   },
   {
@@ -38,7 +38,7 @@ export const projects: Project[] = [
       height: 1297,
     },
     links: [{ kind: "live", url: "https://visualite.vercel.app/" }],
-    featured: true,
+    featured: false,
     status: "live",
   },
   {
@@ -57,7 +57,7 @@ export const projects: Project[] = [
       height: 960,
     },
     links: [{ kind: "video", url: "https://youtu.be/xhTgTIPRL_w" }],
-    featured: true,
+    featured: false,
     status: "live",
   },
   {
@@ -106,17 +106,20 @@ export const projects: Project[] = [
     title: "Market Watch Lite",
     category: "web",
     summary:
-      "Lightweight crypto dashboard with real-time prices and market data.",
+      "Crypto dashboard with live prices, charts and AI analysis of candlestick patterns.",
     description:
-      "A lightweight cryptocurrency dashboard providing real-time price tracking and market data. Developed with Next.js, it offers a clean and simple interface for monitoring the volatile crypto market, helping users stay informed with up-to-the-minute information.",
-    stack: ["Next.js", "React", "TypeScript"],
+      "Tracks cryptocurrency prices in real time with interactive charts. Ask about a candle and it sends the chart data, with recent news from CryptoCompare as context, to Google's Gemini for an analysis.",
+    stack: ["Next.js", "TanStack Query", "lightweight-charts", "Gemini API"],
     cover: {
       src: "/images/projects/market-watch-lite.webp",
       alt: "Screenshot of the Market Watch Lite dashboard",
       width: 2560,
       height: 1310,
     },
-    links: [{ kind: "live", url: "https://market-watch-lite.vercel.app/" }],
+    links: [
+      { kind: "live", url: "https://market-watch-lite.vercel.app/" },
+      { kind: "repo", url: "https://github.com/Soundreaver/MarketWatchLite" },
+    ],
     featured: false,
     status: "live",
   },
@@ -236,5 +239,99 @@ export const projects: Project[] = [
     links: [],
     featured: false,
     status: "live",
+  },
+  {
+    slug: "zenhousing",
+    title: "Zenhousing",
+    category: "web",
+    summary:
+      "Condo and tenant management for small landlords, condo boards and property managers.",
+    description:
+      "Leases, rent collection, maintenance requests and a tenant portal in one place, with payments through Stripe.",
+    stack: ["Next.js", "Supabase", "Drizzle", "Stripe"],
+    links: [],
+    featured: false,
+    status: "in-progress",
+  },
+  {
+    slug: "pagecraft",
+    title: "PageCraft",
+    category: "web",
+    summary: "Drag-and-drop website builder with a built-in code editor.",
+    description:
+      "Drag blocks onto a canvas to build a page, with a Monaco code editor alongside.",
+    stack: ["Next.js", "dnd-kit", "Zustand", "Monaco Editor"],
+    links: [
+      { kind: "live", url: "https://page-craft-two.vercel.app" },
+      { kind: "repo", url: "https://github.com/Soundreaver/PageCraft" },
+    ],
+    featured: false,
+    status: "live",
+  },
+  {
+    slug: "rubiks-cube-solver",
+    title: "Rubik's Cube Solver",
+    category: "web",
+    summary:
+      "A 3D Rubik's cube in the browser that solves itself and lists the moves.",
+    description:
+      "Turn the cube yourself, or run a solving algorithm and follow the moves it lists.",
+    stack: ["Next.js", "React Three Fiber", "Three.js", "Zustand"],
+    links: [{ kind: "repo", url: "https://github.com/Soundreaver/RubixAI" }],
+    featured: false,
+    status: "live",
+  },
+  // Client work below: generic titles, never the client's name.
+  {
+    slug: "ai-consultancy-site",
+    title: "AI consultancy site",
+    category: "web",
+    summary:
+      "Marketing site for an AI consultancy, with interactive 3D hero sections and a blog.",
+    description:
+      "A site for a firm that builds AI products and SaaS, with WebGL hero scenes and a blog.",
+    stack: ["Next.js", "React Three Fiber", "GSAP", "Supabase"],
+    links: [{ kind: "live", url: "https://synqlabs.vercel.app" }],
+    featured: false,
+    status: "live",
+  },
+  {
+    slug: "image-consultancy-site",
+    title: "Men's image consultancy site",
+    category: "web",
+    summary:
+      "Landing site for a men's image consultancy, with a contact form and a blog the owner edits.",
+    description:
+      "A luxury landing site with a contact form, plus a small CMS for the blog and gallery built on Supabase and a Tiptap editor.",
+    stack: ["Next.js", "Supabase", "Tiptap", "Tailwind CSS"],
+    links: [{ kind: "live", url: "https://www.theambitiousgent.com" }],
+    featured: false,
+    status: "live",
+  },
+  {
+    slug: "photographer-portfolio",
+    title: "Photographer's portfolio",
+    category: "web",
+    summary:
+      "Portfolio site for a photographer, with carousels and a contact form.",
+    description:
+      "Galleries in swipeable carousels and a contact form, for a working photographer.",
+    stack: ["Next.js", "Embla Carousel", "React Hook Form", "Tailwind CSS"],
+    links: [{ kind: "live", url: "https://riponbarua-portfolio.vercel.app" }],
+    featured: false,
+    status: "live",
+  },
+  {
+    slug: "wedding-site",
+    title: "Wedding site",
+    category: "web",
+    summary:
+      "A wedding website you scroll through, with a sliding-door intro and a timeline of the events.",
+    description:
+      "Built for my own wedding: a sliding-door intro, the events in order, and the venue and time for each.",
+    stack: ["Next.js", "Motion", "Lenis", "Tailwind CSS"],
+    links: [],
+    featured: false,
+    status: "in-progress",
   },
 ];

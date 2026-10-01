@@ -11,7 +11,11 @@ import type { Profile, Project, ProjectCategory } from "@/content/types";
 // cache() dedupes calls within a render, e.g. generateMetadata plus the page.
 
 export type {
+  Award,
   Capability,
+  EducationEntry,
+  ExperienceEntry,
+  FileAsset,
   ImageAsset,
   Link,
   PhoneNumber,

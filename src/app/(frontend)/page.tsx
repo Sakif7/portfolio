@@ -40,12 +40,20 @@ function PersonJsonLd({ profile }: { profile: Profile }) {
     jobTitle: profile.role,
     description: profile.description,
     email: `mailto:${profile.email}`,
-    telephone: profile.phone.tel,
+    telephone: profile.phones.map((p) => p.tel),
     address: {
       "@type": "PostalAddress",
       addressLocality: city,
       addressCountry: country,
     },
+    worksFor: profile.experience
+      .filter((e) => !e.end)
+      .map((e) => ({ "@type": "Organization", name: e.organization })),
+    alumniOf: profile.education.map((e) => ({
+      "@type": "CollegeOrUniversity",
+      name: e.institution,
+    })),
+    award: profile.awards.map((a) => `${a.title} (${a.year})`),
     knowsAbout: profile.capabilities.flatMap((c) => c.skills),
     sameAs: profile.socials.map((s) => s.url),
   };
