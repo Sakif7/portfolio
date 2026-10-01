@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
+import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
 import { Providers } from "@/components/layout/providers";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
+import { WorldDocument } from "@/components/layout/world-document";
 import { env } from "@/env";
 import { getProfile } from "@/lib/content";
 import "lenis/dist/lenis.css";
@@ -60,11 +61,17 @@ export default function FrontendLayout({ children }: LayoutProps<"/">) {
         </a>
         <Providers>
           <SceneLoader />
-          <SiteHeader />
-          <main id="main" tabIndex={-1} className="outline-none">
-            {children}
-          </main>
-          <SiteFooter />
+          {/* The world draws full screen into this, behind the page. */}
+          <SceneAnchor
+            id="world"
+            className="pointer-events-none fixed inset-0"
+          />
+          <WorldDocument>
+            <main id="main" tabIndex={-1} className="outline-none">
+              {children}
+            </main>
+            <SiteFooter />
+          </WorldDocument>
         </Providers>
       </body>
     </html>

@@ -3,22 +3,27 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
+import { useGame, type NoWorldReason } from "@/stores/game";
 import { useScene } from "@/stores/scene";
 import { useViewport, type QualityTier } from "@/stores/viewport";
 
+import { preloadFirstScene } from "./assets";
 import { forcedTier } from "./quality";
 
 // three.js, R3F and postprocessing live in this chunk, never in the first paint.
-const Scene = dynamic(() => import("./scene").then((m) => m.Scene), {
-  ssr: false,
-});
+const importScene = () => import("./scene").then((m) => m.Scene);
+const Scene = dynamic(importScene, { ssr: false });
 
 type DrawTier = Exclude<QualityTier, 0>;
 
+// The progress bar's split: the 3D code, then the first scene's files.
+const CODE_SHARE = 0.2;
+
 /**
- * Mounts the persistent WebGL canvas once the page has loaded and gone idle,
- * so the 3D never competes with the first paint. The GPU is checked first;
- * when it gets posters, the 3D chunk is never downloaded.
+ * Starts the world once the page has loaded, behind the loader panel: checks
+ * the GPU (a small chunk of its own), then downloads the 3D code and the first
+ * scene's files side by side and reports their progress. A device that can't
+ * run the world never downloads either; the panel offers the quick view.
  */
 export function SceneLoader() {
   const [ceiling, setCeiling] = useState<DrawTier | null>(null);
@@ -27,55 +32,70 @@ export function SceneLoader() {
 
   useEffect(() => {
     let cancelled = false;
-    const posters = () => {
+    const game = useGame.getState();
+    const noWorld = (reason: NoWorldReason) => {
       setQuality(0);
       setStatus("posters");
+      game.setNoWorld(reason);
     };
+
     const start = async () => {
       const { detectTier } = await import("./detect-tier");
       const tier = await detectTier();
       if (cancelled) return;
-      if (tier === 0) return posters();
+      if (tier === 0) return noWorld("gpu");
       setQuality(tier);
-      setCeiling(tier);
-    };
 
-    if (forcedTier() === 0 || !canRunWebGL()) {
-      posters();
-      return;
-    }
-    let cancelIdle = () => {};
-    const whenIdle = () => {
-      if ("requestIdleCallback" in window) {
-        const id = window.requestIdleCallback(start, { timeout: 3000 });
-        cancelIdle = () => window.cancelIdleCallback(id);
-      } else {
-        // Safari has no requestIdleCallback.
-        const id = setTimeout(start, 200);
-        cancelIdle = () => clearTimeout(id);
+      let code = 0;
+      let files = 0;
+      const report = () =>
+        game.setProgress(CODE_SHARE * code + (1 - CODE_SHARE) * files);
+      const scene = importScene().then(() => {
+        code = 1;
+        report();
+      });
+      const assets = preloadFirstScene((share) => {
+        files = share;
+        report();
+      });
+      setCeiling(tier);
+      try {
+        await Promise.all([scene, assets]);
+      } catch {
+        if (!cancelled) game.setPhase("failed");
       }
     };
-    if (document.readyState === "complete") whenIdle();
-    else window.addEventListener("load", whenIdle, { once: true });
+
+    const reason = blockedReason();
+    if (reason) {
+      noWorld(reason);
+      return;
+    }
+    if (document.readyState === "complete") void start();
+    else window.addEventListener("load", start, { once: true });
 
     return () => {
       cancelled = true;
-      window.removeEventListener("load", whenIdle);
-      cancelIdle();
+      window.removeEventListener("load", start);
     };
   }, [setQuality, setStatus]);
 
   return ceiling === null ? null : <Scene ceiling={ceiling} />;
 }
 
-function canRunWebGL() {
+/** Reasons known before any download: forced off, data saver, no WebGL 2. */
+function blockedReason(): NoWorldReason | null {
+  if (forcedTier() === 0) return "gpu";
   const connection = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection;
-  if (connection?.saveData) return false;
+  if (connection?.saveData) return "save-data";
   try {
-    return document.createElement("canvas").getContext("webgl2") !== null;
+    if (document.createElement("canvas").getContext("webgl2") === null) {
+      return "webgl";
+    }
   } catch {
-    return false;
+    return "webgl";
   }
+  return null;
 }
