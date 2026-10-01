@@ -1,7 +1,10 @@
 // The first playable scene's files. The sizes only weight the progress bar:
 // servers may compress responses, so Content-Length can't be trusted, but a
 // stream always yields the real file's bytes. Update them when assets change.
-export const FIRST_SCENE = [{ url: "/models/sakif.glb", bytes: 3_130_000 }];
+export const FIRST_SCENE = [
+  { url: "/models/sakif.glb", bytes: 3_130_000 },
+  { url: "/models/gate.glb", bytes: 80_000 },
+];
 
 const buffers = new Map<string, Promise<ArrayBuffer>>();
 

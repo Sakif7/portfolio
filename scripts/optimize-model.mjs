@@ -3,10 +3,10 @@
 //   node scripts/optimize-model.mjs <raw.glb> <name>
 //
 // Keyframes are merged where interpolation already covers them, textures become
-// WebP (lossless for flat-colour character maps, lossy for the rest), and the
-// result is quantized and meshopt-compressed. Meshes named in FLAT_SHADED lose
-// their normals and are welded: they render with flatShading, which computes
-// face normals in the shader, so the split per-face vertices aren't needed.
+// WebP, and the result is quantized and meshopt-compressed. Each asset below
+// says which meshes are flat shaded (they lose their normals and are welded:
+// flatShading computes face normals in the shader, so the split per-face
+// vertices aren't needed) and how its textures compress.
 import { statSync } from "node:fs";
 
 import { NodeIO } from "@gltf-transform/core";
@@ -26,7 +26,22 @@ import {
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 
-const FLAT_SHADED = new Set(["sakif"]);
+const ASSETS = {
+  sakif: {
+    flat: ["sakif"],
+    // Name patterns must not overlap, or a texture would be compressed twice.
+    textures: [
+      { pattern: /^sakif_/, resize: [2048, 2048], lossless: true },
+      // .+ keeps empty URIs (embedded images) out of this pattern
+      { pattern: /^(?!sakif_).+/, resize: [1024, 1024], quality: 85 },
+    ],
+  },
+  gate: {
+    flat: ["terrain", "water", "gate", "plaza", "nature"],
+    // The palette atlas stays lossless at 128 px: every face reads one texel.
+    textures: [{ pattern: /PixPal/, lossless: true }],
+  },
+};
 // Socket bones show or hide what they carry by switching scale between 1 and a
 // hidden value. Blender exports those keys as linear, which would grow a sword
 // over one frame instead of swapping it. The hidden value is 0.001 in Blender,
@@ -34,18 +49,15 @@ const FLAT_SHADED = new Set(["sakif"]);
 // matrix; it becomes exactly 0 here.
 const STEP_SCALE = /^cc_/;
 const HIDDEN_BELOW = 0.01;
-// Name patterns must not overlap, or a texture would be compressed twice.
-const TEXTURES = [
-  { pattern: /^sakif_/, resize: [2048, 2048], lossless: true },
-  // .+ keeps empty URIs (embedded images) out of this pattern
-  { pattern: /^(?!sakif_).+/, resize: [1024, 1024], quality: 85 },
-];
-
 const [input, name] = process.argv.slice(2);
-if (!input || !name) {
-  console.error("Usage: node scripts/optimize-model.mjs <raw.glb> <name>");
+const asset = ASSETS[name];
+if (!input || !asset) {
+  console.error(
+    `Usage: node scripts/optimize-model.mjs <raw.glb> <${Object.keys(ASSETS).join("|")}>`,
+  );
   process.exit(1);
 }
+const flat = new Set(asset.flat);
 const output = `public/models/${name}.glb`;
 
 await MeshoptDecoder.ready;
@@ -77,7 +89,7 @@ for (const animation of doc.getRoot().listAnimations()) {
   }
 }
 
-for (const { pattern, resize, lossless, quality } of TEXTURES) {
+for (const { pattern, resize, lossless, quality } of asset.textures) {
   await doc.transform(
     textureCompress({
       encoder: sharp,
@@ -91,7 +103,7 @@ for (const { pattern, resize, lossless, quality } of TEXTURES) {
 }
 
 for (const mesh of doc.getRoot().listMeshes()) {
-  if (!FLAT_SHADED.has(mesh.getName())) continue;
+  if (!flat.has(mesh.getName())) continue;
   for (const prim of mesh.listPrimitives()) {
     const normal = prim.getAttribute("NORMAL");
     if (!normal) continue;

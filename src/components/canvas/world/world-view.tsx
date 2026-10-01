@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
+import { Physics } from "@react-three/rapier";
 import { Component, Suspense, useEffect, useRef, type ReactNode } from "react";
 import type { Mesh } from "three";
 
@@ -10,6 +10,7 @@ import { isWorldOpen, useGame } from "@/stores/game";
 import { SceneView } from "../scene-view";
 import { Environment } from "./environment";
 import { FollowCamera } from "./follow-camera";
+import { GatePlaza } from "./gate-plaza";
 import { Player } from "./player";
 import { rig } from "./rig";
 
@@ -25,9 +26,7 @@ export function WorldView() {
       <WorldBoundary>
         <Suspense fallback={null}>
           <Physics paused={!open}>
-            <RigidBody type="fixed" colliders={false}>
-              <CuboidCollider args={[60, 0.5, 60]} position={[0, -0.5, 0]} />
-            </RigidBody>
+            <GatePlaza />
             <Player />
           </Physics>
           <ReadySignal />

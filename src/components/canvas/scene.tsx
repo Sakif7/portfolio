@@ -3,7 +3,7 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useSyncExternalStore } from "react";
-import { AgXToneMapping } from "three";
+import { NeutralToneMapping, PCFShadowMap } from "three";
 
 import { isWorldOpen, useGame } from "@/stores/game";
 import { useScene } from "@/stores/scene";
@@ -46,6 +46,10 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
       <Canvas
+        // Fixed at mount: the detected tier decides whether shadow maps exist.
+        shadows={
+          TIERS[ceiling].shadowMapSize > 0 ? { type: PCFShadowMap } : false
+        }
         dpr={[1, settings.dpr]}
         frameloop={active ? "always" : "demand"}
         gl={{
@@ -54,7 +58,8 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
           powerPreference: "high-performance",
         }}
         onCreated={({ gl }) => {
-          gl.toneMapping = AgXToneMapping;
+          // Tier 1 has no composer, so the renderer tone maps (see view-renderer).
+          gl.toneMapping = NeutralToneMapping;
         }}
       >
         <PerformanceMonitor

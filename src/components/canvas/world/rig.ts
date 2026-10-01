@@ -13,8 +13,9 @@ export const rig = {
   moveTarget: null as Vector3 | null,
 };
 
-/** Walkable radius around the gate, until the island has edges of its own. */
-export const BOUNDS = 24;
+/** The walkable circle over the gate and the plaza, until the island has edges. */
+// The south edge stops on the sand, short of the water (z = 9.9).
+export const BOUNDS = { x: 0, z: -8, radius: 17.5 };
 
 // Writers, so components never assign to module state themselves.
 
@@ -29,11 +30,20 @@ export function setMoveTarget(point: Vector3 | null) {
     return;
   }
   const target = (rig.moveTarget ??= new Vector3()).copy(point);
-  const reach = Math.hypot(target.x, target.z);
-  if (reach > BOUNDS) target.multiplyScalar(BOUNDS / reach);
+  clampToBounds(target);
 }
 
 /** Where the player is drawn this frame: the world position of their feet. */
 export function placePlayer(feet: Object3D) {
   feet.getWorldPosition(rig.player);
+}
+
+/** Pulls a point on the ground back inside the walkable circle. */
+export function clampToBounds(point: { x: number; z: number }) {
+  const dx = point.x - BOUNDS.x;
+  const dz = point.z - BOUNDS.z;
+  const reach = Math.hypot(dx, dz);
+  if (reach <= BOUNDS.radius) return;
+  point.x = BOUNDS.x + (dx * BOUNDS.radius) / reach;
+  point.z = BOUNDS.z + (dz * BOUNDS.radius) / reach;
 }

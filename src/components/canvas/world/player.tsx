@@ -33,7 +33,7 @@ import { nearestInteraction } from "@/lib/game/interactions";
 import { isWorldOpen, useGame } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
-import { BOUNDS, placePlayer, rig, setMoveTarget } from "./rig";
+import { clampToBounds, placePlayer, rig, setMoveTarget } from "./rig";
 
 export const SAKIF_URL = "/models/sakif.glb";
 
@@ -258,14 +258,13 @@ function step(
     z: motion.velocity.z * dt,
   });
   const moved = controller.computedMovement();
-  let nx = position.x + moved.x;
-  let nz = position.z + moved.z;
-  const reach = Math.hypot(nx, nz);
-  if (reach > BOUNDS) {
-    nx *= BOUNDS / reach;
-    nz *= BOUNDS / reach;
-  }
-  body.setNextKinematicTranslation({ x: nx, y: position.y + moved.y, z: nz });
+  const next = {
+    x: position.x + moved.x,
+    y: position.y + moved.y,
+    z: position.z + moved.z,
+  };
+  clampToBounds(next);
+  body.setNextKinematicTranslation(next);
   motion.grounded = controller.computedGrounded();
   if (motion.grounded && motion.vy < 0) motion.vy = 0;
 
@@ -286,6 +285,8 @@ function setUpAnimation(gltf: GLTF): Animation {
     if (!(object instanceof Mesh)) return;
     // Skinned bounds don't follow the animation, so culling would misfire.
     object.frustumCulled = false;
+    object.castShadow = true;
+    object.receiveShadow = true;
     // His normals are dropped at export; flat shading derives them per face.
     if (
       object.name.startsWith("sakif") ||
@@ -295,6 +296,9 @@ function setUpAnimation(gltf: GLTF): Animation {
         object.material as Material | Material[],
       ].flat()) {
         (material as MeshStandardMaterial).flatShading = true;
+        // Smooth normals for the shadow map's normal offset only (see gate-plaza).
+        if (!object.geometry.getAttribute("normal"))
+          object.geometry.computeVertexNormals();
         material.needsUpdate = true;
       }
     }

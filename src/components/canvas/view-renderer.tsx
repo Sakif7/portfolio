@@ -97,10 +97,13 @@ export function ViewRenderer({
       new BloomEffect({
         mipmapBlur: true,
         intensity: 0.35,
-        luminanceThreshold: 0.9,
+        // Low enough for emission at strength 1 (lanterns, energy lines) to glow.
+        luminanceThreshold: 0.5,
         luminanceSmoothing: 0.15,
       }),
-      new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
+      // Khronos Neutral, not AgX: AgX desaturates bright colour toward white,
+      // which turned the energy red salmon and the lantern amber cream.
+      new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
     );
     pass.dithering = true;
     c.addPass(pass);

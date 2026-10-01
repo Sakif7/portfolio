@@ -8,12 +8,16 @@ import {
   Color,
   ShaderMaterial,
   SphereGeometry,
+  Vector3,
+  type DirectionalLight,
   type Mesh,
   type MeshBasicMaterial,
 } from "three";
 
 import { skyFragment, skyVertex } from "@/shaders/sky";
+import { useViewport } from "@/stores/viewport";
 
+import { TIERS } from "../quality";
 import { rig } from "./rig";
 
 // Dusk, in the interface's colour family so panels sit in the world.
@@ -25,26 +29,63 @@ const SKY = {
   below: FOG,
 };
 
-/** Sky, fog, light and ground: a stand-in for the gate until it's built. */
+/**
+ * Dusk: a low warm sun from the west-southwest, a violet sky fill and a cool
+ * rim from the north-east, fog in the panels' colour family. On tiers with
+ * shadow maps the sun's shadows follow the player; tier 1 gets a blob.
+ */
 export function Environment() {
+  const shadowSize = useViewport((s) =>
+    s.quality === 0 ? 0 : TIERS[s.quality].shadowMapSize,
+  );
+
   return (
     <>
-      <fog attach="fog" args={[FOG, 14, 58]} />
-      <hemisphereLight args={["#8a8cd6", "#2b2030", 1.1]} />
-      {/* Lantern-warm key from the front left, a cool dusk rim behind. */}
-      <directionalLight position={[-3, 5, 4]} intensity={2.2} color="#ffc08a" />
+      <fog attach="fog" args={[FOG, 18, 70]} />
+      <hemisphereLight args={["#7d7fc8", "#2f2f26", 1.3]} />
+      <Sun shadowSize={shadowSize} />
       <directionalLight
-        position={[3.5, 3, -4]}
-        intensity={2.4}
+        position={[8, 6, -10]}
+        intensity={0.9}
         color="#9aa4ff"
       />
       <Sky />
-      <mesh rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[60, 48]} />
-        <meshStandardMaterial color="#2a2738" roughness={1} flatShading />
-      </mesh>
-      <BlobShadow />
+      {shadowSize === 0 ? <BlobShadow /> : null}
     </>
+  );
+}
+
+// From the player toward the sun: west-southwest, about 25 degrees up.
+const SUN_OFFSET = new Vector3(-14, 8, 6);
+
+/** The sun, kept over the player so a small shadow map stays sharp. */
+function Sun({ shadowSize }: { shadowSize: number }) {
+  const light = useRef<DirectionalLight>(null);
+
+  useFrame(() => {
+    const sun = light.current;
+    if (!sun) return;
+    sun.position.copy(rig.player).add(SUN_OFFSET);
+    sun.target.position.copy(rig.player);
+    sun.target.updateMatrixWorld();
+  });
+
+  return (
+    <directionalLight
+      ref={light}
+      intensity={2.1}
+      color="#ffb27a"
+      castShadow={shadowSize > 0}
+      shadow-mapSize={[shadowSize || 512, shadowSize || 512]}
+      shadow-camera-left={-16}
+      shadow-camera-right={16}
+      shadow-camera-top={16}
+      shadow-camera-bottom={-16}
+      shadow-camera-near={1}
+      shadow-camera-far={45}
+      shadow-bias={-0.0005}
+      shadow-normalBias={0.03}
+    />
   );
 }
 
