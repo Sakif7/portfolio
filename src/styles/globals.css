@@ -5,20 +5,18 @@
  * radii and shadows are reset so nothing drifts off the system.
  */
 @theme {
-  /* Neutral studio greys, so the work supplies the color. Contrast is on viewport. */
+  /* Dusk and lantern light. The red belongs to the character and the cut, so
+     the interface never uses it. Contrast is on dusk unless noted. */
   --color-*: initial;
-  --color-void: #2a2c30; /* deepest surface: footer, contact, panels, 3D fog */
-  --color-viewport: #3a3d42; /* page background */
-  --color-grid: #4a4e54; /* dividers and grid lines; structure only (1.3:1) */
-  --color-edge: #858b93; /* control borders (3.2:1) */
-  --color-paper: #e8e9eb; /* primary text (9:1) */
-  --color-muted: #a9aeb5; /* secondary text (4.9:1), never below 14px */
-  --color-clay: #b9b4ac; /* solid-mode clay */
-  --color-select: #ff9e2c; /* selected, active and focused only (5.3:1) */
-  --color-error: #ff8a80; /* form errors (4.8:1) */
-  --color-axis-x: #e5484d; /* axis lines and the gizmo only */
-  --color-axis-y: #7ec243;
-  --color-axis-z: #5b9cf5;
+  --color-deep: #15172e; /* the loader panel and the quick view's background */
+  --color-dusk: #1e2040; /* panels over the world: menus, dialogue, overlays */
+  --color-raised: #2a2d55; /* raised surfaces inside panels; dividers */
+  --color-edge: #6a6e9e; /* control borders (3.6:1 on deep) */
+  --color-paper: #efeae0; /* primary text (13.1:1) */
+  --color-muted: #b3b0c8; /* secondary text (7.5:1) */
+  --color-amber: #ffb347; /* selected, active and focused only (8.8:1) */
+  --color-energy: #ff3b3b; /* the cut and the energy lines; never state or text */
+  --color-error: #ff8f85; /* form errors, always with text (7.1:1) */
 
   /* Type scale: one token per role, with its line height, tracking and weight. */
   --text-*: initial;
@@ -49,8 +47,8 @@
   --spacing-section: clamp(6rem, 12vw, 12.5rem);
   --container-content: 100rem;
 
-  /* Shape: media stays square, controls get 6px, toggles use rounded-full.
-     No shadows on UI; the 3D scene has real ones. */
+  /* Shape: panels and buttons lose a corner to the cut (see cut-corner below);
+     media stays square. No shadows on UI; the 3D scene has real ones. */
   --radius-*: initial;
   --radius-control: 6px;
   --shadow-*: initial;
@@ -73,6 +71,63 @@
   }
 }
 
+/*
+ * The cut: a 45° bottom-right corner, the direction of the loader's diagonal.
+ * clip-path would also clip a focus outline, so the element stays unclipped
+ * and two layers draw the shape: ::before is the border, ::after the fill
+ * inset by the border width. --cut is 6px on controls and 12px on panels.
+ * Focus thickens the border to 2px in amber. An inset fill keeps the band
+ * even along the diagonal by trimming its own cut by (2 - sqrt 2) per pixel.
+ */
+@utility cut-corner {
+  --cut: 6px;
+  --cut-border: 1px;
+  --cut-line: var(--color-edge);
+  --cut-fill: var(--color-raised);
+  position: relative;
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: 0;
+    background-color: var(--cut-line);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - var(--cut)),
+      calc(100% - var(--cut)) 100%,
+      0 100%
+    );
+  }
+
+  &::after {
+    --inner-cut: calc(var(--cut) - var(--cut-border) * 0.586);
+    inset: var(--cut-border);
+    background-color: var(--cut-fill);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - var(--inner-cut)),
+      calc(100% - var(--inner-cut)) 100%,
+      0 100%
+    );
+    transition: background-color var(--duration-fast) var(--ease-out-expo);
+  }
+
+  &:focus-visible {
+    --cut-border: 2px;
+    --cut-line: var(--color-amber);
+    outline: none;
+  }
+}
+
 /* next/font sets these variables on <html>, so reference them inline. */
 @theme inline {
   --font-display: var(--font-hubot-sans), ui-sans-serif, system-ui, sans-serif;
@@ -90,10 +145,10 @@
   }
 
   html {
-    background-color: var(--color-viewport);
+    background-color: var(--color-deep);
     color: var(--color-paper);
     color-scheme: dark;
-    scrollbar-color: var(--color-grid) transparent;
+    scrollbar-color: var(--color-raised) transparent;
   }
 
   body {
@@ -114,13 +169,13 @@
   }
 
   ::selection {
-    background-color: var(--color-select);
-    color: var(--color-void);
+    background-color: var(--color-amber);
+    color: var(--color-deep);
   }
 
-  /* Focus is always visible and always selection orange, as in Blender. */
+  /* Focus is always visible and always amber, like lantern light. */
   :focus-visible {
-    outline: 2px solid var(--color-select);
+    outline: 2px solid var(--color-amber);
     outline-offset: 2px;
   }
 

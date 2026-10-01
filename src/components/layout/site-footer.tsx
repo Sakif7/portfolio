@@ -10,7 +10,7 @@ export async function SiteFooter() {
   const profile = await getProfile();
 
   return (
-    <footer className="bg-void px-page">
+    <footer className="bg-dusk px-page">
       <div className="mx-auto max-w-content pt-16 pb-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6">
           <Link
@@ -52,7 +52,7 @@ export async function SiteFooter() {
           buildSha={env.NEXT_PUBLIC_BUILD_SHA}
           buildDate={env.NEXT_PUBLIC_BUILD_DATE}
           repoUrl={env.NEXT_PUBLIC_REPO_URL}
-          className="mt-16 border-t border-grid pt-4"
+          className="mt-16 border-t border-raised pt-4"
         />
       </div>
     </footer>

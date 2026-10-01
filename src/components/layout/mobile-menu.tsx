@@ -38,7 +38,7 @@ export function MobileMenu() {
         id={panelId}
         aria-label="Primary"
         hidden={!open}
-        className="absolute inset-x-0 top-full bg-void px-page py-6"
+        className="absolute inset-x-0 top-full bg-dusk px-page py-6"
       >
         <ul className="flex flex-col gap-4">
           {primaryNav.map((item) => (

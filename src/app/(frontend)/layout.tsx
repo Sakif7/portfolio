@@ -44,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#3a3d42",
+  themeColor: "#15172e",
   colorScheme: "dark",
 };
 
@@ -54,7 +54,7 @@ export default function FrontendLayout({ children }: LayoutProps<"/">) {
       <body>
         <a
           href="#main"
-          className="sr-only z-20 rounded-control bg-void px-4 py-3 text-meta focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3"
+          className="sr-only z-20 bg-dusk px-4 py-3 text-meta focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3"
         >
           Skip to content
         </a>

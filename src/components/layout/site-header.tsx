@@ -4,7 +4,6 @@ import { getProfile } from "@/lib/content";
 import { primaryNav } from "@/lib/nav";
 
 import { MobileMenu } from "./mobile-menu";
-import { ShadingSwitcher } from "./shading-switcher";
 
 export async function SiteHeader() {
   const profile = await getProfile();
@@ -32,10 +31,7 @@ export async function SiteHeader() {
             ))}
           </ul>
         </nav>
-        <div className="flex items-center gap-2">
-          <ShadingSwitcher />
-          <MobileMenu />
-        </div>
+        <MobileMenu />
       </div>
     </header>
   );

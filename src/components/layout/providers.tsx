@@ -2,11 +2,10 @@
 
 import { ReactLenis, useLenis, type LenisRef } from "lenis/react";
 import { MotionConfig } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { useViewport } from "@/stores/viewport";
 
 export function Providers({ children }: { children: ReactNode }) {
   const reducedMotion = useReducedMotion();
@@ -26,14 +25,15 @@ export function Providers({ children }: { children: ReactNode }) {
       root
       ref={lenisRef}
       // Native scrolling on touch, and no smoothing at all for reduced motion.
+      // In-page links glide there, or jump with reduced motion.
       options={{
         autoRaf: false,
         smoothWheel: !reducedMotion,
         syncTouch: false,
+        anchors: !reducedMotion,
       }}
     >
       <ScrollTriggerSync />
-      <ShadingAttribute />
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </ReactLenis>
   );
@@ -41,14 +41,5 @@ export function Providers({ children }: { children: ReactNode }) {
 
 function ScrollTriggerSync() {
   useLenis(ScrollTrigger.update);
-  return null;
-}
-
-/** Mirrors the shading mode onto <html data-shading> for CSS. */
-function ShadingAttribute() {
-  const shading = useViewport((s) => s.shading);
-  useEffect(() => {
-    document.documentElement.dataset.shading = shading;
-  }, [shading]);
   return null;
 }

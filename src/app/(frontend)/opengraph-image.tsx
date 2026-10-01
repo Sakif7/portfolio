@@ -5,8 +5,9 @@ import { ImageResponse } from "next/og";
 
 import { getProfile } from "@/lib/content";
 
-// The default link preview for every page: the site's studio grey, the name
-// in Hubot Sans, and a faint viewport grid with its X and Y axes.
+// The default link preview for every page: a still of the loader panel. The
+// diagonal runs corner to corner through the name, and the hero line sits in
+// the lower-right corner, clear of it.
 
 export const alt = "Saadman Sakif, software and game developer";
 export const size = { width: 1200, height: 630 };
@@ -17,11 +18,13 @@ const hubot = readFile(join(fontDir, "HubotSans-ExtraBoldExpanded.ttf"));
 const monaRegular = readFile(join(fontDir, "MonaSans-Regular.ttf"));
 const monaMedium = readFile(join(fontDir, "MonaSans-Medium.ttf"));
 
-const GRID = 60;
+const DEEP = "#15172e";
+const PAPER = "#efeae0";
+const MUTED = "#b3b0c8";
 
 export default async function OpenGraphImage() {
   const profile = await getProfile();
-  const [first, ...rest] = profile.name.split(" ");
+  const sentences = profile.tagline.split(/(?<=\.)\s+/);
 
   return new ImageResponse(
     <div
@@ -30,94 +33,71 @@ export default async function OpenGraphImage() {
         height: "100%",
         display: "flex",
         position: "relative",
-        backgroundColor: "#3a3d42",
-        color: "#e8e9eb",
+        backgroundColor: DEEP,
+        color: PAPER,
       }}
     >
-      {Array.from({ length: size.width / GRID + 1 }, (_, i) => (
-        <div
-          key={`v${i}`}
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: i * GRID,
-            width: 1,
-            backgroundColor: "#4a4e54",
-          }}
+      <svg
+        width={size.width}
+        height={size.height}
+        style={{ position: "absolute", top: 0, left: 0 }}
+      >
+        <line
+          x1={0}
+          y1={size.height}
+          x2={size.width}
+          y2={0}
+          stroke={PAPER}
+          strokeOpacity={0.55}
+          strokeWidth={1.5}
         />
-      ))}
-      {Array.from({ length: Math.ceil(size.height / GRID) + 1 }, (_, i) => (
-        <div
-          key={`h${i}`}
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            top: i * GRID,
-            height: 1,
-            backgroundColor: "#4a4e54",
-          }}
-        />
-      ))}
-      {/* The axes meet low on the right, clear of the text, like a scene origin. */}
+      </svg>
       <div
         style={{
           position: "absolute",
-          left: 0,
-          right: 0,
-          top: 9 * GRID,
-          height: 2,
-          backgroundColor: "#e5484d",
+          left: 72,
+          right: 72,
+          top: 262,
+          display: "flex",
+          fontFamily: "Hubot Sans",
+          fontSize: 108,
+          lineHeight: 1,
+          letterSpacing: "-0.03em",
         }}
-      />
+      >
+        {profile.name}
+      </div>
       <div
         style={{
           position: "absolute",
-          top: 0,
-          bottom: 0,
-          left: 17 * GRID,
-          width: 2,
-          backgroundColor: "#7ec243",
-        }}
-      />
-      <div
-        style={{
+          right: 72,
+          bottom: 56,
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
-          padding: "0 72px",
-          width: "100%",
+          alignItems: "flex-end",
+          textAlign: "right",
         }}
       >
         <div
           style={{
             display: "flex",
             flexDirection: "column",
-            fontFamily: "Hubot Sans",
-            fontSize: 128,
-            lineHeight: 0.92,
-            letterSpacing: "-0.03em",
-          }}
-        >
-          <span>{first}</span>
-          <span>{rest.join(" ")}</span>
-        </div>
-        <div
-          style={{
-            marginTop: 36,
+            alignItems: "flex-end",
             fontFamily: "Mona Sans",
-            fontSize: 38,
+            fontSize: 34,
+            lineHeight: 1.35,
           }}
         >
-          {profile.tagline}
+          {sentences.map((sentence) => (
+            <span key={sentence}>{sentence}</span>
+          ))}
         </div>
         <div
           style={{
-            marginTop: 14,
+            marginTop: 16,
             fontFamily: "Mona Sans Medium",
-            fontSize: 26,
-            color: "#a9aeb5",
+            fontSize: 24,
+            color: MUTED,
           }}
         >
           {profile.location}

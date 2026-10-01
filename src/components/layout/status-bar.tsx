@@ -2,14 +2,6 @@
 
 import { cn } from "@/lib/utils";
 import { useScene } from "@/stores/scene";
-import { useViewport, type Shading } from "@/stores/viewport";
-
-const MODE_LABEL: Record<Shading, string> = {
-  wireframe: "Wireframe",
-  solid: "Solid",
-  material: "Material",
-  rendered: "Rendered",
-};
 
 const count = new Intl.NumberFormat("en");
 const date = new Intl.DateTimeFormat("en-GB", {
@@ -27,8 +19,8 @@ interface StatusBarProps {
 }
 
 /**
- * Blender's status bar, for real: the shading mode, the renderer's live frame
- * rate and triangle count, and the commit this build came from.
+ * The renderer's live frame rate and triangle count, and the commit this build
+ * came from. Moves into the backtick console later.
  */
 export function StatusBar({
   buildSha,
@@ -36,7 +28,6 @@ export function StatusBar({
   repoUrl,
   className,
 }: StatusBarProps) {
-  const shading = useViewport((s) => s.shading);
   const status = useScene((s) => s.status);
   const fps = useScene((s) => s.fps);
   const triangles = useScene((s) => s.triangles);
@@ -49,11 +40,10 @@ export function StatusBar({
         className,
       )}
     >
-      <span>{MODE_LABEL[shading]}</span>
       {status === "posters" ? (
-        <span>Posters, no WebGL</span>
+        <span>3D world off</span>
       ) : status === "pending" ? (
-        <span>Loading 3D</span>
+        <span>Loading the world</span>
       ) : drawing ? (
         <>
           <span>{fps} fps</span>
