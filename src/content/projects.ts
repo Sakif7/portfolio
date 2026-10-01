@@ -1,8 +1,81 @@
 import type { Project } from "./types";
 
-// Ported from the old portfolio. `featured` is a first pass and years/roles
-// are unknown until filled in.
+// Selected work first, in order; then the index. Case-study copy describes
+// what the code shows, which isn't always what a CV or marketing page says.
 export const projects: Project[] = [
+  {
+    slug: "zenhcare",
+    title: "Zenhcare",
+    category: "web",
+    summary:
+      "A multi-tenant hospital management system, from the wards and theatre to the lab, pharmacy and billing.",
+    description:
+      "Hospitals, telemedicine centres and private-practice doctors each run as their own tenant on one platform, with their own document numbering, prices and permissions, and patients are handled whether or not they have an account. It covers 55 modules across outpatients, inpatients, theatre, lab, pharmacy, stores, billing, finance and HR, with a web app, a mobile app and video consultations.",
+    stack: [
+      "React",
+      "Express",
+      "MongoDB",
+      "React Native",
+      "Socket.IO",
+      "Redis",
+    ],
+    cover: {
+      src: "/images/projects/zenhcare.webp",
+      alt: "Zenhcare's homepage, with the hospital dashboard and the patient app on a phone",
+      width: 1900,
+      height: 1080,
+    },
+    links: [{ kind: "live", url: "https://zenhcare.com" }],
+    featured: true,
+    status: "live",
+    organization: "Zenhcare",
+    year: 2025,
+    role: "Founder and CEO; set the architecture",
+  },
+  {
+    slug: "telimedo",
+    title: "Telimedo",
+    category: "web",
+    summary:
+      "White-label telemedicine: clinics and employers run their own branded service from one multi-tenant codebase.",
+    description:
+      "Each clinic or employer gets its own branded telehealth service on its own subdomain, from a single codebase and database. Branding is applied at runtime, every query is scoped to its tenant, and a cross-tenant test suite has to pass before release. Video consultations run on LiveKit's headless client, so patients only ever see the clinic's brand. The marketing site tells the story in 3D with Telimedo's mascot, built in Blender with 14 animation clips.",
+    stack: ["React", "Express", "MongoDB", "LiveKit", "Next.js", "three.js"],
+    links: [],
+    featured: true,
+    status: "in-progress",
+    organization: "Zenhcare",
+    role: "Founder",
+  },
+  {
+    slug: "spiber-med",
+    title: "Spiber Med",
+    category: "web",
+    summary:
+      "One platform for Spiber Med's storefronts and back office, in English, Bangla and Japanese.",
+    description:
+      "Spiber Med sells medical equipment, runs a multi-vendor marketplace, sells hospital software, trains medical staff and arranges treatment abroad. I built the platform behind all of it: the public storefronts, and an admin where staff run the catalogues, pricing, pages, stock, sales paperwork, HR and mail without a developer.",
+    stack: [
+      "Next.js",
+      "MongoDB",
+      "next-intl",
+      "TipTap",
+      "Vitest",
+      "Playwright",
+    ],
+    cover: {
+      src: "/images/projects/spiber-med.webp",
+      alt: "The Spiber Med homepage, with tiles for medical equipment, hospital software, training, an online shop, medical tourism and health products",
+      width: 1900,
+      height: 1080,
+    },
+    links: [{ kind: "live", url: "https://spibermed.com" }],
+    featured: true,
+    status: "live",
+    organization: "Spiber Med",
+    year: 2026,
+    role: "Director and CTO",
+  },
   {
     slug: "crown-and-capture",
     title: "Crown and Capture",
