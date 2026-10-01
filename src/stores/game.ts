@@ -12,23 +12,33 @@ export type GamePhase = "loading" | "ready" | "cutting" | "playing" | "failed";
 /** Why the world won't run here; the panel offers the quick view instead. */
 export type NoWorldReason = "webgl" | "save-data" | "gpu";
 
+/** The interaction point in reach, for the HUD's prompt. */
+export interface Prompt {
+  id: string;
+  label: string;
+}
+
 interface GameState {
   phase: GamePhase;
   /** Share of the first scene loaded, 0 to 1, from real bytes. */
   progress: number;
   noWorld: NoWorldReason | null;
+  prompt: Prompt | null;
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
+  setPrompt: (prompt: Prompt | null) => void;
 }
 
 export const useGame = create<GameState>()((set) => ({
   phase: "loading",
   progress: 0,
   noWorld: null,
+  prompt: null,
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),
+  setPrompt: (prompt) => set({ prompt }),
 }));
 
 /** True once the panel starts opening: the world owns the screen from then. */

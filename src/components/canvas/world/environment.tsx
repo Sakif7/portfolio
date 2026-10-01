@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useRef, useState } from "react";
 import {
   BackSide,
   CanvasTexture,
   Color,
   ShaderMaterial,
   SphereGeometry,
+  type Mesh,
+  type MeshBasicMaterial,
 } from "three";
 
 import { skyFragment, skyVertex } from "@/shaders/sky";
+
+import { rig } from "./rig";
 
 // Dusk, in the interface's colour family so panels sit in the world.
 export const FOG = "#4a3560";
@@ -72,8 +77,12 @@ function Sky() {
   return <mesh geometry={geometry} material={material} renderOrder={-1} />;
 }
 
-/** A soft dark disc under the character, until the world has real shadows. */
+/**
+ * A soft dark disc under the player, until the world has real shadows. It
+ * stays on the ground through a jump, smaller and fainter with height.
+ */
 function BlobShadow() {
+  const blob = useRef<Mesh>(null);
   const [texture] = useState(() => {
     const size = 128;
     const canvas = document.createElement("canvas");
@@ -98,8 +107,17 @@ function BlobShadow() {
 
   useEffect(() => () => texture.dispose(), [texture]);
 
+  useFrame(() => {
+    const mesh = blob.current;
+    if (!mesh) return;
+    const lift = Math.max(0, rig.player.y);
+    mesh.position.set(rig.player.x, 0.01, rig.player.z);
+    mesh.scale.setScalar(1 / (1 + lift * 0.8));
+    (mesh.material as MeshBasicMaterial).opacity = 1 / (1 + lift * 1.5);
+  });
+
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={0.01}>
+    <mesh ref={blob} rotation-x={-Math.PI / 2} position-y={0.01}>
       <planeGeometry args={[1.7, 1.7]} />
       <meshBasicMaterial map={texture} transparent depthWrite={false} />
     </mesh>

@@ -16,8 +16,11 @@ const Scene = dynamic(importScene, { ssr: false });
 
 type DrawTier = Exclude<QualityTier, 0>;
 
-// The progress bar's split: the 3D code, then the first scene's files.
-const CODE_SHARE = 0.2;
+// The progress bar's split: the 3D code and the first scene's files. The
+// rest is the warm-up (physics, parsing, shaders), which completes the bar
+// when the world reports ready.
+const CODE_SHARE = 0.15;
+const FILES_SHARE = 0.75;
 
 /**
  * Starts the world once the page has loaded, behind the loader panel: checks
@@ -49,7 +52,7 @@ export function SceneLoader() {
       let code = 0;
       let files = 0;
       const report = () =>
-        game.setProgress(CODE_SHARE * code + (1 - CODE_SHARE) * files);
+        game.setProgress(CODE_SHARE * code + FILES_SHARE * files);
       const scene = importScene().then(() => {
         code = 1;
         report();

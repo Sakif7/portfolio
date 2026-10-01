@@ -1,24 +1,35 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
+import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { Component, Suspense, useEffect, useRef, type ReactNode } from "react";
+import type { Mesh } from "three";
 
-import { useGame } from "@/stores/game";
+import { isWorldOpen, useGame } from "@/stores/game";
 
 import { SceneView } from "../scene-view";
-import { CameraRig } from "./camera-rig";
-import { Character } from "./character";
 import { Environment } from "./environment";
+import { FollowCamera } from "./follow-camera";
+import { Player } from "./player";
+import { rig } from "./rig";
 
 /** The world, drawn full screen into the "world" anchor behind the page. */
 export function WorldView() {
+  const open = useGame((s) => isWorldOpen(s.phase));
+
   return (
     <SceneView anchor="world" fov={35}>
-      <CameraRig />
+      <FollowCamera />
       <Environment />
+      <MoveMarker />
       <WorldBoundary>
         <Suspense fallback={null}>
-          <Character />
+          <Physics paused={!open}>
+            <RigidBody type="fixed" colliders={false}>
+              <CuboidCollider args={[60, 0.5, 60]} position={[0, -0.5, 0]} />
+            </RigidBody>
+            <Player />
+          </Physics>
           <ReadySignal />
         </Suspense>
       </WorldBoundary>
@@ -26,27 +37,29 @@ export function WorldView() {
   );
 }
 
-/**
- * A model that fails to download or parse leaves the rest of the canvas
- * running and tells the loader panel, which offers a reload.
- */
-class WorldBoundary extends Component<
-  { children: ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
+/** A ring where a click or tap sent the player, until they reach it. */
+function MoveMarker() {
+  const ring = useRef<Mesh>(null);
 
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
+  useFrame(() => {
+    const mesh = ring.current;
+    if (!mesh) return;
+    mesh.visible = rig.moveTarget !== null;
+    if (rig.moveTarget)
+      mesh.position.set(rig.moveTarget.x, 0.02, rig.moveTarget.z);
+  });
 
-  componentDidCatch() {
-    useGame.getState().setPhase("failed");
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
+  return (
+    <mesh ref={ring} rotation-x={-Math.PI / 2} visible={false}>
+      <ringGeometry args={[0.18, 0.26, 32]} />
+      <meshBasicMaterial
+        color="#efeae0"
+        transparent
+        opacity={0.8}
+        depthWrite={false}
+      />
+    </mesh>
+  );
 }
 
 /**
@@ -76,8 +89,34 @@ function ReadySignal() {
   useFrame(() => {
     if (!compiled.current) return;
     const game = useGame.getState();
-    if (game.phase === "loading") game.setPhase("ready");
+    if (game.phase === "loading") {
+      game.setProgress(1);
+      game.setPhase("ready");
+    }
   }, 2);
 
   return null;
+}
+
+/**
+ * A model that fails to download or parse leaves the rest of the canvas
+ * running and tells the loader panel, which offers a reload.
+ */
+class WorldBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    useGame.getState().setPhase("failed");
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }

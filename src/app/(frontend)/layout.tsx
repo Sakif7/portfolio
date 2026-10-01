@@ -4,6 +4,7 @@ import { Hubot_Sans, Mona_Sans } from "next/font/google";
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
 import { Providers } from "@/components/layout/providers";
+import { Hud } from "@/components/hud/hud";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { WorldDocument } from "@/components/layout/world-document";
 import { env } from "@/env";
@@ -72,6 +73,7 @@ export default function FrontendLayout({ children }: LayoutProps<"/">) {
             </main>
             <SiteFooter />
           </WorldDocument>
+          <Hud />
         </Providers>
       </body>
     </html>
