@@ -40,6 +40,9 @@ const ASSETS = {
     flat: ["terrain", "water", "gate", "plaza", "nature"],
     // The palette atlas stays lossless at 128 px: every face reads one texel.
     textures: [{ pattern: /PixPal/, lossless: true }],
+    // Empties mark the spawn, lights, interaction points, groves and posts.
+    // Pruning would drop them as unused leaves.
+    markers: true,
   },
 };
 // Socket bones show or hide what they carry by switching scale between 1 and a
@@ -58,6 +61,7 @@ if (!input || !asset) {
   process.exit(1);
 }
 const flat = new Set(asset.flat);
+const keepLeaves = asset.markers ?? false;
 const output = `public/models/${name}.glb`;
 
 await MeshoptDecoder.ready;
@@ -70,7 +74,7 @@ const io = new NodeIO()
   });
 const doc = await io.read(input);
 
-await doc.transform(resample(), prune(), dedup());
+await doc.transform(resample(), prune({ keepLeaves }), dedup());
 
 // After resample: as linear keys, a 0/1 switch keeps one key either side of
 // the change, which step interpolation then plays as an instant swap.
@@ -113,7 +117,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
 }
 await doc.transform(
   weld(),
-  prune(),
+  prune({ keepLeaves }),
   reorder({ encoder: MeshoptEncoder, target: "size" }),
   // 14-bit UVs keep flat-colour texture borders on their texels
   quantize({ quantizeTexcoord: 14, quantizePosition: 14, quantizeNormal: 10 }),
