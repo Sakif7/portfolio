@@ -1,0 +1,121 @@
+import {
+  Mesh,
+  Vector3,
+  type Camera,
+  type MeshStandardMaterial,
+  type Object3D,
+  type PerspectiveCamera,
+} from "three";
+
+/** Within these distances of the camera (metres), surfaces dissolve away. */
+const FADE_NEAR = 1.0;
+const FADE_FAR = 3.0;
+/**
+ * Around the player on screen (in heights of the screen, centre to edge),
+ * whatever stands between him and the camera dissolves, so he's never lost
+ * behind a tree or a pillar.
+ */
+const SEE_INNER = 0.14;
+const SEE_OUTER = 0.3;
+/** Only what's at least this much nearer the camera than him (metres). */
+const SEE_MARGIN = 0.8;
+
+export interface WorldMaterials {
+  /** The palette material, flat shaded, for the ground, plaza and water. */
+  base: MeshStandardMaterial;
+  /**
+   * The same, dissolving near the camera and in front of the player, for
+   * what can get in the way: tree crowns, the gate, bamboo. A 4×4 ordered
+   * dither discards more of a surface the deeper it is in either zone, so
+   * it thins out instead of popping.
+   */
+  fading: MeshStandardMaterial;
+}
+
+// Shared by every program built from the fading material.
+const focus = { value: new Vector3(0, 0, -1) };
+const aspect = { value: 1 };
+const point = new Vector3();
+
+/**
+ * Where the player is on screen: x and y in clip space, z his distance from
+ * the camera. Call once a frame, after the camera has moved.
+ */
+export function focusOn(target: Vector3, camera: Camera) {
+  camera.updateMatrixWorld();
+  focus.value.z = point.copy(target).distanceTo(camera.position);
+  point.project(camera);
+  focus.value.x = point.x;
+  focus.value.y = point.y;
+  aspect.value = (camera as PerspectiveCamera).aspect ?? 1;
+}
+
+const prepared = new WeakMap<Object3D, WorldMaterials>();
+
+/**
+ * The world's one material, set up once per loaded scene. The ground, gate,
+ * plaza and the cuttables all share it (a draw call per area, one texture).
+ */
+export function worldMaterials(scene: Object3D): WorldMaterials | null {
+  const ready = prepared.get(scene);
+  if (ready) return ready;
+  const terrain = scene.getObjectByName("terrain");
+  if (!(terrain instanceof Mesh)) return null;
+  const base = terrain.material as MeshStandardMaterial;
+  // Normals are dropped at export; flat shading derives them per face.
+  base.flatShading = true;
+  // At 1, with the bloom threshold at 0.5, the lanterns and the energy veins
+  // glow without washing out to white.
+  base.emissiveIntensity = 1;
+  base.needsUpdate = true;
+
+  const fading = base.clone();
+  fading.onBeforeCompile = (shader) => {
+    shader.uniforms.uFocus = focus;
+    shader.uniforms.uAspect = aspect;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+        varying vec4 vClip;`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        /* glsl */ `#include <project_vertex>
+        vClip = gl_Position;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+        varying vec4 vClip;
+        uniform vec3 uFocus;
+        uniform float uAspect;`,
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        /* glsl */ `#include <clipping_planes_fragment>
+        {
+          float depth = length(vViewPosition);
+          float fade = smoothstep(${FADE_NEAR.toFixed(2)}, ${FADE_FAR.toFixed(2)}, depth);
+          if (depth < uFocus.z - ${SEE_MARGIN.toFixed(2)}) {
+            vec2 offset = (vClip.xy / vClip.w - uFocus.xy) * vec2(uAspect, 1.0) * 0.5;
+            fade = min(fade, smoothstep(${SEE_INNER.toFixed(2)}, ${SEE_OUTER.toFixed(2)}, length(offset)));
+          }
+          if (fade < 1.0) {
+            const float bayer[16] = float[16](
+              0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
+              3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0
+            );
+            ivec2 cell = ivec2(mod(gl_FragCoord.xy, 4.0));
+            if (fade <= (bayer[cell.x + cell.y * 4] + 0.5) / 16.0) discard;
+          }
+        }`,
+      );
+  };
+  fading.customProgramCacheKey = () => "world-fade";
+
+  const materials = { base, fading };
+  prepared.set(scene, materials);
+  return materials;
+}

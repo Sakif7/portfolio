@@ -6,18 +6,15 @@ import {
   TrimeshCollider,
 } from "@react-three/rapier";
 import { use, useLayoutEffect, useMemo } from "react";
-import {
-  Mesh,
-  Quaternion,
-  Vector3,
-  type Material,
-  type MeshStandardMaterial,
-  type Object3D,
-} from "three";
+import { Mesh, Quaternion, Vector3, type Object3D } from "three";
 
 import { loadGLTF } from "../gltf";
+import { worldMaterials } from "./world-material";
 
 export const GATE_URL = "/models/gate.glb";
+
+/** Areas the camera can end up inside. */
+const FADES = new Set(["gate", "nature"]);
 
 interface Box {
   name: string;
@@ -48,6 +45,7 @@ export function GatePlaza() {
   }, [gltf]);
 
   useLayoutEffect(() => {
+    const materials = worldMaterials(gltf.scene);
     gltf.scene.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       if (object.name.startsWith("col_")) {
@@ -56,20 +54,13 @@ export function GatePlaza() {
       }
       object.receiveShadow = true;
       object.castShadow = object.name !== "terrain" && object.name !== "water";
-      // Normals are dropped at export; flat shading derives them per face.
-      // Smooth ones are rebuilt only for the shadow map's normal offset, which
-      // reads vertex normals: without them flat surfaces stripe with acne.
+      // Smooth normals are rebuilt only for the shadow map's normal offset,
+      // which reads vertex normals: without them flat surfaces stripe with
+      // acne. The shading itself is flat (see world-material).
       object.geometry.computeVertexNormals();
-      for (const material of [
-        object.material as Material | Material[],
-      ].flat()) {
-        const standard = material as MeshStandardMaterial;
-        standard.flatShading = true;
-        // At 1, with the bloom threshold at 0.5, the lanterns and the energy
-        // veins glow without washing out to white.
-        standard.emissiveIntensity = 1;
-        material.needsUpdate = true;
-      }
+      // The camera can pass through trees and the gate; they dissolve.
+      if (materials && FADES.has(object.name))
+        object.material = materials.fading;
     });
   }, [gltf]);
 

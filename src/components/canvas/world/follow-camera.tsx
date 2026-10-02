@@ -10,6 +10,7 @@ import { gsap } from "@/lib/gsap";
 import { isWorldOpen, useGame } from "@/stores/game";
 
 import { rig, turnCamera } from "./rig";
+import { focusOn } from "./world-material";
 
 // From the front left of the character's left hip, where the sheathe shows.
 const CLOSE = {
@@ -44,6 +45,7 @@ export function FollowCamera() {
     desired: new Vector3(),
     look: new Vector3(),
     goal: new Vector3(),
+    chest: new Vector3(),
     /** 0 is the close shot, 1 the follow camera. */
     intro: { t: 0 },
   });
@@ -97,6 +99,8 @@ export function FollowCamera() {
     camera.position.lerpVectors(CLOSE.position, v.desired, t);
     v.look.lerpVectors(CLOSE.target, v.target, t);
     camera.lookAt(v.look);
+    // His chest, for the see-through around him in the world's material.
+    focusOn(v.chest.set(rig.player.x, rig.player.y + 1, rig.player.z), camera);
   });
 
   return null;
