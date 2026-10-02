@@ -16,7 +16,7 @@ import { worldMaterials } from "./world-material";
 export const GATE_URL = "/models/gate.glb";
 
 /** Areas the camera can end up inside, or that can stand in front of him. */
-const FADES = new Set(["gate", "nature", "shrine"]);
+const FADES = new Set(["gate", "nature", "shrine", "bell_mesh"]);
 /** Colliders of the solid buildings, which the camera keeps out of. */
 const BLOCKERS = /^col_(shrine_|board$|side_board$)/;
 

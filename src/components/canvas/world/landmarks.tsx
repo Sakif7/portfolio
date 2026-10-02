@@ -14,6 +14,7 @@ import { boxOf, GATE_URL } from "./gate-plaza";
 import { MilestoneYears, type StoneFace } from "./milestone-years";
 import { setPlace } from "./places";
 import { focusCamera, rig, type Focus } from "./rig";
+import { ShrineBell, swingBell } from "./shrine-bell";
 
 // The torii stands across the path at z = -2.8; the player walks north
 // (toward -Z) under it, between its pillars. The introduction starts a few
@@ -94,6 +95,7 @@ export function Landmarks() {
           ...shrine.point,
           onInteract: () => {
             sfx.ringBell();
+            swingBell();
             useGame.getState().setPanel("shrine");
           },
         }),
@@ -200,6 +202,7 @@ export function Landmarks() {
         />
       ))}
       <MilestoneYears faces={faces} />
+      <ShrineBell />
     </>
   );
 }
