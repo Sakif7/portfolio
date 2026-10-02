@@ -56,6 +56,7 @@ import {
   targetsInReach,
   type CutMaterial,
 } from "./cut-targets";
+import { SUN_OFFSET } from "./environment";
 import { surfaceAt } from "./ground";
 import { getPlace } from "./places";
 import {
@@ -104,6 +105,15 @@ const JUMP = {
   land: 0.65,
   settle: 0.77,
 };
+// Mixamo's wave, from the arm leaving his side to its return (the clip idles
+// 0.4 s before and 1.4 s after). It waves three times, with the right hand.
+const WAVE = { clip: "mixamo_waving_remap", from: 0.35, to: 3.35, speed: 1.1 };
+// Turning to say hello is unhurried, next to a swing's snap. He ends up to
+// this far (radians) off the camera toward the sun, so his face catches it.
+const GREET_TURN = 6;
+const GREET_TILT = 0.35;
+const SUN_HEADING = Math.atan2(SUN_OFFSET.x, SUN_OFFSET.z);
+const SWING_TURN = 18;
 const GRAVITY = 22;
 const JUMP_SPEED = (GRAVITY * (JUMP.land - JUMP.takeoff)) / 2;
 const CAPSULE = { halfHeight: 0.55, radius: 0.3 }; // 1.7 m tall
@@ -126,8 +136,9 @@ interface Motion {
   facing: number;
   /** While a draw or a swing commits him, input doesn't move him. */
   locked: boolean;
-  /** The heading a swing turns him to while he's committed. */
+  /** The heading a swing (or a greeting) turns him to, and how briskly. */
   aim: number | null;
+  aimRate: number;
   /** A swing's root motion, waiting for the next physics step. */
   push: Vector3;
 }
@@ -159,6 +170,12 @@ interface Combat {
   sinceSwing: number;
   /** The swing's root offset last frame, in his frame (x right, y forward). */
   root: Vector2;
+  /**
+   * Introducing himself at the gate: turning to the camera, then waving if
+   * the sword is away. Once a visit (the intro is once a session anyway).
+   */
+  greeting: "turning" | "waving" | null;
+  greeted: boolean;
 }
 
 interface RootCurve {
@@ -207,6 +224,7 @@ export function Player() {
     facing: 0,
     locked: false,
     aim: null,
+    aimRate: SWING_TURN,
     push: new Vector3(),
   });
   const combat = useRef<Combat>({
@@ -222,6 +240,8 @@ export function Player() {
     freeze: 0,
     sinceSwing: Infinity,
     root: new Vector2(),
+    greeting: null,
+    greeted: false,
   });
   const anim = useRef<Animation | null>(null);
   const tapper = useRef({
@@ -430,7 +450,7 @@ function step(
       Math.cos(goal - motion.facing),
     );
     // A swing snaps round to its target faster than a walk turns.
-    const rate = motion.aim === null ? 12 : 18;
+    const rate = motion.aim === null ? 12 : motion.aimRate;
     motion.facing += turn * (1 - Math.exp(-rate * dt));
   }
 }
@@ -463,7 +483,13 @@ function setUpAnimation(gltf: GLTF): Animation {
   const mixer = new AnimationMixer(gltf.scene);
   const actions = new Map<string, AnimationAction>();
   const roots = new Map<string, RootCurve>();
-  const once = [SHEATHE, JUMP.clip, DRAW.clip, ...SWINGS.map((s) => s.clip)];
+  const once = [
+    SHEATHE,
+    JUMP.clip,
+    DRAW.clip,
+    WAVE.clip,
+    ...SWINGS.map((s) => s.clip),
+  ];
   for (const name of [
     IDLE,
     ...once,
@@ -607,6 +633,7 @@ function animate(
     leaveForJump(anim, combat);
     fadeTo(anim, JUMP.clip, { from: JUMP.takeoff });
   }
+  greet(anim, motion, combat, speed, steering);
 
   switch (combat.stance) {
     case "drawing":
@@ -640,7 +667,10 @@ function animate(
       break;
   }
   if (combat.stance !== "attacking") combat.sinceSwing += delta;
-  if (combat.stance === "sheathed" || combat.stance === "drawn") {
+  if (
+    (combat.stance === "sheathed" || combat.stance === "drawn") &&
+    combat.greeting !== "waving"
+  ) {
     locomote(anim, motion, combat, speed, delta);
   }
 
@@ -656,6 +686,63 @@ function animate(
     combat.stance === "drawing" ||
     (combat.stance === "attacking" && anim.current.time < swing.chain);
   if (!motion.locked) motion.aim = null;
+  if (combat.greeting) motion.aim = greetingAim();
+  motion.aimRate = combat.greeting ? GREET_TURN : SWING_TURN;
+}
+
+/**
+ * Saying hello, he faces the camera (its heading is where it looks from),
+ * turned a little toward the sun.
+ */
+function greetingAim() {
+  const toSun = Math.atan2(
+    Math.sin(SUN_HEADING - rig.yaw),
+    Math.cos(SUN_HEADING - rig.yaw),
+  );
+  return rig.yaw + Math.max(-GREET_TILT, Math.min(GREET_TILT, toSun));
+}
+
+/**
+ * The gate's introduction: when Sakif starts talking there, he stops, turns
+ * to the camera and, with the sword away, waves. Moving off, a cut or a jump
+ * ends it; with the sword out he only turns, for as long as he talks.
+ */
+function greet(
+  anim: Animation,
+  motion: Motion,
+  combat: Combat,
+  speed: number,
+  steering: boolean,
+) {
+  const talking = useGame.getState().dialogue === "intro";
+  const free = combat.stance === "sheathed" || combat.stance === "drawn";
+  if (combat.greeting === null) {
+    if (talking && !combat.greeted && free && motion.grounded) {
+      combat.greeted = true;
+      combat.greeting = "turning";
+    }
+    return;
+  }
+  if (steering || !free || !motion.grounded) {
+    combat.greeting = null;
+    return;
+  }
+  if (combat.greeting === "turning") {
+    const aim = greetingAim();
+    const off = Math.atan2(
+      Math.sin(aim - motion.facing),
+      Math.cos(aim - motion.facing),
+    );
+    if (combat.stance === "sheathed" && speed < 0.15 && Math.abs(off) < 0.4) {
+      fadeTo(anim, WAVE.clip, { from: WAVE.from, fade: 0.3 });
+      anim.current.setEffectiveTimeScale(WAVE.speed);
+      combat.greeting = "waving";
+    } else if (!talking) {
+      combat.greeting = null;
+    }
+  } else if (anim.current.time >= WAVE.to) {
+    combat.greeting = null;
+  }
 }
 
 /** A cut press: draw first if the sword is away, else swing or queue one. */

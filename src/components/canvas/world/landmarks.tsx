@@ -13,8 +13,11 @@ import { setPlace } from "./places";
 import { focusCamera, rig, type Focus } from "./rig";
 
 // The torii stands across the path at z = -2.8; the player walks north
-// (toward -Z) under it, between its pillars.
-const GATE = { z: -2.8, halfWidth: 1.9 };
+// (toward -Z) under it, between its pillars. The introduction starts a few
+// steps on: the low sun lays the west pillar's shadow over the path just
+// past the gate, and Sakif turns to the camera to talk, so he'd say hello in
+// the dark. By the first lanterns he stops in the light.
+const GATE = { z: -4.4, halfWidth: 1.9 };
 const INTRO_KEY = "kesagiri:intro";
 
 /**

@@ -56,7 +56,7 @@ export function Environment() {
 }
 
 // From the player toward the sun: west-southwest, about 25 degrees up.
-const SUN_OFFSET = new Vector3(-14, 8, 6);
+export const SUN_OFFSET = new Vector3(-14, 8, 6);
 
 /** The sun, kept over the player so a small shadow map stays sharp. */
 function Sun({ shadowSize }: { shadowSize: number }) {
