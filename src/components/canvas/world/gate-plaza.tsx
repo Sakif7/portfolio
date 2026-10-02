@@ -28,12 +28,21 @@ const FADES = new Set([
   "arrival",
   "boat_mesh",
   "gate",
+  "town",
   "nature",
   "shrine",
   "bell_mesh",
 ]);
 /** What footsteps land on. */
-const GROUND = ["terrain", "ground", "arrival", "plaza", "gate", "road"];
+const GROUND = [
+  "terrain",
+  "ground",
+  "arrival",
+  "plaza",
+  "town",
+  "gate",
+  "road",
+];
 /** Colliders of the solid buildings, which the camera keeps out of. */
 const BLOCKERS = /^col_(shrine_|board$)/;
 /** Writes depth and nothing else (see boat_mask). */

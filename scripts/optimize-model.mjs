@@ -45,6 +45,7 @@ const ASSETS = {
       "boat_mesh",
       "gate",
       "plaza",
+      "town",
       "road",
       "shrine",
       "bell_mesh",
