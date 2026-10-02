@@ -26,10 +26,7 @@ export function ContactSheet({
   return (
     <article aria-labelledby={titleId}>
       <header className="grid gap-5 border-b border-raised pb-12">
-        <Title
-          id={titleId}
-          className="font-display text-title font-stretch-110%"
-        >
+        <Title id={titleId} className="font-display text-title">
           Contact
         </Title>
         <p className="max-w-prose text-lead">{profile.availability}</p>

@@ -11,10 +11,7 @@ export async function SiteHeader() {
   return (
     <header className="absolute inset-x-0 top-0 z-10 px-page">
       <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-6 md:h-20">
-        <Link
-          href="/"
-          className="font-display text-body font-bold font-stretch-110%"
-        >
+        <Link href="/" className="font-display text-body font-bold">
           {profile.name}
         </Link>
         <nav aria-label="Primary" className="max-md:hidden">

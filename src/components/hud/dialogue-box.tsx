@@ -96,9 +96,7 @@ export function DialogueBox({
             />
           ) : null}
           <div className="grid min-w-0 flex-1 gap-2">
-            <p className="font-display font-bold font-stretch-110%">
-              {dialogue.speaker}
-            </p>
+            <p className="font-display font-bold">{dialogue.speaker}</p>
             {/* The untyped rest holds its space, so lines don't reflow. */}
             <p aria-hidden>
               {text.slice(0, shown)}

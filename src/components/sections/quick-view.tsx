@@ -22,10 +22,7 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
     <div className="bg-deep px-page">
       <div className="mx-auto grid max-w-content gap-section py-section">
         <section id="work" aria-labelledby="work-title" className="scroll-mt-8">
-          <h2
-            id="work-title"
-            className="font-display text-title font-stretch-110%"
-          >
+          <h2 id="work-title" className="font-display text-title">
             Work
           </h2>
           <ul className="mt-12 grid gap-x-gutter gap-y-12 md:grid-cols-3">
@@ -37,9 +34,7 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
           </ul>
           {index.length > 0 ? (
             <div className="mt-section grid gap-10">
-              <h3 className="font-display text-heading font-stretch-110%">
-                Everything else
-              </h3>
+              <h3 className="font-display text-heading">Everything else</h3>
               <SideQuestList
                 quests={index.map(toSideQuest)}
                 headingLevel={4}
@@ -54,10 +49,7 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
           aria-labelledby="about-title"
           className="scroll-mt-8"
         >
-          <h2
-            id="about-title"
-            className="font-display text-title font-stretch-110%"
-          >
+          <h2 id="about-title" className="font-display text-title">
             About
           </h2>
           <div className="mt-12 grid max-w-prose gap-6">
@@ -80,10 +72,7 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
           aria-labelledby="contact-title"
           className="scroll-mt-8"
         >
-          <h2
-            id="contact-title"
-            className="font-display text-title font-stretch-110%"
-          >
+          <h2 id="contact-title" className="font-display text-title">
             Contact
           </h2>
           <div className="mt-12">
@@ -105,9 +94,7 @@ function WorkItem({ project }: { project: Project }) {
 
   return (
     <article className="border-t border-raised pt-6">
-      <h3 className="font-display text-heading font-stretch-110%">
-        {project.title}
-      </h3>
+      <h3 className="font-display text-heading">{project.title}</h3>
       {meta.length > 0 ? (
         <p className="mt-2 flex flex-wrap gap-x-4 text-meta text-muted">
           {meta.map((item) => (

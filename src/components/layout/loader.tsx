@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { SakuraMark } from "@/components/ui/sakura-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { unlockAudio } from "@/lib/audio";
 import { gsap, useGSAP } from "@/lib/gsap";
@@ -131,6 +132,12 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
       className="[container-type:size] relative isolate h-svh min-h-[34rem] overflow-hidden bg-deep"
     >
       <HeroArt />
+      {/* A soft dusk behind the name and the line, so they hold over the
+          painting's busy parts (the maple's leaves, on phones). */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_42%_at_50%_24%,color-mix(in_oklch,var(--color-deep),transparent_30%),transparent)]"
+      />
       {noWorld ? null : (
         <div
           ref={bar}
@@ -153,7 +160,8 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
         </div>
       )}
 
-      <div className="relative mx-auto flex h-full max-w-content flex-col items-center px-page pt-[max(4rem,12cqh)] text-center sm:pt-[max(4.5rem,18cqh)]">
+      <div className="relative mx-auto flex h-full max-w-content flex-col items-center px-page pt-[max(3rem,9cqh)] text-center sm:pt-[max(3.5rem,14cqh)]">
+        <SakuraMark className="mb-[max(0.75rem,2.5cqh)] size-9 sm:size-11" />
         {title}
         <div className="mt-[max(0.75rem,2.5cqh)]">{lede}</div>
         {/* As tall as the buttons with or without the first, so nothing

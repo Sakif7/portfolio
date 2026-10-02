@@ -62,10 +62,7 @@ export function BoardPanel({
         className="cut-corner flex max-h-[58svh] flex-col [--cut-fill:var(--color-dusk)] [--cut:12px] md:landscape:max-h-[calc(100dvh-2rem)]"
       >
         <div className="flex items-start justify-between gap-6 px-6 pt-6 pb-4">
-          <h2
-            id={titleId}
-            className="font-display text-heading font-stretch-110%"
-          >
+          <h2 id={titleId} className="font-display text-heading">
             {title}
           </h2>
           <button

@@ -140,10 +140,10 @@ interface SheetSize {
  */
 async function drawNotices(notices: Notice[], size: SheetSize) {
   const root = getComputedStyle(document.documentElement);
-  const display = root.getPropertyValue("--font-hubot-sans").trim();
+  const display = root.getPropertyValue("--font-shippori-mincho").trim();
   const text = root.getPropertyValue("--font-mona-sans").trim();
   await Promise.all([
-    document.fonts.load(`700 96px ${display}`),
+    document.fonts.load(`600 96px ${display}`),
     document.fonts.load(`500 40px ${text}`),
   ]).catch(() => undefined);
   const fonts = {
@@ -171,8 +171,7 @@ async function drawNotices(notices: Notice[], size: SheetSize) {
 
 /**
  * The largest title size (px), up to `largest`, at which `title` fits the
- * measure in two lines. In Hubot Sans a little wide, as the panels' titles
- * are.
+ * measure in two lines. In the display face, as the panels' titles are.
  */
 function fitTitle(
   context: CanvasRenderingContext2D,
@@ -181,9 +180,8 @@ function fitTitle(
   measure: number,
   largest: number,
 ) {
-  context.fontStretch = "semi-expanded";
   for (let size = largest; size > 24; size -= 2) {
-    context.font = `700 ${size}px ${display}`;
+    context.font = `600 ${size}px ${display}`;
     const lines = wrap(context, title, measure);
     const fits = lines.every((l) => context.measureText(l).width <= measure);
     if (lines.length <= 2 && fits) return size;
@@ -218,15 +216,13 @@ function drawNotice(
   context.fillRect(0, 0, width, height);
 
   context.fillStyle = INK;
-  context.fontStretch = "semi-expanded";
-  context.font = `700 ${title}px ${fonts.display}`;
+  context.font = `600 ${title}px ${fonts.display}`;
   let y = pad * 1.55 + title * 0.8;
   for (const line of wrap(context, notice.title, measure)) {
     context.fillText(line, pad, y);
     y += title * 1.02;
   }
   // The facts, from the foot up.
-  context.fontStretch = "normal";
   context.font = `500 ${facts}px ${fonts.text}`;
   context.fillStyle = FADED_INK;
   let foot = height - pad;

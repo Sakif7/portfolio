@@ -19,9 +19,7 @@ export function WorkList({
       <QuestList quests={quests} />
       {sideQuests.length > 0 ? (
         <section className="grid gap-6 border-t border-raised pt-8">
-          <h3 className="font-display text-lead font-bold font-stretch-110%">
-            Everything else
-          </h3>
+          <h3 className="font-display text-lead font-bold">Everything else</h3>
           <SideQuestList quests={sideQuests} headingLevel={4} labels />
         </section>
       ) : null}

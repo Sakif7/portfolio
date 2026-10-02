@@ -42,10 +42,7 @@ export function CaseStudyArticle({
     <article aria-labelledby={titleId}>
       <header className="grid gap-8">
         <div className="grid gap-5">
-          <Title
-            id={titleId}
-            className="font-display text-title font-stretch-110%"
-          >
+          <Title id={titleId} className="font-display text-title">
             {project.title}
           </Title>
           <p className="max-w-[38ch] text-lead">{project.summary}</p>
@@ -169,9 +166,7 @@ function RequestPath({ steps }: { steps: GraphStep[] }) {
           )}
         >
           <div className="cut-corner grid gap-1 px-5 py-4 [--cut-fill:var(--color-raised)]">
-            <p className="font-display font-bold font-stretch-110%">
-              {step.title}
-            </p>
+            <p className="font-display font-bold">{step.title}</p>
             <p className="text-meta text-muted">{step.detail}</p>
           </div>
           {step.aside ? (
@@ -182,9 +177,7 @@ function RequestPath({ steps }: { steps: GraphStep[] }) {
                 "before:absolute before:top-1/2 before:right-full before:h-px before:w-6 before:bg-edge md:before:w-8",
               )}
             >
-              <p className="font-display font-bold font-stretch-110%">
-                {step.aside.title}
-              </p>
+              <p className="font-display font-bold">{step.aside.title}</p>
               <p className="text-meta text-muted">{step.aside.detail}</p>
             </div>
           ) : null}

@@ -33,7 +33,7 @@ export function SideQuestList({
             className={
               labels
                 ? "text-meta text-muted"
-                : "font-display text-lead font-bold font-stretch-110%"
+                : "font-display text-lead font-bold"
             }
           >
             {group.name}

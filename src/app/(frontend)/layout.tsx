@@ -14,7 +14,7 @@ import {
   getProfile,
   getProjectIndex,
 } from "@/lib/content";
-import { hubotSans, monaSans } from "@/lib/fonts";
+import { monaSans, shipporiMincho } from "@/lib/fonts";
 import "lenis/dist/lenis.css";
 import "@/styles/globals.css";
 
@@ -56,7 +56,10 @@ export default async function FrontendLayout({
   ]);
 
   return (
-    <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
+    <html
+      lang="en"
+      className={`${shipporiMincho.variable} ${monaSans.variable}`}
+    >
       <body>
         <Providers>
           <SceneLoader />

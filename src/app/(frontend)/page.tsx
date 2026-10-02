@@ -24,9 +24,9 @@ export default async function HomePage() {
         quickViewHref="#work"
         title={
           <h1
-            className="font-display font-light tracking-[0.16em] uppercase font-stretch-125%"
-            // Wide and light, set in the painting's sky; never taller than a
-            // short landscape screen allows.
+            className="font-display font-medium tracking-[0.14em] uppercase"
+            // Classical capitals, spaced wide in the painting's sky; never
+            // taller than a short landscape screen allows.
             style={{
               fontSize: "min(clamp(2.25rem, 1rem + 4.6vw, 6rem), 11cqh)",
               lineHeight: 1,

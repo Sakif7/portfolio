@@ -132,10 +132,7 @@ export function Menu({
       {/* A fixed height, so switching tabs never moves the header. */}
       <div className="cut-corner flex h-[min(46rem,calc(100dvh-2rem))] flex-col p-6 [--cut-fill:var(--color-dusk)] [--cut:12px] md:p-8">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-          <h2
-            id={titleId}
-            className="font-display text-heading font-stretch-110%"
-          >
+          <h2 id={titleId} className="font-display text-heading">
             Menu
           </h2>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -235,9 +232,7 @@ function About({ profile }: { profile: Profile }) {
         <p className="text-muted">{profile.availability}</p>
       </div>
       <section className="grid gap-4">
-        <h3 className="font-display text-lead font-bold font-stretch-110%">
-          Experience
-        </h3>
+        <h3 className="font-display text-lead font-bold">Experience</h3>
         <ul className="grid gap-4">
           {profile.experience.map((job) => (
             <li key={`${job.organization}-${job.start}`} className="grid gap-1">
@@ -253,9 +248,7 @@ function About({ profile }: { profile: Profile }) {
         </ul>
       </section>
       <section className="grid gap-4">
-        <h3 className="font-display text-lead font-bold font-stretch-110%">
-          Education
-        </h3>
+        <h3 className="font-display text-lead font-bold">Education</h3>
         <ul className="grid gap-4">
           {profile.education.map((school) => (
             <li key={school.degree} className="grid gap-1">
@@ -271,9 +264,7 @@ function About({ profile }: { profile: Profile }) {
         </ul>
       </section>
       <section className="grid gap-4">
-        <h3 className="font-display text-lead font-bold font-stretch-110%">
-          Award
-        </h3>
+        <h3 className="font-display text-lead font-bold">Award</h3>
         <ul className="grid gap-4">
           {profile.awards.map((award) => (
             <li key={award.title} className="grid gap-1">

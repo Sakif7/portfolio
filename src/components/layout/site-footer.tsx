@@ -13,10 +13,7 @@ export async function SiteFooter() {
     <footer className="bg-dusk px-page">
       <div className="mx-auto max-w-content pt-16 pb-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6">
-          <Link
-            href="/"
-            className="font-display text-body font-bold font-stretch-110%"
-          >
+          <Link href="/" className="font-display text-body font-bold">
             {profile.name}
           </Link>
           <nav aria-label="Footer">

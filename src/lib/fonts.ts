@@ -1,14 +1,16 @@
-import { Hubot_Sans, Mona_Sans } from "next/font/google";
+import { Mona_Sans, Shippori_Mincho } from "next/font/google";
 
 /**
- * The site's two families, as CSS variables on <html>: Hubot Sans for
- * display, Mona Sans for reading, both with their width axis. Shared by the
- * layout and the 404, which bypasses the layout.
+ * The site's two families, as CSS variables on <html>: Shippori Mincho for
+ * display (the name, titles and headings: wide classical capitals from a
+ * Japanese Mincho, sturdy enough for small bold labels, with lining figures),
+ * Mona Sans for reading, with its width axis. Shared by the layout and the
+ * 404, which bypasses the layout.
  */
-export const hubotSans = Hubot_Sans({
+export const shipporiMincho = Shippori_Mincho({
   subsets: ["latin"],
-  axes: ["wdth"],
-  variable: "--font-hubot-sans",
+  weight: ["500", "600", "700"],
+  variable: "--font-shippori-mincho",
 });
 
 export const monaSans = Mona_Sans({

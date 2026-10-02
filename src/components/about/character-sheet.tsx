@@ -39,10 +39,7 @@ export function CharacterSheet({
         />
         <div className="grid gap-5">
           <div className="grid gap-2">
-            <Title
-              id={titleId}
-              className="font-display text-title font-stretch-110%"
-            >
+            <Title id={titleId} className="font-display text-title">
               {profile.name}
             </Title>
             <p className="text-lead">{profile.role}</p>

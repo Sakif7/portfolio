@@ -23,7 +23,7 @@ export function Section({
     >
       <Heading
         id={headingId}
-        className="font-display text-lead font-bold font-stretch-110% md:sticky md:top-8 md:col-span-4 md:self-start md:pr-8"
+        className="font-display text-lead font-bold md:sticky md:top-8 md:col-span-4 md:self-start md:pr-8"
       >
         {heading}
       </Heading>

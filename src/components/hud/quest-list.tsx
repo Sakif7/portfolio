@@ -23,7 +23,7 @@ export function QuestList({
           className="grid gap-3 border-t border-raised py-5 first:border-t-0 first:pt-0"
         >
           <div className="grid gap-1">
-            <Title className="font-display text-lead font-bold font-stretch-110%">
+            <Title className="font-display text-lead font-bold">
               {quest.title}
             </Title>
             {quest.meta.length > 0 ? (

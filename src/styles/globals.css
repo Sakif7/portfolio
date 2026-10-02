@@ -5,8 +5,9 @@
  * radii and shadows are reset so nothing drifts off the system.
  */
 @theme {
-  /* Dusk and lantern light. The red belongs to the character and the cut, so
-     the interface never uses it. Contrast is on dusk unless noted. */
+  /* Dusk and lantern light. The red belongs to the character, the cut and the
+     sakura mark (the site's emblem), so the interface's state never uses it.
+     Contrast is on dusk unless noted. */
   --color-*: initial;
   --color-deep: #15172e; /* the loader panel and the quick view's background */
   --color-dusk: #1e2040; /* panels over the world: menus, dialogue, overlays */
@@ -15,23 +16,23 @@
   --color-paper: #efeae0; /* primary text (13.1:1) */
   --color-muted: #b3b0c8; /* secondary text (7.5:1) */
   --color-amber: #ffb347; /* selected, active and focused only (8.8:1) */
-  --color-energy: #ff3b3b; /* the cut and the energy lines; never state or text */
+  --color-energy: #ff3b3b; /* the cut, the energy lines, the sakura mark; never state or text */
   --color-error: #ff8f85; /* form errors, always with text (7.1:1) */
 
   /* Type scale: one token per role, with its line height, tracking and weight. */
   --text-*: initial;
   --text-display: clamp(3.5rem, 1rem + 10vw, 11rem);
-  --text-display--line-height: 0.9;
-  --text-display--letter-spacing: -0.03em;
-  --text-display--font-weight: 800;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.01em;
+  --text-display--font-weight: 600;
   --text-title: clamp(2.5rem, 1rem + 5vw, 5.5rem);
-  --text-title--line-height: 1;
-  --text-title--letter-spacing: -0.025em;
-  --text-title--font-weight: 700;
+  --text-title--line-height: 1.05;
+  --text-title--letter-spacing: -0.005em;
+  --text-title--font-weight: 600;
   --text-heading: clamp(1.75rem, 1rem + 2.5vw, 3rem);
-  --text-heading--line-height: 1.1;
-  --text-heading--letter-spacing: -0.015em;
-  --text-heading--font-weight: 700;
+  --text-heading--line-height: 1.15;
+  --text-heading--letter-spacing: 0em;
+  --text-heading--font-weight: 600;
   --text-lead: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
   --text-lead--line-height: 1.45;
   --text-body: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
@@ -130,7 +131,7 @@
 
 /* next/font sets these variables on <html>, so reference them inline. */
 @theme inline {
-  --font-display: var(--font-hubot-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-shippori-mincho), ui-serif, Georgia, serif;
   --font-sans: var(--font-mona-sans), ui-sans-serif, system-ui, sans-serif;
 }
 

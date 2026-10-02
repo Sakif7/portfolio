@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import { hubotSans, monaSans } from "@/lib/fonts";
+import { monaSans, shipporiMincho } from "@/lib/fonts";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
@@ -21,7 +21,10 @@ export const viewport: Viewport = {
  */
 export default function GlobalNotFound() {
   return (
-    <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
+    <html
+      lang="en"
+      className={`${shipporiMincho.variable} ${monaSans.variable}`}
+    >
       <body>
         <main className="relative isolate min-h-dvh overflow-hidden bg-deep">
           {/* On a phone the still takes the lower two thirds, its top fading
@@ -40,7 +43,7 @@ export default function GlobalNotFound() {
           </div>
           <div className="px-page pt-[max(3rem,9vh)] sm:pt-[max(4rem,14vh)]">
             <div className="mx-auto grid max-w-content justify-items-start gap-6">
-              <h1 className="font-display text-title font-stretch-125%">
+              <h1 className="font-display text-title">
                 You walked off the map.
               </h1>
               <p className="text-lead text-muted">
