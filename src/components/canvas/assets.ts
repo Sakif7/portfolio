@@ -3,8 +3,13 @@
 // stream always yields the real file's bytes. Update them when assets change.
 export const FIRST_SCENE = [
   { url: "/models/sakif.glb", bytes: 3_130_000 },
-  { url: "/models/gate.glb", bytes: 539_000 },
+  { url: "/models/gate.glb", bytes: 579_000 },
   { url: "/textures/ground-map.png", bytes: 55_000 },
+  { url: "/textures/ground-splat.png", bytes: 17_000 },
+  { url: "/textures/grass.webp", bytes: 40_000 },
+  { url: "/textures/moss.webp", bytes: 40_000 },
+  { url: "/textures/sand.webp", bytes: 24_000 },
+  { url: "/textures/path.webp", bytes: 48_000 },
 ];
 
 const buffers = new Map<string, Promise<ArrayBuffer>>();

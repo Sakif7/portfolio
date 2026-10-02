@@ -20,6 +20,7 @@ import { GatePlaza } from "./gate-plaza";
 import { Grass } from "./grass";
 import { Landmarks } from "./landmarks";
 import { Player } from "./player";
+import { Terrain } from "./terrain";
 import { MAX_FRAME, rig } from "./rig";
 import { Water } from "./water";
 import { advanceWind } from "./wind";
@@ -44,6 +45,7 @@ export function WorldView() {
             <Cuttables />
             <Player />
           </Physics>
+          <Terrain />
           <Grass />
           <Water />
           <Atmosphere />
