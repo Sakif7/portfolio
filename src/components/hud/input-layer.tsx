@@ -13,6 +13,13 @@ const STICK_RADIUS = 56; // px from the stick's centre to its edge
 const TAP_SLOP = 8; // px a tap may drift
 const TAP_TIME = 400; // ms a tap may last
 
+const WORLD_ID = "world-surface";
+
+/** Gives the keys back to the world, as a panel does when it closes. */
+export function focusWorld() {
+  document.getElementById(WORLD_ID)?.focus({ preventScroll: true });
+}
+
 type Role = "tap" | "orbit" | "stick";
 interface Touch {
   role: Role;
@@ -137,6 +144,7 @@ export function InputLayer({ describedBy }: { describedBy: string }) {
   return (
     <div
       ref={layer}
+      id={WORLD_ID}
       role="application"
       aria-label="The world"
       aria-describedby={describedBy}

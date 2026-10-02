@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useEffectEvent, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import type { Dialogue } from "@/lib/content";
@@ -16,14 +17,17 @@ const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
  * A sign or Sakif speaking, a page at a time, typed out at reading speed.
  * Any key, click or tap shows the rest of the page at once, then moves on;
  * after the last page it closes. Screen readers hear each page whole, from
- * a live region. With reduced motion pages appear whole.
+ * the HUD's live region (`announcer`). With reduced motion pages appear
+ * whole.
  */
 export function DialogueBox({
   dialogue,
   touch,
+  announcer,
 }: {
   dialogue: Dialogue;
   touch: boolean;
+  announcer: HTMLElement | null;
 }) {
   const reducedMotion = useReducedMotion();
   const [page, setPage] = useState(0);
@@ -112,9 +116,9 @@ export function DialogueBox({
           </div>
         </div>
       </div>
-      <p aria-live="polite" className="sr-only">
-        {`${dialogue.speaker}: ${text}`}
-      </p>
+      {announcer
+        ? createPortal(`${dialogue.speaker}: ${text}`, announcer)
+        : null}
     </>
   );
 }

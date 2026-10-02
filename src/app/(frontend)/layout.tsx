@@ -64,12 +64,6 @@ export default async function FrontendLayout({
   return (
     <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
       <body>
-        <a
-          href="#main"
-          className="sr-only z-20 bg-dusk px-4 py-3 text-meta focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3"
-        >
-          Skip to content
-        </a>
         <Providers>
           <SceneLoader />
           {/* The world draws full screen into this, behind the page. */}
@@ -78,6 +72,14 @@ export default async function FrontendLayout({
             className="pointer-events-none fixed inset-0"
           />
           <WorldDocument>
+            {/* Inside the page, so it goes away with it when the world
+                opens: its target is hidden then. */}
+            <a
+              href="#main"
+              className="sr-only z-20 bg-dusk px-4 py-3 text-meta focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3"
+            >
+              Skip to content
+            </a>
             <main id="main" tabIndex={-1} className="outline-none">
               {children}
             </main>

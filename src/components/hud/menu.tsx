@@ -75,7 +75,14 @@ export function Menu({
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) element.showModal();
+    if (open && !element.open) {
+      element.showModal();
+      // Start on the open tab, by the content, rather than on the Sound
+      // toggle that a stray Space would flip.
+      element
+        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus();
+    }
     if (!open && element.open) element.close();
   }, [open]);
 
@@ -154,36 +161,41 @@ export function Menu({
           </div>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Sections"
-          className="mt-6 flex shrink-0 [scrollbar-width:none] gap-x-3 overflow-x-auto overflow-y-hidden border-b border-raised sm:gap-x-6"
-        >
-          {TABS.map((name) => (
-            <button
-              key={name}
-              ref={(element) => {
-                if (element) tabRefs.current.set(name, element);
-              }}
-              type="button"
-              role="tab"
-              id={`${tabsId}-${name}`}
-              aria-selected={tab === name}
-              aria-controls={`${tabsId}-${name}-panel`}
-              tabIndex={tab === name ? 0 : -1}
-              onClick={() => choose(name)}
-              onKeyDown={onTabKey}
-              className={cn(
-                // An inset focus ring: the row scrolls sideways and would clip one outside.
-                "-mb-px shrink-0 border-b-2 px-1 pt-2 pb-3 text-meta transition-colors duration-(--duration-fast) focus-visible:outline-offset-[-2px]",
-                tab === name
-                  ? "border-amber text-paper"
-                  : "border-transparent text-muted hover:text-paper",
-              )}
-            >
-              {name}
-            </button>
-          ))}
+        <div className="mt-6 shrink-0 border-b border-raised">
+          {/* Pulled out by the tabs' padding, so their words line up with
+              the content and their focus rings have room. */}
+          <div
+            role="tablist"
+            aria-label="Sections"
+            className="-mx-2 flex [scrollbar-width:none] gap-x-1 overflow-x-auto overflow-y-hidden sm:gap-x-4"
+          >
+            {TABS.map((name) => (
+              <button
+                key={name}
+                ref={(element) => {
+                  if (element) tabRefs.current.set(name, element);
+                }}
+                type="button"
+                role="tab"
+                id={`${tabsId}-${name}`}
+                aria-selected={tab === name}
+                aria-controls={`${tabsId}-${name}-panel`}
+                tabIndex={tab === name ? 0 : -1}
+                onClick={() => choose(name)}
+                onKeyDown={onTabKey}
+                className={cn(
+                  // An inset focus ring: the row scrolls sideways and would clip one outside.
+                  "relative shrink-0 px-2 pt-2 pb-3 text-meta transition-colors duration-(--duration-fast) focus-visible:outline-offset-[-2px]",
+                  // The selected tab's underline, as wide as its word.
+                  tab === name
+                    ? "text-paper after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-amber"
+                    : "text-muted hover:text-paper",
+                )}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div

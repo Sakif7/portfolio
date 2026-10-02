@@ -7,6 +7,7 @@ import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
 
 import type { Quest } from "./content";
+import { focusWorld } from "./input-layer";
 import { QuestList } from "./quest-list";
 
 /**
@@ -24,14 +25,13 @@ export function QuestBoard({ quests }: { quests: Quest[] }) {
   const wipeOut = useWipe(panel);
 
   useEffect(() => {
-    // Closing unmounts the dialog, so focus goes back by hand.
-    const opener = document.activeElement;
     const element = dialog.current;
     if (element && !element.open) element.showModal();
     sfx.uiOpen();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
+    // Closing unmounts the dialog, so focus goes back by hand: to the world,
+    // where the board was opened from (the prompt that may have opened it is
+    // gone while the board is up).
+    return focusWorld;
   }, []);
 
   const close = () => {

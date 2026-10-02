@@ -35,6 +35,7 @@ export function Hud({ content }: { content: HudContent }) {
   const board = useGame((s) => s.board);
   const dialogue = useGame((s) => s.dialogue);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [announcer, setAnnouncer] = useState<HTMLElement | null>(null);
   const hintId = useId();
   const touch = useSyncExternalStore(
     subscribeCoarse,
@@ -102,9 +103,12 @@ export function Hud({ content }: { content: HudContent }) {
           Menu
         </button>
         <ControlsHint id={hintId} touch={touch} />
-        {busy ? null : <InteractionPrompt touch={touch} />}
+        <InteractionPrompt touch={touch} hidden={busy} />
         {touch && !busy ? <CutButton /> : null}
       </div>
+      {/* Stays mounted, so screen readers hear each page that lands in it
+          (a live region added with its text already in is often skipped). */}
+      <p ref={setAnnouncer} aria-live="polite" className="sr-only" />
       <Menu
         open={menuOpen}
         touch={touch}
@@ -122,6 +126,7 @@ export function Hud({ content }: { content: HudContent }) {
           key={dialogue}
           dialogue={content.dialogues[dialogue]}
           touch={touch}
+          announcer={announcer}
         />
       ) : null}
     </>
@@ -174,16 +179,25 @@ function ControlsHint({ id, touch }: { id: string; touch: boolean }) {
 
 /**
  * "E Read the quest board" while an interaction point is in reach. Near
- * something cuttable it says "F Cut" instead, for the first few cuts.
+ * something cuttable it says "F Cut" instead, for the first few cuts. Hidden
+ * rather than unmounted while a panel is up, so its live region stays put.
  */
-function InteractionPrompt({ touch }: { touch: boolean }) {
+function InteractionPrompt({
+  touch,
+  hidden,
+}: {
+  touch: boolean;
+  hidden: boolean;
+}) {
   const prompt = useGame((s) => s.prompt);
   const offerCut = useGame((s) => s.nearCut && s.cutsLanded < CUT_LESSONS);
-  const action = prompt
-    ? { key: "E", label: prompt.label, press: pressInteract }
-    : offerCut && !touch
-      ? { key: "F", label: "Cut", press: pressCut }
-      : null;
+  const action = hidden
+    ? null
+    : prompt
+      ? { key: "E", label: prompt.label, press: pressInteract }
+      : offerCut && !touch
+        ? { key: "F", label: "Cut", press: pressCut }
+        : null;
 
   return (
     <div
