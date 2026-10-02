@@ -17,7 +17,10 @@ export const TIERS: Record<Exclude<QualityTier, 0>, TierSettings> = {
   3: { dpr: 2, post: true, msaa: 4, shadowMapSize: 2048 },
 };
 
-/** `?tier=0` to `?tier=3` forces a quality tier, for testing and comparisons. */
+/**
+ * `?tier=0` to `?tier=3` forces a quality tier, for testing and comparisons;
+ * the performance monitor leaves a forced tier alone.
+ */
 export function forcedTier(): QualityTier | null {
   const value = new URLSearchParams(window.location.search).get("tier");
   return value !== null && /^[0-3]$/.test(value)

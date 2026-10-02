@@ -2,14 +2,14 @@
 
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NeutralToneMapping, PCFShadowMap } from "three";
 
 import { isWorldOpen, useGame } from "@/stores/game";
 import { useScene } from "@/stores/scene";
 import { useViewport, type QualityTier } from "@/stores/viewport";
 
-import { TIERS } from "./quality";
+import { forcedTier, TIERS } from "./quality";
 import { ViewRenderer } from "./view-renderer";
 import { WorldView } from "./world/world-view";
 
@@ -47,9 +47,10 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
   // after ten seconds; only real reversals count here. After two, the tier
   // settles on the lower of the two it swung between, and stays.
   const swings = useRef({ last: 0, reversals: 0, settled: false });
+  const [pinned] = useState(() => forcedTier() !== null);
   const step = (direction: 1 | -1) => {
     const s = swings.current;
-    if (s.settled || quality === 0) return;
+    if (pinned || s.settled || quality === 0) return;
     const next = Math.min(ceiling, Math.max(1, quality + direction));
     if (next === quality) return;
     if (s.last === -direction) s.reversals++;
