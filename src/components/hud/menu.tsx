@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useEffect,
   useId,
@@ -27,6 +28,7 @@ const KEYBOARD_CONTROLS = [
   ["Jump", "Space"],
   ["Cut", "F"],
   ["Interact", "E"],
+  ["Character sheet", "C"],
   ["Turn the camera", "Drag with the right mouse button"],
   ["Zoom", "Scroll"],
   ["Sound on or off", "L"],
@@ -320,13 +322,22 @@ function About({ profile }: { profile: Profile }) {
           ))}
         </ul>
       </section>
-      <a
-        href={profile.resume.src}
-        download
-        className="justify-self-start link-underline font-medium text-paper"
-      >
-        {profile.resume.label}
-      </a>
+      <p className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link
+          href="/about"
+          scroll={false}
+          className="link-underline font-medium text-paper"
+        >
+          Open the character sheet
+        </Link>
+        <a
+          href={profile.resume.src}
+          download
+          className="link-underline text-paper"
+        >
+          {profile.resume.label}
+        </a>
+      </p>
     </div>
   );
 }

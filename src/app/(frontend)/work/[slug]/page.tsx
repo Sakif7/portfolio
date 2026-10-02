@@ -43,7 +43,7 @@ export default async function CaseStudyPage({
             project={project}
             level={1}
             priorityCover
-            footer={<EnterWorldLink />}
+            footer={<EnterWorldLink at="quest-board" />}
           />
         </div>
       </div>

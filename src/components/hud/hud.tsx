@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import { startAmbience, stopAmbience } from "@/lib/ambience";
@@ -41,6 +42,7 @@ export function Hud({ content }: { content: HudContent }) {
   const busy = useGame(isBusy);
   const board = useGame((s) => s.board);
   const dialogue = useGame((s) => s.dialogue);
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [announcer, setAnnouncer] = useState<HTMLElement | null>(null);
   const hintId = useId();
@@ -81,6 +83,22 @@ export function Hud({ content }: { content: HudContent }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [playing]);
+
+  // C opens the character sheet over the world, as RPG players will try.
+  useEffect(() => {
+    if (!playing || menuOpen || busy) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyC" || event.repeat) return;
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest("input, textarea")
+      )
+        return;
+      router.push("/about", { scroll: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [playing, menuOpen, busy, router]);
 
   // Esc or M opens the menu; inside it, Esc closes it (the dialog's own).
   // A board, the dialogue or a case study handles its own Esc.

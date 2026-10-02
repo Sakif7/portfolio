@@ -64,6 +64,13 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
               <p key={paragraph.slice(0, 32)}>{paragraph}</p>
             ))}
             <p className="text-muted">{profile.availability}</p>
+            <Link
+              href="/about"
+              scroll={false}
+              className="justify-self-start link-underline font-medium text-paper"
+            >
+              Experience, education and skills
+            </Link>
           </div>
         </section>
 

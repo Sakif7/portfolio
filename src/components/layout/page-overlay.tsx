@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { focusWorld } from "@/components/hud/input-layer";
 import { useWipe, WIPE_CLIP } from "@/hooks/use-wipe";
 import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
@@ -52,14 +53,16 @@ export function PageOverlay({
       useGame.getState().setOverlay(false);
       // Unmounting removes the dialog without closing it, so the browser
       // doesn't hand focus back. It goes to the link that opened this page:
-      // the one in an open board or menu, else the one on the page.
+      // the one in an open board or menu, else the one on the page. Opened
+      // by a key in the world (C), there's no link, so the world gets it.
       const links = [
         ...document.querySelectorAll<HTMLElement>(`a[href="${href}"]`),
       ];
       const link =
         links.find((el) => el.closest("dialog[open]")) ??
         links.find((el) => el.offsetParent !== null);
-      link?.focus({ preventScroll: true });
+      if (link) link.focus({ preventScroll: true });
+      else focusWorld();
     };
   }, [href]);
 

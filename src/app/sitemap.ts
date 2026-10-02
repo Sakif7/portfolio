@@ -3,7 +3,8 @@ import type { MetadataRoute } from "next";
 import { env } from "@/env";
 import { getCaseStudies } from "@/lib/content";
 
-// Only pages that exist: the home page and each case study's own page.
+// Only pages that exist: the home page, the character sheet and each case
+// study's own page.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const studies = await getCaseStudies();
   return [
@@ -11,6 +12,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: new URL("/", env.NEXT_PUBLIC_SITE_URL).toString(),
       changeFrequency: "monthly",
       priority: 1,
+    },
+    {
+      url: new URL("/about", env.NEXT_PUBLIC_SITE_URL).toString(),
+      changeFrequency: "monthly",
+      priority: 0.8,
     },
     ...studies.map((project) => ({
       url: new URL(
