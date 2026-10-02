@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 
 import { useWipe, WIPE_CLIP } from "@/hooks/use-wipe";
+import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
 
 import type { Quest } from "./content";
@@ -27,6 +28,7 @@ export function QuestBoard({ quests }: { quests: Quest[] }) {
     const opener = document.activeElement;
     const element = dialog.current;
     if (element && !element.open) element.showModal();
+    sfx.uiOpen();
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
@@ -35,6 +37,7 @@ export function QuestBoard({ quests }: { quests: Quest[] }) {
   const close = () => {
     if (closing.current) return;
     closing.current = true;
+    sfx.uiClose();
     wipeOut(() => useGame.getState().setBoard(null));
   };
 

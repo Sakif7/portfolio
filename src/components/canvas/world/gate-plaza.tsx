@@ -9,6 +9,7 @@ import { use, useLayoutEffect, useMemo } from "react";
 import { Mesh, Quaternion, Vector3, type Object3D } from "three";
 
 import { loadGLTF } from "../gltf";
+import { setGround } from "./ground";
 import { worldMaterials } from "./world-material";
 
 export const GATE_URL = "/models/gate.glb";
@@ -62,6 +63,13 @@ export function GatePlaza() {
       if (materials && FADES.has(object.name))
         object.material = materials.fading;
     });
+    // What footsteps land on.
+    setGround(
+      ["terrain", "plaza", "gate"]
+        .map((name) => gltf.scene.getObjectByName(name))
+        .filter((object) => object !== undefined),
+    );
+    return () => setGround([]);
   }, [gltf]);
 
   return (

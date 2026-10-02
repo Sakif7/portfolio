@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 
+import { isMuted, onMuteChange } from "@/lib/audio";
 import type { Profile } from "@/lib/content";
+import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { useGame } from "@/stores/game";
 
@@ -18,6 +27,7 @@ const KEYBOARD_CONTROLS = [
   ["Interact", "E"],
   ["Turn the camera", "Drag with the right mouse button"],
   ["Zoom", "Scroll"],
+  ["Sound on or off", "L"],
   ["Menu", "Esc or M"],
 ] as const;
 
@@ -55,6 +65,12 @@ export function Menu({
   const tabsId = useId();
   const [tab, setTab] = useState<Tab>("Work");
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
+  const muted = useSyncExternalStore(onMuteChange, isMuted, () => false);
+
+  const choose = (next: Tab) => {
+    if (next !== tab) sfx.uiTick();
+    setTab(next);
+  };
 
   useEffect(() => {
     const element = dialog.current;
@@ -87,7 +103,7 @@ export function Menu({
               : null;
     if (next === null) return;
     event.preventDefault();
-    setTab(TABS[next]);
+    choose(TABS[next]);
     tabRefs.current.get(TABS[next])?.focus();
   };
 
@@ -109,11 +125,22 @@ export function Menu({
           >
             Menu
           </h2>
-          <div className="flex items-center gap-x-6">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button
+              type="button"
+              aria-pressed={!muted}
+              onClick={sfx.toggleSound}
+              className="link-underline whitespace-nowrap text-paper"
+            >
+              Sound
+              <span aria-hidden className="ml-2 text-muted">
+                {muted ? "off" : "on"}
+              </span>
+            </button>
             <button
               type="button"
               onClick={toQuickView}
-              className="link-underline text-paper"
+              className="link-underline whitespace-nowrap text-paper"
             >
               Quick view
             </button>
@@ -130,7 +157,7 @@ export function Menu({
         <div
           role="tablist"
           aria-label="Sections"
-          className="mt-6 flex shrink-0 [scrollbar-width:none] gap-x-6 overflow-x-auto overflow-y-hidden border-b border-raised"
+          className="mt-6 flex shrink-0 [scrollbar-width:none] gap-x-3 overflow-x-auto overflow-y-hidden border-b border-raised sm:gap-x-6"
         >
           {TABS.map((name) => (
             <button
@@ -144,7 +171,7 @@ export function Menu({
               aria-selected={tab === name}
               aria-controls={`${tabsId}-${name}-panel`}
               tabIndex={tab === name ? 0 : -1}
-              onClick={() => setTab(name)}
+              onClick={() => choose(name)}
               onKeyDown={onTabKey}
               className={cn(
                 // An inset focus ring: the row scrolls sideways and would clip one outside.

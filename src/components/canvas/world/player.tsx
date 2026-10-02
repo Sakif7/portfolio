@@ -56,6 +56,7 @@ import {
   targetsInReach,
   type CutMaterial,
 } from "./cut-targets";
+import { surfaceAt } from "./ground";
 import { getPlace } from "./places";
 import {
   clampToBounds,
@@ -115,6 +116,10 @@ interface Motion {
   grounded: boolean;
   /** Set by a jump in the physics step, played by the render loop. */
   jumped: boolean;
+  /** Set when the feet touch down after a fall, for the landing's sound. */
+  landed: boolean;
+  /** Seconds off the ground; a blip (a step, the first physics step) isn't a fall. */
+  airborne: number;
   jumpsSeen: number;
   interactsSeen: number;
   facing: number;
@@ -169,6 +174,9 @@ interface Animation {
   swordSheathed: Object3D | undefined;
   blade: Blade | null;
   roots: Map<string, RootCurve>;
+  /** The feet, and whether each is planted, for footsteps. */
+  feet: [Object3D | undefined, Object3D | undefined];
+  planted: [boolean, boolean];
 }
 
 type Controller = ReturnType<
@@ -191,6 +199,8 @@ export function Player() {
     vy: 0,
     grounded: true,
     jumped: false,
+    landed: false,
+    airborne: 0,
     jumpsSeen: 0,
     interactsSeen: 0,
     facing: 0,
@@ -400,6 +410,12 @@ function step(
   clampToBounds(next);
   body.setNextKinematicTranslation(next);
   motion.grounded = controller.computedGrounded();
+  if (!motion.grounded) {
+    motion.airborne += dt;
+  } else {
+    if (motion.airborne > 0.2) motion.landed = true;
+    motion.airborne = 0;
+  }
   if (motion.grounded && motion.vy < 0) motion.vy = 0;
 
   const flat = Math.hypot(motion.velocity.x, motion.velocity.z);
@@ -478,6 +494,12 @@ function setUpAnimation(gltf: GLTF): Animation {
     swordHand: gltf.scene.getObjectByName("cc_sword"),
     swordSheathed: gltf.scene.getObjectByName("cc_sword_sheathed"),
     blade: findBlade(gltf.scene),
+    // GLTFLoader drops the dots from bone names: foot.l is footl.
+    feet: [
+      gltf.scene.getObjectByName("footl"),
+      gltf.scene.getObjectByName("footr"),
+    ],
+    planted: [true, true],
     roots,
   };
 }
@@ -579,6 +601,7 @@ function animate(
   }
   if (motion.jumped) {
     motion.jumped = false;
+    sfx.cloth(0.7);
     leaveForJump(anim, combat);
     fadeTo(anim, JUMP.clip, { from: JUMP.takeoff });
   }
@@ -622,6 +645,7 @@ function animate(
   anim.mixer.update(delta);
   setSockets(anim, combat);
   if (anim.blade) trackBlade(anim.blade);
+  listenToFeet(anim, motion, speed);
   swingEvents(anim, motion, combat, frame);
   takeRootStep(anim, motion, combat);
 
@@ -681,6 +705,7 @@ function startSwing(
   combat.whooshed = false;
   combat.root.set(0, 0);
   fadeTo(anim, SWINGS[index].clip, { from: 0, fade: 0.1 });
+  sfx.cloth(0.45);
   anim.current.setEffectiveTimeScale(SWING_SPEED);
   aimSwing(motion);
 }
@@ -866,6 +891,41 @@ function strike(
     kickCamera(sweep, 0.05);
   }
   useGame.getState().landCut();
+}
+
+const footPoint = new Vector3();
+// The ankle stands 0.18 m above his feet when planted and swings to about
+// 0.75 m in a run (measured in the browser). It counts as planted below
+// LIFT_DOWN and lifted above LIFT_UP; the gap keeps one footfall to one sound.
+const LIFT_DOWN = 0.225;
+const LIFT_UP = 0.32;
+
+/** Footsteps as the feet come down, by surface; a landing, and the coat. */
+function listenToFeet(anim: Animation, motion: Motion, speed: number) {
+  if (motion.landed) {
+    motion.landed = false;
+    const surface = surfaceAt(rig.player.x, rig.player.z);
+    sfx.footstep(surface, 1);
+    sfx.footstep(surface, 0.6);
+    sfx.cloth(0.8);
+    anim.planted = [true, true];
+    return;
+  }
+  if (!motion.grounded) return;
+  for (const k of [0, 1] as const) {
+    const foot = anim.feet[k];
+    if (!foot) continue;
+    foot.getWorldPosition(footPoint);
+    const lift = footPoint.y - rig.player.y;
+    if (anim.planted[k]) {
+      if (lift > LIFT_UP) anim.planted[k] = false;
+    } else if (lift < LIFT_DOWN) {
+      anim.planted[k] = true;
+      if (speed > 0.3) {
+        sfx.footstep(surfaceAt(footPoint.x, footPoint.z), (speed - 1.2) / 5.5);
+      }
+    }
+  }
 }
 
 const offset = new Vector2();

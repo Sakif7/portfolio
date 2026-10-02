@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { unlockAudio } from "@/lib/audio";
@@ -44,6 +44,12 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
   const noWorld = useGame((s) => s.noWorld);
   const reducedMotion = useReducedMotion();
   const ready = phase === "ready" && !noWorld;
+
+  // The world's sounds decode while the panel waits, so the draw rings on the
+  // click itself.
+  useEffect(() => {
+    if (ready) void sfx.loadSounds();
+  }, [ready]);
 
   // Progress arrives in bursts; the fill eases toward each real value. It's
   // written straight to the element so React doesn't render per chunk.

@@ -1,0 +1,13 @@
+Sound effects in this folder come from Kenney's audio packs, released under
+Creative Commons CC0 (http://creativecommons.org/publicdomain/zero/1.0/).
+Thank you, Kenney (www.kenney.nl).
+
+- RPG Audio: cloth, draw (drawKnife3), sheathe (metalLatch), slice (knifeSlice,
+  knifeSlice2), chop
+- Impact Sounds: step-stone (footstep_concrete), step-grass (footstep_grass),
+  thud (impactSoft_medium), bell (impactBell_heavy)
+- Interface Sounds: ui-pluck (pluck_001), ui-tick (tick_002), ui-toggle
+  (toggle_004)
+
+Each was trimmed of leading silence, peak-normalized to -1 dB, mixed to mono
+and encoded as MP3. The grass steps are cut to their first 0.36 s.

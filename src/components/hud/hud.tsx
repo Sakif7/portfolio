@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
+import { startAmbience, stopAmbience } from "@/lib/ambience";
 import {
   attachKeyboard,
   hasMoved,
@@ -10,6 +11,7 @@ import {
   pressInteract,
   setInputEnabled,
 } from "@/lib/game/input";
+import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { isBusy, useGame } from "@/stores/game";
 
@@ -47,6 +49,22 @@ export function Hud({ content }: { content: HudContent }) {
     setInputEnabled(playing && !menuOpen && !busy);
   }, [playing, menuOpen, busy]);
 
+  // L switches the sound off and on, anywhere in the world but a text field.
+  useEffect(() => {
+    if (!playing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyL" || event.repeat) return;
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest("input, textarea")
+      )
+        return;
+      sfx.toggleSound();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [playing]);
+
   // Esc or M opens the menu; inside it, Esc closes it (the dialog's own).
   // A board, the dialogue or a case study handles its own Esc.
   useEffect(() => {
@@ -59,6 +77,7 @@ export function Hud({ content }: { content: HudContent }) {
       )
         return;
       event.preventDefault();
+      sfx.uiOpen();
       setMenuOpen(true);
     };
     window.addEventListener("keydown", onKey);
@@ -69,11 +88,15 @@ export function Hud({ content }: { content: HudContent }) {
 
   return (
     <>
+      <Ambience />
       <InputLayer key={String(menuOpen)} describedBy={hintId} />
       <div className="pointer-events-none fixed inset-0 z-40">
         <button
           type="button"
-          onClick={() => setMenuOpen(true)}
+          onClick={() => {
+            sfx.uiOpen();
+            setMenuOpen(true);
+          }}
           className="cut-corner pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-page px-4 py-2.5 text-meta text-paper transition-transform duration-(--duration-fast) ease-out-expo hover:[--cut-line:var(--color-muted)] active:scale-[0.97]"
         >
           Menu
@@ -87,7 +110,10 @@ export function Hud({ content }: { content: HudContent }) {
         touch={touch}
         profile={content.profile}
         quests={content.quests}
-        onClose={() => setMenuOpen(false)}
+        onClose={() => {
+          sfx.uiClose();
+          setMenuOpen(false);
+        }}
       />
       {board === "quest" ? <QuestBoard quests={content.quests} /> : null}
       {dialogue ? (
@@ -100,6 +126,15 @@ export function Hud({ content }: { content: HudContent }) {
       ) : null}
     </>
   );
+}
+
+/** The island's evening sounds, while the world is being played. */
+function Ambience() {
+  useEffect(() => {
+    startAmbience();
+    return () => stopAmbience();
+  }, []);
+  return null;
 }
 
 function subscribeCoarse(onChange: () => void) {

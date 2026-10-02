@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { useWipe, WIPE_CLIP } from "@/hooks/use-wipe";
+import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
 
 /**
@@ -30,6 +31,7 @@ export function CaseStudyOverlay({
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
+    sfx.uiOpen();
     useGame.getState().setOverlay(true);
     return () => {
       useGame.getState().setOverlay(false);
@@ -62,6 +64,7 @@ export function CaseStudyOverlay({
   const close = () => {
     if (closing.current) return;
     closing.current = true;
+    sfx.uiClose();
     wipeOut(() => router.back());
   };
 

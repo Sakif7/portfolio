@@ -1,8 +1,102 @@
-// Synthesized sound effects on the shared AudioContext. Stand-ins until
-// recorded sounds arrive with the sound step; each is a few nodes long and
-// silent until the click that opens the world has unlocked audio.
+// The world's sound effects. Recorded ones are Kenney's CC0 packs (RPG Audio,
+// Impact Sounds, Interface Sounds), trimmed and normalized into
+// public/sounds; the swing's whoosh is synthesized. Everything goes through
+// the master gain, so muting reaches it all.
 
-import { getAudioContext } from "./audio";
+import { getAudioContext, getOutput, isMuted, setMuted } from "./audio";
+
+/** Each sample and how many takes it has (name-1.mp3, name-2.mp3...). */
+const SAMPLES = {
+  "step-stone": 5,
+  "step-grass": 5,
+  cloth: 3,
+  draw: 1,
+  sheathe: 1,
+  slice: 2,
+  chop: 1,
+  thud: 1,
+  bell: 1,
+  "ui-pluck": 1,
+  "ui-tick": 1,
+  "ui-toggle": 1,
+} as const;
+type Sample = keyof typeof SAMPLES;
+
+const buffers = new Map<Sample, AudioBuffer[]>();
+let loading: Promise<void> | null = null;
+
+/**
+ * Fetches and decodes the samples (about 85 KB). An offline context needs no
+ * user gesture, so this can run before the click that unlocks audio, and the
+ * draw's ring is ready for it. Safe to call more than once.
+ */
+export function loadSounds() {
+  if (loading) return loading;
+  if (typeof window === "undefined" || !("OfflineAudioContext" in window)) {
+    return Promise.resolve();
+  }
+  const decoder = new OfflineAudioContext(1, 1, 44100);
+  loading = Promise.all(
+    (Object.entries(SAMPLES) as [Sample, number][]).map(
+      async ([name, takes]) => {
+        const list = await Promise.all(
+          Array.from({ length: takes }, async (_, i) => {
+            const file = takes > 1 ? `${name}-${i + 1}` : name;
+            const response = await fetch(`/sounds/${file}.mp3`);
+            return decoder.decodeAudioData(await response.arrayBuffer());
+          }),
+        );
+        buffers.set(name, list);
+      },
+    ),
+  ).then(
+    () => undefined,
+    // A sound that fails to load stays silent; nothing else depends on it.
+    () => undefined,
+  );
+  return loading;
+}
+
+/** A decoded take, for anything that routes a sample itself (the bell). */
+export function sample(name: Sample) {
+  const list = buffers.get(name);
+  return list?.[Math.floor(Math.random() * list.length)] ?? null;
+}
+
+/** Up to `amount` off 1 either way, so repeats don't sound identical. */
+const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
+
+const lastPlayed = new Map<Sample, number>();
+
+function play(
+  name: Sample,
+  options: { gain?: number; rate?: number; pan?: number; once?: boolean } = {},
+) {
+  const context = getAudioContext();
+  const output = getOutput();
+  const buffer = sample(name);
+  if (!context || !output || !buffer) return;
+  // Interface sounds asked for twice at once (an effect run twice) play once.
+  if (options.once) {
+    const last = lastPlayed.get(name) ?? -1;
+    if (context.currentTime - last < 0.05) return;
+    lastPlayed.set(name, context.currentTime);
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = options.rate ?? 1;
+  const amp = context.createGain();
+  amp.gain.value = options.gain ?? 1;
+  source.connect(amp);
+  if (options.pan) {
+    const panner = context.createStereoPanner();
+    panner.pan.value = options.pan;
+    amp.connect(panner).connect(output);
+  } else {
+    amp.connect(output);
+  }
+  source.start();
+}
 
 let noise: AudioBuffer | null = null;
 
@@ -15,123 +109,98 @@ function whiteNoise(context: AudioContext) {
   return noise;
 }
 
-/** A burst of filtered noise with a quick attack and an exponential fall. */
-function burst(
-  context: AudioContext,
-  options: {
-    type: BiquadFilterType;
-    from: number;
-    to: number;
-    q: number;
-    gain: number;
-    duration: number;
-  },
-) {
+/** The blade through the air: band-passed noise sweeping up. */
+export function whoosh() {
+  const context = getAudioContext();
+  const output = getOutput();
+  if (!context || !output) return;
   const now = context.currentTime;
   const source = context.createBufferSource();
   source.buffer = whiteNoise(context);
   const filter = context.createBiquadFilter();
-  filter.type = options.type;
-  filter.Q.value = options.q;
-  filter.frequency.setValueAtTime(options.from, now);
-  filter.frequency.exponentialRampToValueAtTime(
-    options.to,
-    now + options.duration,
-  );
+  filter.type = "bandpass";
+  filter.Q.value = 1.4;
+  filter.frequency.setValueAtTime(500, now);
+  filter.frequency.exponentialRampToValueAtTime(2600, now + 0.2);
   const amp = context.createGain();
   amp.gain.setValueAtTime(0.0001, now);
-  amp.gain.exponentialRampToValueAtTime(options.gain, now + 0.012);
-  amp.gain.exponentialRampToValueAtTime(0.0001, now + options.duration);
-  source.connect(filter).connect(amp).connect(context.destination);
-  source.start(now, Math.random() * 0.5, options.duration + 0.05);
+  amp.gain.exponentialRampToValueAtTime(0.28, now + 0.012);
+  amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+  source.connect(filter).connect(amp).connect(output);
+  source.start(now, Math.random() * 0.5, 0.25);
 }
 
-/** A short pitched knock, for hollow bamboo. */
-function knock(context: AudioContext, from: number, to: number, gain: number) {
-  const now = context.currentTime;
-  const tone = context.createOscillator();
-  tone.type = "triangle";
-  tone.frequency.setValueAtTime(from, now);
-  tone.frequency.exponentialRampToValueAtTime(to, now + 0.09);
-  const amp = context.createGain();
-  amp.gain.setValueAtTime(gain, now);
-  amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-  tone.connect(amp).connect(context.destination);
-  tone.start(now);
-  tone.stop(now + 0.16);
-}
-
-export function whoosh() {
-  const context = getAudioContext();
-  if (!context) return;
-  burst(context, {
-    type: "bandpass",
-    from: 500,
-    to: 2600,
-    q: 1.4,
-    gain: 0.32,
-    duration: 0.2,
-  });
-}
-
+/** A cut: the blade's slice, and a hollow knock for bamboo or a thud for straw. */
 export function chop(material: "bamboo" | "straw") {
-  const context = getAudioContext();
-  if (!context) return;
   if (material === "bamboo") {
-    knock(context, 760, 430, 0.35);
-    burst(context, {
-      type: "highpass",
-      from: 3500,
-      to: 2200,
-      q: 0.7,
-      gain: 0.22,
-      duration: 0.05,
-    });
+    play("slice", { gain: 0.4, rate: vary(0.05) });
+    play("chop", { gain: 0.5, rate: 1.05 * vary(0.06) });
   } else {
-    burst(context, {
-      type: "lowpass",
-      from: 2400,
-      to: 500,
-      q: 0.6,
-      gain: 0.4,
-      duration: 0.14,
-    });
+    play("slice", { gain: 0.36, rate: 0.85 * vary(0.05) });
+    play("thud", { gain: 0.45, rate: vary(0.08) });
   }
 }
 
-/** The blade leaving the scabbard. */
+/** The blade leaving the scabbard (and the loader's cut). */
 export function draw() {
-  const context = getAudioContext();
-  if (!context) return;
-  burst(context, {
-    type: "bandpass",
-    from: 7000,
-    to: 3200,
-    q: 9,
-    gain: 0.18,
-    duration: 0.42,
-  });
-  burst(context, {
-    type: "highpass",
-    from: 5000,
-    to: 4000,
-    q: 0.7,
-    gain: 0.08,
-    duration: 0.3,
-  });
+  play("draw", { gain: 0.75 });
 }
 
 /** The guard meeting the scabbard's mouth. */
 export function sheathe() {
-  const context = getAudioContext();
-  if (!context) return;
-  knock(context, 1800, 1200, 0.12);
-  burst(context, {
-    type: "bandpass",
-    from: 1400,
-    to: 900,
-    q: 2,
-    gain: 0.15,
-    duration: 0.06,
-  });
+  play("sheathe", { gain: 0.4, rate: vary(0.03) });
+}
+
+export type Surface = "stone" | "wood" | "grass" | "sand";
+
+/** A foot coming down; strength is 0 for a slow walk to 1 for a sprint. */
+export function footstep(surface: Surface, strength: number) {
+  const s = Math.min(1, Math.max(0, strength));
+  if (surface === "stone" || surface === "wood") {
+    play("step-stone", {
+      gain: 0.16 + 0.22 * s,
+      rate: (surface === "wood" ? 0.82 : 1) * vary(0.06),
+    });
+  } else {
+    play("step-grass", {
+      gain: (surface === "sand" ? 0.16 : 0.22) + 0.26 * s,
+      rate: (surface === "sand" ? 0.85 : 1) * vary(0.07),
+    });
+  }
+}
+
+/** The coat moving: a jump, a landing, a swing. */
+export function cloth(strength = 1) {
+  play("cloth", { gain: 0.22 * strength, rate: vary(0.08) });
+}
+
+/** A panel opening or closing: a plucked string, lower on the way out. */
+export function uiOpen() {
+  play("ui-pluck", { gain: 0.22, once: true });
+}
+
+export function uiClose() {
+  play("ui-pluck", { gain: 0.18, rate: 0.84, once: true });
+}
+
+/** A tab, a dialogue page. */
+export function uiTick() {
+  play("ui-tick", { gain: 0.14, rate: vary(0.04), once: true });
+}
+
+/** The sound itself switching on or off. */
+export function uiToggle() {
+  play("ui-toggle", { gain: 0.22, once: true });
+}
+
+/** Sound off or on; the toggle's click is heard either way. */
+export function toggleSound() {
+  if (isMuted()) {
+    setMuted(false);
+    uiToggle();
+  } else {
+    uiToggle();
+    // A beat later, so the click itself isn't cut off.
+    window.setTimeout(() => setMuted(true), 80);
+  }
 }

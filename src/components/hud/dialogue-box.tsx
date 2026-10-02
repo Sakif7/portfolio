@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import type { Dialogue } from "@/lib/content";
+import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
 
 /** Characters a second: quick enough to keep up with, slow enough to read. */
@@ -50,6 +51,7 @@ export function DialogueBox({
       setWhole(true);
       return;
     }
+    sfx.uiTick();
     if (page + 1 < dialogue.pages.length) {
       setPage(page + 1);
       setTyped(0);
