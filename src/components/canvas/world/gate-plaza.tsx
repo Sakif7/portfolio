@@ -6,7 +6,14 @@ import {
   TrimeshCollider,
 } from "@react-three/rapier";
 import { use, useLayoutEffect, useMemo } from "react";
-import { Box3, Mesh, Quaternion, Vector3, type Object3D } from "three";
+import {
+  Box3,
+  Mesh,
+  MeshBasicMaterial,
+  Quaternion,
+  Vector3,
+  type Object3D,
+} from "three";
 
 import { loadGLTF } from "../gltf";
 import { setGround } from "./ground";
@@ -29,6 +36,8 @@ const FADES = new Set([
 const GROUND = ["terrain", "ground", "arrival", "plaza", "gate", "road"];
 /** Colliders of the solid buildings, which the camera keeps out of. */
 const BLOCKERS = /^col_(shrine_|board$)/;
+/** Writes depth and nothing else (see boat_mask). */
+const waterMask = new MeshBasicMaterial({ colorWrite: false });
 
 export interface Box {
   name: string;
@@ -68,6 +77,14 @@ export function GatePlaza() {
         object.visible = false;
         return;
       }
+      if (object.name === "boat_mask") {
+        // Depth only, after the boat and before the water: the hull's
+        // floor is below the waterline, and the sea would show inside it.
+        object.material = waterMask;
+        object.renderOrder = 1;
+        return;
+      }
+      if (object.name === "water") object.renderOrder = 2;
       object.receiveShadow = true;
       object.castShadow = object.name !== "terrain" && object.name !== "water";
       // Smooth normals are rebuilt only for the shadow map's normal offset,
