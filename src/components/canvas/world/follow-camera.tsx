@@ -9,7 +9,14 @@ import { takeCameraInput } from "@/lib/game/input";
 import { gsap } from "@/lib/gsap";
 import { isWorldOpen, useGame } from "@/stores/game";
 
-import { MAX_FRAME, rig, settleKick, turnCamera, type Focus } from "./rig";
+import {
+  MAX_FRAME,
+  rig,
+  setFocusBlend,
+  settleKick,
+  turnCamera,
+  type Focus,
+} from "./rig";
 import { focusOn } from "./world-material";
 
 // From the front left of the character's left hip, where the sheathe shows;
@@ -50,6 +57,8 @@ export function FollowCamera() {
     chest: new Vector3(),
     close: { position: new Vector3(), target: new Vector3() },
     framed: { position: new Vector3(), target: new Vector3() },
+    /** The world view's own field of view, read from the camera. */
+    baseFov: 0,
     /** 0 is the close shot, 1 the follow camera. */
     intro: { t: 0 },
     introTween: null as gsap.core.Tween | null,
@@ -91,7 +100,7 @@ export function FollowCamera() {
     };
   }, []);
 
-  useFrame((_, frameDelta) => {
+  useFrame((state, frameDelta) => {
     const delta = Math.min(frameDelta, MAX_FRAME);
     const v = view.current;
     const focus = v.focus;
@@ -142,10 +151,21 @@ export function FollowCamera() {
     if (t < 1) closeShot(v.close);
     camera.position.lerpVectors(v.close.position, v.desired, t);
     v.look.lerpVectors(v.close.target, v.target, t);
+    // The same camera; set through the frame's state, not the hook's value.
+    const lens = state.camera as PerspectiveCamera;
+    v.baseFov ||= lens.fov;
+    const wide = focusFov(v.baseFov);
     if (focus.t > 0 && focus.subject) {
-      frame(focus.subject, camera as PerspectiveCamera, v.framed);
+      frame(focus.subject, lens, wide, v.framed);
       camera.position.lerp(v.framed.position, focus.t);
       v.look.lerp(v.framed.target, focus.t);
+    }
+    const blend = focus.subject ? focus.t : 0;
+    setFocusBlend(blend);
+    const fov = v.baseFov + (wide - v.baseFov) * blend;
+    if (Math.abs(lens.fov - fov) > 1e-3) {
+      lens.fov = fov;
+      lens.updateProjectionMatrix();
     }
     // A landed cut jolts the view a few centimetres; the look moves less, so
     // it reads as a jolt rather than a pan.
@@ -170,20 +190,32 @@ function closeShot(out: { position: Vector3; target: Vector3 }) {
 }
 
 /**
+ * The field of view for reading a subject. On a tall screen the panel is a
+ * sheet across the bottom, and at the world's narrow view the camera would
+ * stand some twenty metres back (by the gate) to fit a board across the
+ * screen; a wider view brings it in over the plaza.
+ */
+function focusFov(base: number) {
+  return freeRegion().y > 0 ? FOCUS_FOV_TALL : base;
+}
+const FOCUS_FOV_TALL = 50;
+
+/**
  * Where to stand to read a subject: square on to its face, far enough back
  * that it fits the part of the screen the reading panel leaves free with room
- * around it (so the player reading it stays in shot), shifted so it sits in
- * the middle of that part. A little raised, looking down.
+ * around it, shifted so it sits in the middle of that part. A little raised,
+ * looking down. (The player, who'd stand in front of it, dissolves.)
  */
 function frame(
   subject: Focus,
   camera: PerspectiveCamera,
+  fov: number,
   out: { position: Vector3; target: Vector3 },
 ) {
-  const tanV = Math.tan((camera.fov * Math.PI) / 360);
+  const tanV = Math.tan((fov * Math.PI) / 360);
   const tanH = tanV * camera.aspect;
   const free = freeRegion();
-  const halfWidth = subject.width / 2 + 1.1;
+  const halfWidth = subject.width / 2 + 0.6;
   const halfHeight = subject.height / 2 + 0.9;
   const distance = Math.max(
     3,

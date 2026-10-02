@@ -27,6 +27,12 @@ export type Board = "quest";
 /** Where the player starts, when not at the gate. */
 export type SpawnPoint = "quest-board";
 
+/** What a notice on the quest board says: a quest's title and its facts. */
+export interface Notice {
+  title: string;
+  lines: string[];
+}
+
 interface GameState {
   phase: GamePhase;
   /** Share of the first scene loaded, 0 to 1, from real bytes. */
@@ -43,6 +49,8 @@ interface GameState {
   board: Board | null;
   dialogue: DialogueId | null;
   spawnAt: SpawnPoint | null;
+  /** The quest board's notices, handed over by the HUD with its content. */
+  notices: Notice[];
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
@@ -54,6 +62,7 @@ interface GameState {
   say: (dialogue: DialogueId) => void;
   endDialogue: () => void;
   setSpawnAt: (spawnAt: SpawnPoint | null) => void;
+  setNotices: (notices: Notice[]) => void;
 }
 
 export const useGame = create<GameState>()((set) => ({
@@ -67,6 +76,7 @@ export const useGame = create<GameState>()((set) => ({
   board: null,
   dialogue: null,
   spawnAt: null,
+  notices: [],
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),
@@ -78,6 +88,7 @@ export const useGame = create<GameState>()((set) => ({
   say: (dialogue) => set({ dialogue }),
   endDialogue: () => set({ dialogue: null }),
   setSpawnAt: (spawnAt) => set({ spawnAt }),
+  setNotices: (notices) => set({ notices }),
 }));
 
 /** Something has the player's attention, so the world stops listening. */

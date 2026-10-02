@@ -16,6 +16,8 @@ export const rig = {
   kick: new Vector3(),
   /** Something the camera frames instead of the player: a board being read. */
   focus: null as Focus | null,
+  /** How far the camera has moved onto `focus`: 0 on the player, 1 there. */
+  focusBlend: 0,
 };
 
 /**
@@ -60,6 +62,11 @@ export function setMoveTarget(point: Vector3 | null) {
 /** Points the camera at a subject, or back at the player with null. */
 export function focusCamera(focus: Focus | null) {
   rig.focus = focus;
+}
+
+/** The camera's progress onto its subject, for what fades with it. */
+export function setFocusBlend(t: number) {
+  rig.focusBlend = t;
 }
 
 /** Nudges the camera along a direction; the camera eases it back. */

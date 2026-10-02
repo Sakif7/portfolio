@@ -10,6 +10,7 @@ import { isBusy, useGame } from "@/stores/game";
 import { loadGLTF } from "../gltf";
 import { boxOf, GATE_URL } from "./gate-plaza";
 import { setPlace } from "./places";
+import { QuestNotices } from "./quest-notices";
 import { focusCamera, rig, type Focus } from "./rig";
 
 // The torii stands across the path at z = -2.8; the player walks north
@@ -22,8 +23,9 @@ const INTRO_KEY = "kesagiri:intro";
 
 /**
  * The gate's markers made usable: the quest board opens its panel with the
- * camera on the board, and the signpost speaks. The first time this session
- * that the player walks under the torii, Sakif introduces himself.
+ * camera on the board (and its notices say what's in it), and the signpost
+ * speaks. The first time this session that the player walks through the
+ * torii, Sakif introduces himself.
  */
 export function Landmarks() {
   const gltf = use(loadGLTF(GATE_URL));
@@ -93,7 +95,7 @@ export function Landmarks() {
     }
   });
 
-  return null;
+  return marks.focus ? <QuestNotices board={marks.focus} /> : null;
 }
 
 /** The interaction markers, and the quest board's face for the camera. */

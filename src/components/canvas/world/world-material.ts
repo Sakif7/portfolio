@@ -2,6 +2,7 @@ import {
   Mesh,
   Vector3,
   type Camera,
+  type Material,
   type MeshStandardMaterial,
   type Object3D,
   type PerspectiveCamera,
@@ -102,14 +103,7 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
             vec2 offset = (vClip.xy / vClip.w - uFocus.xy) * vec2(uAspect, 1.0) * 0.5;
             fade = min(fade, smoothstep(${SEE_INNER.toFixed(2)}, ${SEE_OUTER.toFixed(2)}, length(offset)));
           }
-          if (fade < 1.0) {
-            const float bayer[16] = float[16](
-              0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
-              3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0
-            );
-            ivec2 cell = ivec2(mod(gl_FragCoord.xy, 4.0));
-            if (fade <= (bayer[cell.x + cell.y * 4] + 0.5) / 16.0) discard;
-          }
+          ${ditherDiscard("fade")}
         }`,
       );
   };
@@ -118,4 +112,42 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
   const materials = { base, fading };
   prepared.set(scene, materials);
   return materials;
+}
+
+/**
+ * Makes a material dissolve by the same dither, as far as `shown` says (1
+ * whole, 0 gone): the player, stepping out of view of a board being read.
+ */
+export function makeDissolving(material: Material, shown: { value: number }) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uShown = shown;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+        uniform float uShown;`,
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        /* glsl */ `#include <clipping_planes_fragment>
+        ${ditherDiscard("uShown")}`,
+      );
+  };
+  material.customProgramCacheKey = () => "dissolving";
+  material.needsUpdate = true;
+}
+
+/**
+ * A 4×4 ordered dither: discards the share of fragments that `visible` (a
+ * GLSL float, 1 keeps all) leaves out, so a surface thins out evenly.
+ */
+function ditherDiscard(visible: string) {
+  return /* glsl */ `if (${visible} < 1.0) {
+          const float bayer[16] = float[16](
+            0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
+            3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0
+          );
+          ivec2 cell = ivec2(mod(gl_FragCoord.xy, 4.0));
+          if (${visible} <= (bayer[cell.x + cell.y * 4] + 0.5) / 16.0) discard;
+        }`;
 }

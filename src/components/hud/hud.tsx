@@ -13,9 +13,9 @@ import {
 } from "@/lib/game/input";
 import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
-import { isBusy, useGame } from "@/stores/game";
+import { isBusy, useGame, type Notice } from "@/stores/game";
 
-import type { HudContent } from "./content";
+import type { HudContent, Quest } from "./content";
 import { DialogueBox } from "./dialogue-box";
 import { InputLayer } from "./input-layer";
 import { Menu } from "./menu";
@@ -44,6 +44,12 @@ export function Hud({ content }: { content: HudContent }) {
   );
 
   useEffect(() => attachKeyboard(), []);
+
+  // The board's paper notices say what the panel lists. The world gets the
+  // words from here, so the 3D bundle carries no copy of its own.
+  useEffect(() => {
+    useGame.getState().setNotices(content.quests.map(toNotice));
+  }, [content.quests]);
 
   // The world stops listening while anything else has the player's attention.
   useEffect(() => {
@@ -131,6 +137,17 @@ export function Hud({ content }: { content: HudContent }) {
       ) : null}
     </>
   );
+}
+
+/**
+ * A quest as its notice on the board: the title, the role and the year. A
+ * notice is small, so a role keeps its first clause ("Founder and CEO").
+ */
+function toNotice(quest: Quest): Notice {
+  return {
+    title: quest.title,
+    lines: quest.meta.map((line) => line.split(";")[0].trim()),
+  };
 }
 
 /** The island's evening sounds, while the world is being played. */

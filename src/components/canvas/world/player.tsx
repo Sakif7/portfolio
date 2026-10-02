@@ -14,7 +14,9 @@ import {
   AnimationClip,
   AnimationMixer,
   LoopOnce,
+  MathUtils,
   Mesh,
+  MeshDepthMaterial,
   Plane,
   Raycaster,
   Vector2,
@@ -68,8 +70,18 @@ import {
   setMoveTarget,
 } from "./rig";
 import { SlashTrail, swordTrail } from "./slash-trail";
+import { makeDissolving } from "./world-material";
 
 export const SAKIF_URL = "/models/sakif.glb";
+
+/**
+ * How much of him shows (1 all, 0 none), for his materials' dither, and the
+ * shadow pass's material that dissolves with them. They last as long as the
+ * page, like the model.
+ */
+const shown = { value: 1 };
+const shadowDepth = new MeshDepthMaterial();
+makeDissolving(shadowDepth, shown);
 
 // The clips are in place. Their ground speeds, measured from the planted feet,
 // set playback speed, so the feet don't slide at any pace.
@@ -324,7 +336,13 @@ export function Player() {
         reducedMotion,
       });
     }
-    if (feet) placePlayer(feet);
+    if (feet) {
+      placePlayer(feet);
+      // Reading a board, he'd stand in front of it, so he dissolves as the
+      // camera settles there, and comes back as it leaves.
+      shown.value = 1 - MathUtils.smoothstep(rig.focusBlend, 0.5, 0.95);
+      feet.visible = shown.value > 0;
+    }
     checkInteractions(motion.current);
   });
 
@@ -463,6 +481,11 @@ function setUpAnimation(gltf: GLTF): Animation {
     object.frustumCulled = false;
     object.castShadow = true;
     object.receiveShadow = true;
+    // He and his shadow can dissolve together (see `shown`).
+    for (const material of [object.material as Material | Material[]].flat()) {
+      makeDissolving(material, shown);
+    }
+    object.customDepthMaterial = shadowDepth;
     // His normals are dropped at export; flat shading derives them per face.
     if (
       object.name.startsWith("sakif") ||
