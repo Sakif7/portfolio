@@ -153,9 +153,9 @@ function BlobShadow() {
     const mesh = blob.current;
     if (!mesh) return;
     const lift = Math.max(0, rig.player.y - rig.groundY);
-    // A little above where he stands: the plaza's collider tops out at its
-    // slab, 4 cm under the stones laid on it.
-    mesh.position.set(rig.player.x, rig.groundY + 0.05, rig.player.z);
+    // A little above where he stands: on the road's steps he walks a slope
+    // through the middle of the treads, which stand up to 7.5 cm above it.
+    mesh.position.set(rig.player.x, rig.groundY + 0.08, rig.player.z);
     mesh.scale.setScalar(1 / (1 + lift * 0.8));
     (mesh.material as MeshBasicMaterial).opacity = 1 / (1 + lift * 1.5);
   });
