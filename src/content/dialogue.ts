@@ -11,7 +11,7 @@ export const dialogues: Record<DialogueId, Dialogue> = {
       "I founded Zenhcare, where our team of 18 builds a hospital management system, and Telimedo, a white-label telemedicine platform. I'm also CTO at Spiber Med.",
       "Before that I spent two and a half years as a senior developer at Phoenix Occupational Health in the UK.",
       "Outside of that I make games in Unity and model in Blender. Lately I've been bringing real-time 3D to the web, which is what this island runs on.",
-      "My work is on the quest board in the plaza. Everything else is in the menu.",
+      "My work is on the quest board in the plaza. The menu has it too.",
     ],
   },
   signpost: {
@@ -19,8 +19,8 @@ export const dialogues: Record<DialogueId, Dialogue> = {
     portrait: false,
     pages: [
       "Ahead: the plaza and the quest board.",
-      "Ahead on the right: the bamboo grove and the straw posts. Cut what you like. It grows back.",
-      "Behind the quest board, the steps climb to the shrine. Ring its bell to get in touch.",
+      "Right, past the gate: the training yard. Cut what you like. It grows back.",
+      "Across the plaza, the steps climb to the shrine. Ring its bell to get in touch.",
     ],
   },
 };

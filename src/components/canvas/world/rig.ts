@@ -66,19 +66,34 @@ export interface Focus {
  */
 export const MAX_FRAME = 0.1;
 
+/** A walkable area's outline on the ground: [x, z] corners in order. */
+export type WalkArea = [number, number][];
+
 /**
- * Where the player can go, until the island has edges of its own: a circle
- * over the gate and the plaza, whose south edge stops on the sand short of the
- * water (z = 9.9); the road up the hill, its steps and banks; and the shrine's
- * terrace. Circles and ellipses as centre and radii, the road as a box.
+ * Where the player can go: the pier and the beach, the meadow up to the
+ * square, the town, the road and the terrace, the training yard and the
+ * paths off them, as the world file marks them (walk_* markers). Colliders
+ * keep him out of what stands in them.
  */
-const AREAS = [
-  { kind: "round", x: 0, z: -8, rx: 17.5, rz: 17.5 },
-  { kind: "box", x0: -4.4, x1: 4.4, z0: -37.4, z1: -20 },
-  { kind: "round", x: 0, z: -41.6, rx: 5.8, rz: 4.4 },
-] as const;
+let walkAreas: WalkArea[] = [];
 
 // Writers, so components never assign to module state themselves.
+
+export function setWalkAreas(areas: WalkArea[]) {
+  walkAreas = areas;
+}
+
+/** Puts the player at the start before the first frame, for the camera. */
+export function startAt(place: {
+  x: number;
+  y: number;
+  z: number;
+  facing: number;
+}) {
+  rig.player.set(place.x, place.y, place.z);
+  rig.facing = place.facing;
+  rig.groundY = place.y;
+}
 
 export function turnCamera(by: number) {
   rig.yaw += by;
@@ -133,35 +148,46 @@ export function placePlayer(feet: Object3D, grounded: boolean) {
 
 /**
  * Pulls a point on the ground back inside the walkable areas: to the nearest
- * point on their edges, if it's outside them all. (On a round area, the edge
- * point straight toward its centre: close enough, and it slides smoothly.)
+ * point on their edges, if it's outside them all. Before the world loads
+ * there are none, and nothing is held back.
  */
 export function clampToBounds(point: { x: number; z: number }) {
+  if (walkAreas.length === 0) return;
   let bestX = point.x;
   let bestZ = point.z;
   let best = Infinity;
-  for (const area of AREAS) {
-    let x: number;
-    let z: number;
-    if (area.kind === "box") {
-      x = Math.min(area.x1, Math.max(area.x0, point.x));
-      z = Math.min(area.z1, Math.max(area.z0, point.z));
-    } else {
-      const dx = point.x - area.x;
-      const dz = point.z - area.z;
-      const reach = Math.hypot(dx / area.rx, dz / area.rz);
-      if (reach <= 1) return;
-      x = area.x + dx / reach;
-      z = area.z + dz / reach;
-    }
-    const off = Math.hypot(point.x - x, point.z - z);
-    if (off === 0) return;
-    if (off < best) {
-      best = off;
-      bestX = x;
-      bestZ = z;
+  for (const area of walkAreas) {
+    if (contains(area, point.x, point.z)) return;
+    for (let i = 0; i < area.length; i++) {
+      const [ax, az] = area[i];
+      const [bx, bz] = area[(i + 1) % area.length];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const along = (point.x - ax) * dx + (point.z - az) * dz;
+      const t = Math.min(1, Math.max(0, along / (dx * dx + dz * dz || 1)));
+      const x = ax + dx * t;
+      const z = az + dz * t;
+      const off = Math.hypot(point.x - x, point.z - z);
+      if (off < best) {
+        best = off;
+        bestX = x;
+        bestZ = z;
+      }
     }
   }
   point.x = bestX;
   point.z = bestZ;
+}
+
+/** Whether a point lies inside an outline (even-odd rule). */
+function contains(area: WalkArea, x: number, z: number) {
+  let inside = false;
+  for (let i = 0, j = area.length - 1; i < area.length; j = i++) {
+    const [xi, zi] = area[i];
+    const [xj, zj] = area[j];
+    if (zi > z !== zj > z && x < xi + ((z - zi) * (xj - xi)) / (zj - zi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }

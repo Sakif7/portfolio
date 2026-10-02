@@ -20,7 +20,7 @@ import {
 import { focusOn } from "./world-material";
 
 // From the front left of the character's left hip, where the sheathe shows;
-// in his frame (he faces +Z at the gate), wherever he starts.
+// in his frame (he faces +Z on the pier), wherever he starts.
 const CLOSE = {
   position: new Vector3(1.15, 1.6, 2.3),
   target: new Vector3(0, 1.28, 0),
@@ -132,9 +132,12 @@ export function FollowCamera() {
     );
 
     v.goal.set(rig.player.x, rig.player.y + FOLLOW.height, rig.player.z);
-    // A jump across the map (a link into the world) cuts, rather than pans,
-    // and skips the close shot, which is framed for the gate.
-    if (v.target.distanceTo(v.goal) > 4) {
+    // Behind the loader panel it simply keeps up (the player is put at the
+    // start as the world loads). After that, a jump across the map (a link
+    // into the world) cuts, rather than pans, and skips the close shot.
+    if (!isWorldOpen(useGame.getState().phase)) {
+      v.target.copy(v.goal);
+    } else if (v.target.distanceTo(v.goal) > 4) {
       v.target.copy(v.goal);
       if (v.intro.t < 1) {
         v.introTween?.kill();

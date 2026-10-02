@@ -42,7 +42,7 @@ export const PANEL_PLACE: Record<Panel, string> = {
  */
 export type SpeechId = DialogueId | `milestone-${number}`;
 
-/** Where the player starts, when not at the gate. */
+/** Where the player starts, when not on the pier. */
 export type SpawnPoint = "quest-board" | "shrine";
 
 /** What a notice on a board says: a title, and a line or two under it. */

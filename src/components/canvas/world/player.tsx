@@ -9,7 +9,7 @@ import {
   type RapierCollider,
   type RapierRigidBody,
 } from "@react-three/rapier";
-import { use, useEffect, useLayoutEffect, useRef } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AnimationClip,
   AnimationMixer,
@@ -59,6 +59,7 @@ import {
   type CutMaterial,
 } from "./cut-targets";
 import { SUN_OFFSET } from "./environment";
+import { GATE_URL, spawnOf } from "./gate-plaza";
 import { surfaceAt } from "./ground";
 import { getPlace } from "./places";
 import {
@@ -68,6 +69,7 @@ import {
   placePlayer,
   rig,
   setMoveTarget,
+  startAt,
 } from "./rig";
 import { SlashTrail, swordTrail } from "./slash-trail";
 import { makeDissolving } from "./world-material";
@@ -222,6 +224,9 @@ type Controller = ReturnType<
  */
 export function Player() {
   const gltf = use(loadGLTF(SAKIF_URL));
+  // He starts on the pier, as the world file marks it.
+  const gate = use(loadGLTF(GATE_URL));
+  const [spawn] = useState(() => spawnOf(gate.scene));
   const body = useRef<RapierRigidBody>(null);
   const collider = useRef<RapierCollider>(null);
   const model = useRef<Group>(null);
@@ -235,7 +240,7 @@ export function Player() {
     airborne: 0,
     jumpsSeen: 0,
     interactsSeen: 0,
-    facing: 0,
+    facing: spawn.facing,
     locked: false,
     aim: null,
     aimRate: SWING_TURN,
@@ -295,6 +300,9 @@ export function Player() {
     }
   });
 
+  // The camera reads where he is from his first frame on.
+  useLayoutEffect(() => startAt(spawn), [spawn]);
+
   useLayoutEffect(() => {
     const animation = setUpAnimation(gltf);
     anim.current = animation;
@@ -306,7 +314,7 @@ export function Player() {
       if (!isWorldOpen(game.phase)) return;
       sheathe.paused = false;
       // A link into the world (a case study's "Enter the world") starts him
-      // at its place instead of the gate.
+      // at its place instead of the pier.
       const place = game.spawnAt ? getPlace(game.spawnAt) : undefined;
       if (game.spawnAt) game.setSpawnAt(null);
       if (place && body.current) {
@@ -359,7 +367,7 @@ export function Player() {
         ref={body}
         type="kinematicPosition"
         colliders={false}
-        position={[0, -FEET, 0]}
+        position={[spawn.x, spawn.y - FEET, spawn.z]}
         enabledRotations={[false, false, false]}
       >
         <CapsuleCollider

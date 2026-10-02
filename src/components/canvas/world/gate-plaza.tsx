@@ -10,15 +10,25 @@ import { Box3, Mesh, Quaternion, Vector3, type Object3D } from "three";
 
 import { loadGLTF } from "../gltf";
 import { setGround } from "./ground";
-import { setCameraBlockers } from "./rig";
+import type { Place } from "./places";
+import { setCameraBlockers, setWalkAreas, type WalkArea } from "./rig";
 import { worldMaterials } from "./world-material";
 
 export const GATE_URL = "/models/gate.glb";
 
 /** Areas the camera can end up inside, or that can stand in front of him. */
-const FADES = new Set(["gate", "nature", "shrine", "bell_mesh"]);
+const FADES = new Set([
+  "arrival",
+  "boat_mesh",
+  "gate",
+  "nature",
+  "shrine",
+  "bell_mesh",
+]);
+/** What footsteps land on. */
+const GROUND = ["terrain", "ground", "arrival", "plaza", "gate", "road"];
 /** Colliders of the solid buildings, which the camera keeps out of. */
-const BLOCKERS = /^col_(shrine_|board$|side_board$)/;
+const BLOCKERS = /^col_(shrine_|board$)/;
 
 export interface Box {
   name: string;
@@ -29,9 +39,10 @@ export interface Box {
 
 /**
  * The island, built in Blender on the shared palette (one material, a draw
- * call per area): the gate, the plaza, the road up the hill and the shrine.
- * Boxes named col_* become fixed colliders, and the terrain collides as a
- * mesh.
+ * call per area): the pier and the beach, the gate, the plaza, the road up
+ * the hill and the shrine, the water and the woods. Boxes named col_* become
+ * fixed colliders, the terrain collides as a mesh, and the walk_* markers
+ * outline where the player can go.
  */
 export function GatePlaza() {
   const gltf = use(loadGLTF(GATE_URL));
@@ -67,18 +78,19 @@ export function GatePlaza() {
       if (materials && FADES.has(object.name))
         object.material = materials.fading;
     });
-    // What footsteps land on.
     setGround(
-      ["terrain", "plaza", "gate", "road"]
-        .map((name) => gltf.scene.getObjectByName(name))
-        .filter((object) => object !== undefined),
+      GROUND.map((name) => gltf.scene.getObjectByName(name)).filter(
+        (object) => object !== undefined,
+      ),
     );
     setCameraBlockers(
       boxes.filter((box) => BLOCKERS.test(box.name)).map(boundsOf),
     );
+    setWalkAreas(walkAreasOf(gltf.scene));
     return () => {
       setGround([]);
       setCameraBlockers([]);
+      setWalkAreas([]);
     };
   }, [gltf, boxes]);
 
@@ -130,6 +142,36 @@ export function boxOf(object: Object3D): Box {
     rotation: rotation.toArray() as Box["rotation"],
     halfSize: [half.x * scale.x, half.y * scale.y, half.z * scale.z],
   };
+}
+
+/**
+ * Where the game starts: the spawn marker, on the pier, facing the way its +Z
+ * points (toward the camera, which looks up the island).
+ */
+export function spawnOf(scene: Object3D): Place {
+  scene.updateMatrixWorld(true);
+  const marker = scene.getObjectByName("spawn");
+  if (!marker) return { x: 0, y: 0, z: 0, facing: 0 };
+  const at = marker.getWorldPosition(new Vector3());
+  const facing = new Vector3(0, 0, 1).applyQuaternion(
+    marker.getWorldQuaternion(new Quaternion()),
+  );
+  return { x: at.x, y: at.y, z: at.z, facing: Math.atan2(facing.x, facing.z) };
+}
+
+/**
+ * The walkable areas from the walk_* markers: each holds its outline as JSON
+ * pairs in Blender's x and y, which are three.js x and -z.
+ */
+function walkAreasOf(scene: Object3D) {
+  const areas: WalkArea[] = [];
+  scene.traverse((object) => {
+    if (!object.name.startsWith("walk_")) return;
+    const points: unknown = JSON.parse(String(object.userData.points ?? "[]"));
+    if (!Array.isArray(points)) return;
+    areas.push(points.map(([x, y]: [number, number]) => [x, -y]));
+  });
+  return areas;
 }
 
 /** The world-space bounds of a collider box, however it's turned. */
