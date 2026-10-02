@@ -18,17 +18,11 @@ import { cn } from "@/lib/utils";
 import { isBusy, useGame, type Notice, type SpeechId } from "@/stores/game";
 
 import { BoardPanel } from "./board-panel";
-import {
-  CATEGORIES,
-  type HudContent,
-  type Quest,
-  type SideQuest,
-} from "./content";
+import type { HudContent, Quest } from "./content";
 import { DialogueBox } from "./dialogue-box";
 import { InputLayer } from "./input-layer";
 import { Menu } from "./menu";
-import { QuestList } from "./quest-list";
-import { SideQuestList } from "./side-quest-list";
+import { WorkList } from "./work-list";
 
 const COARSE = "(pointer: coarse)";
 
@@ -56,14 +50,11 @@ export function Hud({ content }: { content: HudContent }) {
 
   useEffect(() => attachKeyboard(), []);
 
-  // The boards' paper notices say what their panels list. The world gets
-  // the words from here, so the 3D bundle carries no copy of its own.
+  // The board's paper notices name the main quests. The world gets the
+  // words from here, so the 3D bundle carries no copy of its own.
   useEffect(() => {
-    useGame.getState().setNotices({
-      quest: content.quests.map(toNotice),
-      side: kindNotices(content.sideQuests),
-    });
-  }, [content.quests, content.sideQuests]);
+    useGame.getState().setNotices({ quest: content.quests.map(toNotice) });
+  }, [content.quests]);
 
   // The same for the milestones' years and prompts.
   useEffect(() => {
@@ -167,12 +158,7 @@ export function Hud({ content }: { content: HudContent }) {
       />
       {panel === "quest" ? (
         <BoardPanel title="Quest board">
-          <QuestList quests={content.quests} />
-        </BoardPanel>
-      ) : null}
-      {panel === "side" ? (
-        <BoardPanel title="Side quests">
-          <SideQuestList quests={content.sideQuests} />
+          <WorkList quests={content.quests} sideQuests={content.sideQuests} />
         </BoardPanel>
       ) : null}
       {panel === "shrine" ? (
@@ -218,20 +204,6 @@ function toNotice(quest: Quest): Notice {
     title: quest.title,
     lines: quest.meta.map((line) => line.split(";")[0].trim()),
   };
-}
-
-/** The side-quest board's notices: each kind of work, and how much of it. */
-function kindNotices(quests: SideQuest[]): Notice[] {
-  const notices: Notice[] = [];
-  for (const category of CATEGORIES) {
-    const count = quests.filter((q) => q.category === category.id).length;
-    if (count === 0) continue;
-    notices.push({
-      title: category.name,
-      lines: [count === 1 ? "1 project" : `${count} projects`],
-    });
-  }
-  return notices;
 }
 
 /** The island's evening sounds, while the world is being played. */

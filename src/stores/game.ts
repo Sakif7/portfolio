@@ -21,19 +21,18 @@ export interface Prompt {
   label: string;
 }
 
-/** Boards that open a panel when read: the quests, and everything else. */
-export type Board = "quest" | "side";
+/** Boards that open a panel when read: the quest board, with all the work. */
+export type Board = "quest";
 
 /**
- * Panels that open beside something the camera frames: the two boards, and
- * the shrine's, which its bell opens (how to get in touch).
+ * Panels that open beside something the camera frames: the quest board's,
+ * and the shrine's, which its bell opens (how to get in touch).
  */
 export type Panel = Board | "shrine";
 
 /** Where the player stands to use each panel's subject (see places). */
 export const PANEL_PLACE: Record<Panel, string> = {
   quest: "quest-board",
-  side: "side-board",
   shrine: "shrine",
 };
 
@@ -104,7 +103,7 @@ export const useGame = create<GameState>()((set) => ({
   panel: null,
   dialogue: null,
   spawnAt: null,
-  notices: { quest: [], side: [] },
+  notices: { quest: [] },
   milestones: [],
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),

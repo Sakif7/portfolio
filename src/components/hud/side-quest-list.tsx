@@ -4,7 +4,7 @@ import { CATEGORIES, type SideQuest } from "./content";
 
 /**
  * The side quests: everything that isn't a case study, by kind of work, as
- * the side-quest board, the menu and the quick view list them. A link opens
+ * the quest board, the menu and the quick view list them. A link opens
  * in a new tab. `columns` lays a kind's projects out across a wide page;
  * `labels` names the kinds in small type, where a heading already sits above.
  */

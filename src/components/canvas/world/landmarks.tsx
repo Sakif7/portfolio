@@ -25,8 +25,8 @@ const GATE = { z: -4.4, halfWidth: 1.9 };
 const INTRO_KEY = "kesagiri:intro";
 
 /**
- * The plaza's two boards: the markers that make them readable, their
- * colliders (for the camera's framing) and their notices' layout, as built.
+ * The plaza's quest board: the marker that makes it readable, its collider
+ * (for the camera's framing) and its notices' layout, as built.
  */
 const BOARDS: Record<
   Board,
@@ -38,17 +38,11 @@ const BOARDS: Record<
     label: "Read the quest board",
     layout: { width: 2.3, count: 3 },
   },
-  side: {
-    marker: "interact_side_board",
-    collider: "col_side_board",
-    label: "Read the side-quest board",
-    layout: { width: 1.6, count: 4 },
-  },
 };
 
 /**
- * The world's markers made usable. Each board opens its panel with the camera
- * on it (and its notices say what's in it), and the signpost speaks. Up the
+ * The world's markers made usable. The quest board opens its panel with the
+ * camera on it (its notices say what's in it), and the signpost speaks. Up the
  * road each milestone reads out its step of Sakif's career with the camera
  * on its stone, and at the top the shrine's bell opens how to get in touch.
  * The first time this session that the player walks through the torii, Sakif

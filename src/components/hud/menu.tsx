@@ -19,8 +19,7 @@ import { cn } from "@/lib/utils";
 import { useGame } from "@/stores/game";
 
 import type { Quest, SideQuest } from "./content";
-import { QuestList } from "./quest-list";
-import { SideQuestList } from "./side-quest-list";
+import { WorkList } from "./work-list";
 
 const KEYBOARD_CONTROLS = [
   ["Move", "WASD or the arrow keys"],
@@ -215,7 +214,7 @@ export function Menu({
           className="relative min-h-0 [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain pt-6 focus-visible:outline-offset-[-2px]"
         >
           {tab === "Work" ? (
-            <Work quests={quests} sideQuests={sideQuests} />
+            <WorkList quests={quests} sideQuests={sideQuests} />
           ) : null}
           {tab === "About" ? <About profile={profile} /> : null}
           {tab === "Contact" ? <ContactDetails profile={profile} /> : null}
@@ -223,29 +222,6 @@ export function Menu({
         </div>
       </div>
     </dialog>
-  );
-}
-
-/** The main quests, then everything else, by kind of work. */
-function Work({
-  quests,
-  sideQuests,
-}: {
-  quests: Quest[];
-  sideQuests: SideQuest[];
-}) {
-  return (
-    <div className="grid gap-12">
-      <QuestList quests={quests} />
-      {sideQuests.length > 0 ? (
-        <section className="grid gap-6 border-t border-raised pt-8">
-          <h3 className="font-display text-lead font-bold font-stretch-110%">
-            Everything else
-          </h3>
-          <SideQuestList quests={sideQuests} headingLevel={4} labels />
-        </section>
-      ) : null}
-    </div>
   );
 }
 

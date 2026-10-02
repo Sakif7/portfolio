@@ -20,7 +20,7 @@ export interface Quest {
   caseStudy: boolean;
 }
 
-/** A project in the index, as the side-quest board and the menu list it. */
+/** A project in the index, as the quest board and the menu list it. */
 export interface SideQuest {
   slug: string;
   title: string;
