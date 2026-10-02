@@ -9,7 +9,7 @@ import { takeCameraInput } from "@/lib/game/input";
 import { gsap } from "@/lib/gsap";
 import { isWorldOpen, useGame } from "@/stores/game";
 
-import { rig, settleKick, turnCamera, type Focus } from "./rig";
+import { MAX_FRAME, rig, settleKick, turnCamera, type Focus } from "./rig";
 import { focusOn } from "./world-material";
 
 // From the front left of the character's left hip, where the sheathe shows;
@@ -91,7 +91,8 @@ export function FollowCamera() {
     };
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame((_, frameDelta) => {
+    const delta = Math.min(frameDelta, MAX_FRAME);
     const v = view.current;
     const focus = v.focus;
     if (rig.focus && rig.focus !== focus.subject) focus.subject = rig.focus;

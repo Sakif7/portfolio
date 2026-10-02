@@ -26,6 +26,8 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
   // The world sits behind the loader panel until it's cut open; until then it
   // draws only the frames it asks for. Views on pages animate when on screen.
   const worldOpen = useGame((s) => isWorldOpen(s.phase));
+  // A case study covers the world; its last frame stays up, frozen, behind.
+  const overlay = useGame((s) => s.overlay);
   const otherViewVisible = useScene((s) =>
     [...s.visible].some((id) => id !== "world"),
   );
@@ -41,7 +43,7 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
 
   if (quality === 0) return null;
   const settings = TIERS[quality];
-  const active = pageVisible && (worldOpen || otherViewVisible);
+  const active = pageVisible && ((worldOpen && !overlay) || otherViewVisible);
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">

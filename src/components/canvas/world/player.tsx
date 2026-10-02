@@ -61,6 +61,7 @@ import { getPlace } from "./places";
 import {
   clampToBounds,
   kickCamera,
+  MAX_FRAME,
   placePlayer,
   rig,
   setMoveTarget,
@@ -288,7 +289,8 @@ export function Player() {
     };
   }, [gltf]);
 
-  useFrame((state, delta) => {
+  useFrame((state, frameDelta) => {
+    const delta = Math.min(frameDelta, MAX_FRAME);
     pollGamepads(delta);
     resolveTap(tapper.current, state.camera);
     const feet = model.current;

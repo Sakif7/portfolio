@@ -30,6 +30,13 @@ export interface Focus {
   height: number;
 }
 
+/**
+ * The longest a frame may count for. The first frame after a pause (a case
+ * study over the world, a hidden tab) would otherwise carry the whole pause,
+ * and the world would jump instead of picking up where it stopped.
+ */
+export const MAX_FRAME = 0.1;
+
 /** The walkable circle over the gate and the plaza, until the island has edges. */
 // The south edge stops on the sand, short of the water (z = 9.9).
 export const BOUNDS = { x: 0, z: -8, radius: 17.5 };

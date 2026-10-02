@@ -14,10 +14,13 @@ import { useGame } from "@/stores/game";
  */
 export function CaseStudyOverlay({
   title,
+  documentTitle,
   href,
   children,
 }: {
   title: string;
+  /** The tab's title while it's open, as its own page has it. */
+  documentTitle: string;
   /** The case study's own URL; the links that open it point here. */
   href: string;
   children: ReactNode;
@@ -27,6 +30,17 @@ export function CaseStudyOverlay({
   const panel = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   const wipeOut = useWipe(panel);
+
+  // The server sends this route's title, but the client keeps the head of
+  // the page underneath, which didn't change. So the tab, the history list
+  // and the route announcer would all still name the home page.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = documentTitle;
+    return () => {
+      document.title = previous;
+    };
+  }, [documentTitle]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -79,7 +93,7 @@ export function CaseStudyOverlay({
       }}
       // Lenis smooths the page's scroll; the panel scrolls natively.
       data-lenis-prevent
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain bg-transparent p-0 text-paper backdrop:bg-deep/75 md:p-8"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain bg-transparent p-0 text-paper backdrop:bg-deep/75 backdrop:backdrop-blur-[3px] md:p-8"
     >
       <div
         ref={panel}

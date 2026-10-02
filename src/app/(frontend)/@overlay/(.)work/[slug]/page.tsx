@@ -1,14 +1,25 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CaseStudyArticle } from "@/components/work/case-study";
 import { CaseStudyOverlay } from "@/components/work/case-study-overlay";
-import { getCaseStudies, getProject } from "@/lib/content";
+import { caseStudyMetadata } from "@/lib/case-study-metadata";
+import { getCaseStudies, getProfile, getProject } from "@/lib/content";
 
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
   const studies = await getCaseStudies();
   return studies.map((project) => ({ slug: project.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  return caseStudyMetadata(slug);
 }
 
 /**
@@ -21,11 +32,19 @@ export default async function CaseStudyOverlayPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const project = await getProject(slug);
+  const [project, profile] = await Promise.all([
+    getProject(slug),
+    getProfile(),
+  ]);
   if (!project?.caseStudy) notFound();
 
   return (
-    <CaseStudyOverlay title={project.title} href={`/work/${project.slug}`}>
+    <CaseStudyOverlay
+      title={project.title}
+      // The layout's title template, applied by hand (see the overlay).
+      documentTitle={`${project.title} | ${profile.name}`}
+      href={`/work/${project.slug}`}
+    >
       <CaseStudyArticle project={project} level={2} />
     </CaseStudyOverlay>
   );
