@@ -5,12 +5,15 @@ import {
   BloomEffect,
   EffectComposer,
   EffectPass,
+  Pass,
   ToneMappingEffect,
   ToneMappingMode,
+  type Effect,
 } from "postprocessing";
 import { useEffect, useRef } from "react";
 import {
   HalfFloatType,
+  UnsignedByteType,
   type PerspectiveCamera,
   type Scene,
   type WebGLRenderTarget,
@@ -19,6 +22,7 @@ import {
 import { useScene } from "@/stores/scene";
 
 import { getAnchor } from "./anchors";
+import { InkEffect, setDissolveMarks } from "./ink-effect";
 import type { TierSettings } from "./quality";
 
 export interface ViewJob {
@@ -38,6 +42,29 @@ export function addViewJob(job: ViewJob) {
 }
 
 const STATS_INTERVAL = 0.5; // seconds
+
+/**
+ * Draws nothing, but has the composer copy its input buffer's depth to where
+ * effects read it. A RenderPass would ask for that; the views are drawn by
+ * hand instead.
+ */
+class DepthCopyPass extends Pass {
+  constructor() {
+    super("DepthCopyPass");
+    this.needsSwap = false;
+    this.needsDepthBlit = true;
+  }
+
+  render() {}
+}
+
+interface Post {
+  composer: EffectComposer;
+  pass: EffectPass;
+  ink: InkEffect;
+  /** The camera the pass last took its near and far planes from. */
+  camera: PerspectiveCamera | null;
+}
 
 /**
  * Limits drawing into a render target to one rectangle (in its pixels), or
@@ -81,42 +108,55 @@ export function ViewRenderer({
   const height = useThree((s) => s.size.height);
   const dpr = useThree((s) => s.viewport.dpr);
   const invalidate = useThree((s) => s.invalidate);
-  const composer = useRef<EffectComposer | null>(null);
+  const composer = useRef<Post | null>(null);
   const fps = useRef(60);
   const sinceStats = useRef(0);
 
   useEffect(() => {
-    if (!settings.post) return;
     // Half-float buffers and dithering keep bloom from banding on the grey.
+    // Rendering to half floats takes an extension nearly every WebGL 2
+    // device has; without it, 8-bit buffers still work.
+    const half =
+      gl.extensions.has("EXT_color_buffer_half_float") ||
+      gl.extensions.has("EXT_color_buffer_float");
     const c = new EffectComposer(gl, {
-      frameBufferType: HalfFloatType,
+      frameBufferType: half ? HalfFloatType : UnsignedByteType,
       multisampling: settings.msaa,
     });
-    const pass = new EffectPass(
-      undefined,
-      new BloomEffect({
-        mipmapBlur: true,
-        intensity: 0.35,
-        // Low enough for emission at strength 1 (lanterns, energy lines) to glow.
-        luminanceThreshold: 0.5,
-        luminanceSmoothing: 0.15,
-      }),
+    const ink = new InkEffect();
+    const effects: Effect[] = [
       // Khronos Neutral, not AgX: AgX desaturates bright colour toward white,
       // which turned the energy red salmon and the lantern amber cream.
       new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
-    );
+      ink,
+    ];
+    if (settings.bloom) {
+      effects.unshift(
+        new BloomEffect({
+          mipmapBlur: true,
+          intensity: 0.35,
+          // Low enough for emission at strength 1 (lanterns, energy lines) to glow.
+          luminanceThreshold: 0.5,
+          luminanceSmoothing: 0.15,
+        }),
+      );
+    }
+    const pass = new EffectPass(undefined, ...effects);
     pass.dithering = true;
+    c.addPass(new DepthCopyPass());
     c.addPass(pass);
-    composer.current = c;
+    composer.current = { composer: c, pass, ink, camera: null };
+    setDissolveMarks(true);
     return () => {
+      setDissolveMarks(false);
       c.dispose();
       composer.current = null;
     };
-  }, [gl, settings.post, settings.msaa]);
+  }, [gl, settings.bloom, settings.msaa]);
 
   useEffect(() => {
-    composer.current?.setSize(width, height);
-  }, [width, height, dpr, settings.post, settings.msaa]);
+    composer.current?.composer.setSize(width, height);
+  }, [width, height, dpr, settings.bloom, settings.msaa]);
 
   // When nothing is on screen the loop stops; draw once more so no stale
   // slice of a view is left behind on the fixed canvas.
@@ -136,12 +176,14 @@ export function ViewRenderer({
     gl.autoClear = false;
 
     // Never undefined: three.js reads properties of the bound target.
-    const target = post?.inputBuffer ?? null;
+    const target = post?.composer.inputBuffer ?? null;
     gl.setRenderTarget(target);
     gl.setScissorTest(false);
     gl.setClearColor(0x000000, 0);
     gl.clear(true, true, true);
 
+    // The first view drawn lends postprocessing its camera.
+    let main: PerspectiveCamera | null = null;
     for (const job of jobs) {
       const element = getAnchor(job.anchor);
       if (!element) continue;
@@ -179,6 +221,7 @@ export function ViewRenderer({
         gl.setScissorTest(true);
       }
       gl.render(job.scene, job.camera);
+      main ??= job.camera;
     }
 
     const triangles = gl.info.render.triangles;
@@ -187,7 +230,17 @@ export function ViewRenderer({
     gl.setViewport(0, 0, size.width, size.height);
     gl.setRenderTarget(null);
     gl.autoClear = autoClear;
-    post?.render(delta);
+    if (post) {
+      if (main) {
+        if (post.camera !== main) {
+          post.pass.mainCamera = main;
+          post.camera = main;
+        }
+        post.ink.setCamera(main);
+      }
+      post.ink.setPixelRatio(pixelRatio);
+      post.composer.render(delta);
+    }
 
     sinceStats.current += delta;
     if (sinceStats.current >= STATS_INTERVAL) {

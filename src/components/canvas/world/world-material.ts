@@ -6,7 +6,10 @@ import {
   type MeshStandardMaterial,
   type Object3D,
   type PerspectiveCamera,
+  type WebGLProgramParametersWithUniforms,
 } from "three";
+
+import { DISSOLVE_MARK, dissolveMarks } from "../ink-effect";
 
 /** Within these distances of the camera (metres), surfaces dissolve away. */
 const FADE_NEAR = 1.0;
@@ -118,6 +121,7 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
           ${ditherDiscard("fade")}
         }`,
       );
+    markDissolving(shader, fading);
   };
   fading.customProgramCacheKey = () => "world-fade";
 
@@ -144,6 +148,7 @@ export function makeDissolving(material: Material, shown: { value: number }) {
         /* glsl */ `#include <clipping_planes_fragment>
         ${ditherDiscard("uShown")}`,
       );
+    markDissolving(shader, material);
   };
   material.customProgramCacheKey = () => "dissolving";
   material.needsUpdate = true;
@@ -151,7 +156,8 @@ export function makeDissolving(material: Material, shown: { value: number }) {
 
 /**
  * A 4×4 ordered dither: discards the share of fragments that `visible` (a
- * GLSL float, 1 keeps all) leaves out, so a surface thins out evenly.
+ * GLSL float, 1 keeps all) leaves out, so a surface thins out evenly. The
+ * fragments it keeps set `dissolving` (see `markDissolving`).
  */
 function ditherDiscard(visible: string) {
   return /* glsl */ `if (${visible} < 1.0) {
@@ -161,5 +167,37 @@ function ditherDiscard(visible: string) {
           );
           ivec2 cell = ivec2(mod(gl_FragCoord.xy, 4.0));
           if (${visible} <= (bayer[cell.x + cell.y * 4] + 0.5) / 16.0) discard;
+          dissolving = 1.0;
         }`;
+}
+
+/**
+ * Declares `dissolving` ahead of the dither, which must already be in, and
+ * has an opaque colour pass mark the pixels a partly dissolved surface keeps,
+ * so the ink skips them (see `DISSOLVE_MARK`). A transparent surface would
+ * blend by the mark, and a depth pass has no `dithering_fragment`: its alpha
+ * holds packed depth.
+ */
+function markDissolving(
+  shader: WebGLProgramParametersWithUniforms,
+  material: Material,
+) {
+  shader.uniforms.uDissolveMarks = dissolveMarks;
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
+      uniform float uDissolveMarks;`,
+    )
+    .replace(
+      "#include <clipping_planes_fragment>",
+      /* glsl */ `#include <clipping_planes_fragment>
+      float dissolving = 0.0;`,
+    );
+  if (material.transparent) return;
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <dithering_fragment>",
+    /* glsl */ `#include <dithering_fragment>
+    gl_FragColor.a = mix(gl_FragColor.a, ${DISSOLVE_MARK.toFixed(2)}, dissolving * uDissolveMarks);`,
+  );
 }

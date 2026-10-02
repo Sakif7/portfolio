@@ -22,6 +22,8 @@ import { rig } from "./rig";
 
 // Dusk, in the interface's colour family so panels sit in the world.
 export const FOG = "#4a3560";
+/** Where the fog starts and where it's whole, in metres from the camera. */
+export const FOG_RANGE = [18, 70] as const;
 const SKY = {
   zenith: "#15172e",
   middle: "#3a2c62",
@@ -41,7 +43,7 @@ export function Environment() {
 
   return (
     <>
-      <fog attach="fog" args={[FOG, 18, 70]} />
+      <fog attach="fog" args={[FOG, ...FOG_RANGE]} />
       <hemisphereLight args={["#7d7fc8", "#2f2f26", 1.3]} />
       <Sun shadowSize={shadowSize} />
       <directionalLight

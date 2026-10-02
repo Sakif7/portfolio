@@ -3,7 +3,7 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { NeutralToneMapping, PCFShadowMap } from "three";
+import { PCFShadowMap } from "three";
 
 import { isWorldOpen, useGame } from "@/stores/game";
 import { useScene } from "@/stores/scene";
@@ -76,10 +76,6 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
           antialias: true,
           alpha: true,
           powerPreference: "high-performance",
-        }}
-        onCreated={({ gl }) => {
-          // Tier 1 has no composer, so the renderer tone maps (see view-renderer).
-          gl.toneMapping = NeutralToneMapping;
         }}
       >
         <PerformanceMonitor
