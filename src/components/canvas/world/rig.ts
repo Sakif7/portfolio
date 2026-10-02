@@ -11,6 +11,8 @@ export const rig = {
   player: new Vector3(),
   /** Where a click or tap sent the player, until they get there. */
   moveTarget: null as Vector3 | null,
+  /** A landed cut's nudge to the camera, decaying to nothing. */
+  kick: new Vector3(),
 };
 
 /** The walkable circle over the gate and the plaza, until the island has edges. */
@@ -31,6 +33,17 @@ export function setMoveTarget(point: Vector3 | null) {
   }
   const target = (rig.moveTarget ??= new Vector3()).copy(point);
   clampToBounds(target);
+}
+
+/** Nudges the camera along a direction; the camera eases it back. */
+export function kickCamera(direction: Vector3, strength: number) {
+  rig.kick.copy(direction).multiplyScalar(strength);
+}
+
+/** Eases the nudge away; returns what's left of it. */
+export function settleKick(delta: number) {
+  rig.kick.multiplyScalar(Math.exp(-18 * delta));
+  return rig.kick;
 }
 
 /** Where the player is drawn this frame: the world position of their feet. */

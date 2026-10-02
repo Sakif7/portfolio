@@ -12,6 +12,7 @@ import {
   attachKeyboard,
   hasMoved,
   onFirstMove,
+  pressCut,
   pressInteract,
   setInputEnabled,
 } from "@/lib/game/input";
@@ -75,6 +76,7 @@ export function Hud() {
         </button>
         <ControlsHint id={hintId} touch={touch} />
         <InteractionPrompt touch={touch} />
+        {touch ? <CutButton /> : null}
       </div>
       <Menu open={menuOpen} touch={touch} onClose={() => setMenuOpen(false)} />
     </>
@@ -101,7 +103,11 @@ function ControlsHint({ id, touch }: { id: string; touch: boolean }) {
       id={id}
       aria-hidden={moved}
       className={cn(
-        "absolute inset-x-page bottom-[max(2rem,env(safe-area-inset-bottom))] text-center text-meta text-paper transition-opacity duration-(--duration-base) ease-out-expo",
+        "absolute bottom-[max(2rem,env(safe-area-inset-bottom))] text-meta text-paper transition-opacity duration-(--duration-base) ease-out-expo",
+        // On touch it keeps to the stick's half, clear of the Cut button.
+        touch
+          ? "right-[calc(var(--spacing-page)+5rem)] left-page text-left"
+          : "inset-x-page text-center",
         moved && "opacity-0",
       )}
     >
@@ -112,30 +118,64 @@ function ControlsHint({ id, touch }: { id: string; touch: boolean }) {
   );
 }
 
-/** "E Read the quest board" while an interaction point is in reach. */
+/**
+ * "E Read the quest board" while an interaction point is in reach. Near
+ * something cuttable it says "F Cut" instead, for the first few cuts.
+ */
 function InteractionPrompt({ touch }: { touch: boolean }) {
   const prompt = useGame((s) => s.prompt);
+  const offerCut = useGame((s) => s.nearCut && s.cutsLanded < CUT_LESSONS);
+  const action = prompt
+    ? { key: "E", label: prompt.label, press: pressInteract }
+    : offerCut && !touch
+      ? { key: "F", label: "Cut", press: pressCut }
+      : null;
 
   return (
     <div
       aria-live="polite"
       className="absolute inset-x-0 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4rem))] flex justify-center"
     >
-      {prompt ? (
+      {action ? (
         <button
           type="button"
-          onClick={pressInteract}
+          onClick={action.press}
           className="cut-corner pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-body text-paper"
         >
           {touch ? null : (
             <kbd className="grid size-7 place-items-center border border-edge font-sans text-meta">
-              E
+              {action.key}
             </kbd>
           )}
-          {prompt.label}
+          {action.label}
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Cuts after which the prompt has made its point. */
+const CUT_LESSONS = 3;
+
+/**
+ * The touch screen's cut, under the right thumb. It cuts on touch down, not
+ * on release, so a swing answers at once; a keyboard's click still works.
+ */
+function CutButton() {
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        pressCut();
+      }}
+      onClick={(event) => {
+        if (event.detail === 0) pressCut();
+      }}
+      className="cut-corner pointer-events-auto absolute right-page bottom-[max(2rem,env(safe-area-inset-bottom))] grid size-16 touch-none place-items-center text-body font-medium text-paper select-none [--cut:10px] active:[--cut-fill:var(--color-dusk)]"
+    >
+      Cut
+    </button>
   );
 }
 
@@ -144,6 +184,7 @@ const KEYBOARD_CONTROLS = [
   ["Walk somewhere", "Click the ground"],
   ["Sprint", "Shift"],
   ["Jump", "Space"],
+  ["Cut", "F"],
   ["Interact", "E"],
   ["Turn the camera", "Drag with the right mouse button"],
   ["Zoom", "Scroll"],
@@ -154,6 +195,7 @@ const TOUCH_CONTROLS = [
   ["Move", "Drag on the left half"],
   ["Sprint", "Push the stick to its edge"],
   ["Walk somewhere", "Tap the ground"],
+  ["Cut", "Tap Cut"],
   ["Turn the camera", "Drag on the right half"],
   ["Zoom", "Pinch"],
 ] as const;

@@ -28,12 +28,42 @@ import {
 } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { input, pollGamepads, takeTap } from "@/lib/game/input";
 import { nearestInteraction } from "@/lib/game/interactions";
+import * as sfx from "@/lib/sfx";
 import { isWorldOpen, useGame } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
-import { clampToBounds, placePlayer, rig, setMoveTarget } from "./rig";
+import { findBlade, trackBlade, type Blade } from "./blade";
+import {
+  AIM_ARC,
+  AIM_REACH,
+  ARC,
+  COMBO_GRACE,
+  DRAW,
+  DRAWN,
+  HIT_STOP,
+  REACH,
+  SHEATHE_AFTER,
+  SHEATHE_SPEED,
+  SWING_SPEED,
+  SWINGS,
+} from "./combat";
+import {
+  anyTargetNear,
+  nearestTarget,
+  targetsInReach,
+  type CutMaterial,
+} from "./cut-targets";
+import {
+  clampToBounds,
+  kickCamera,
+  placePlayer,
+  rig,
+  setMoveTarget,
+} from "./rig";
+import { SlashTrail, swordTrail } from "./slash-trail";
 
 export const SAKIF_URL = "/models/sakif.glb";
 
@@ -49,6 +79,12 @@ const GAITS = {
   },
 } as const;
 type Gait = keyof typeof GAITS;
+// The same paces with the sword out.
+const DRAWN_GAITS: Record<Gait, { clip: string; groundSpeed: number }> = {
+  walk: { clip: DRAWN.walk, groundSpeed: 1.8 },
+  run: { clip: DRAWN.run, groundSpeed: DRAWN.runGround },
+  sprint: { clip: DRAWN.sprint, groundSpeed: DRAWN.runGround },
+};
 const IDLE = "frank_unequip_idle_remap";
 const SHEATHE = "frank_unequip_remap";
 // The sheathe waits paused with the blade a hand's length from home, so the
@@ -81,15 +117,57 @@ interface Motion {
   jumpsSeen: number;
   interactsSeen: number;
   facing: number;
+  /** While a draw or a swing commits him, input doesn't move him. */
+  locked: boolean;
+  /** The heading a swing turns him to while he's committed. */
+  aim: number | null;
+  /** A swing's root motion, waiting for the next physics step. */
+  push: Vector3;
+}
+
+/**
+ * sheathed: exploring, the sword at his hip.
+ * drawing: the draw, which always runs into a swing.
+ * attacking: a swing, which a queued cut chains into the next.
+ * drawn: standing or moving with the sword out.
+ * sheathing: putting it away, after standing still a while (and behind the
+ * loader panel, where the intro holds it a moment from home).
+ */
+type Stance = "sheathed" | "drawing" | "attacking" | "drawn" | "sheathing";
+
+interface Combat {
+  stance: Stance;
+  intro: boolean;
+  swing: number;
+  queued: boolean;
+  cutsSeen: number;
+  struck: boolean;
+  whooshed: boolean;
+  swapped: boolean;
+  /** Seconds standing still with the sword out. */
+  still: number;
+  /** Seconds of hit-stop left. */
+  freeze: number;
+  /** Seconds since the last swing ended. */
+  sinceSwing: number;
+  /** The swing's root offset last frame, in his frame (x right, y forward). */
+  root: Vector2;
+}
+
+interface RootCurve {
+  times: ArrayLike<number>;
+  x: Float32Array;
+  z: Float32Array;
 }
 
 interface Animation {
   mixer: AnimationMixer;
   actions: Map<string, AnimationAction>;
   current: AnimationAction;
-  introDone: boolean;
   swordHand: Object3D | undefined;
   swordSheathed: Object3D | undefined;
+  blade: Blade | null;
+  roots: Map<string, RootCurve>;
 }
 
 type Controller = ReturnType<
@@ -115,6 +193,23 @@ export function Player() {
     jumpsSeen: 0,
     interactsSeen: 0,
     facing: 0,
+    locked: false,
+    aim: null,
+    push: new Vector3(),
+  });
+  const combat = useRef<Combat>({
+    stance: "sheathing",
+    intro: true,
+    swing: 0,
+    queued: false,
+    cutsSeen: 0,
+    struck: false,
+    whooshed: false,
+    swapped: false,
+    still: 0,
+    freeze: 0,
+    sinceSwing: Infinity,
+    root: new Vector2(),
   });
   const anim = useRef<Animation | null>(null);
   const tapper = useRef({
@@ -123,6 +218,7 @@ export function Player() {
     point: new Vector3(),
     ndc: new Vector2(),
   });
+  const reducedMotion = useReducedMotion();
   const { world } = useRapier();
   const controller = useRef<Controller | null>(null);
 
@@ -156,6 +252,8 @@ export function Player() {
   useLayoutEffect(() => {
     const animation = setUpAnimation(gltf);
     anim.current = animation;
+    // Presses made before this mount aren't for him.
+    combat.current.cutsSeen = input.cuts;
     const sheathe = animation.actions.get(SHEATHE)!;
     const release = () => {
       if (isWorldOpen(useGame.getState().phase)) sheathe.paused = false;
@@ -172,31 +270,39 @@ export function Player() {
   useFrame((state, delta) => {
     pollGamepads(delta);
     resolveTap(tapper.current, state.camera);
-    if (anim.current) animate(anim.current, motion.current, delta);
     const feet = model.current;
-    if (feet) {
-      feet.rotation.set(0, motion.current.facing, 0);
-      placePlayer(feet);
+    // Turned before posing, so the blade's world points are this frame's.
+    feet?.rotation.set(0, motion.current.facing, 0);
+    if (anim.current) {
+      const playing = input.enabled && useGame.getState().phase === "playing";
+      animate(anim.current, motion.current, combat.current, delta, {
+        playing,
+        reducedMotion,
+      });
     }
+    if (feet) placePlayer(feet);
     checkInteractions(motion.current);
   });
 
   return (
-    <RigidBody
-      ref={body}
-      type="kinematicPosition"
-      colliders={false}
-      position={[0, -FEET, 0]}
-      enabledRotations={[false, false, false]}
-    >
-      <CapsuleCollider
-        ref={collider}
-        args={[CAPSULE.halfHeight, CAPSULE.radius]}
-      />
-      <group ref={model} position-y={FEET}>
-        <primitive object={gltf.scene} />
-      </group>
-    </RigidBody>
+    <>
+      <RigidBody
+        ref={body}
+        type="kinematicPosition"
+        colliders={false}
+        position={[0, -FEET, 0]}
+        enabledRotations={[false, false, false]}
+      >
+        <CapsuleCollider
+          ref={collider}
+          args={[CAPSULE.halfHeight, CAPSULE.radius]}
+        />
+        <group ref={model} position-y={FEET}>
+          <primitive object={gltf.scene} />
+        </group>
+      </RigidBody>
+      <SlashTrail />
+    </>
   );
 }
 
@@ -213,7 +319,7 @@ function step(
 
   motion.wish.set(0, 0, 0);
   let gait: Gait = "run";
-  if (playing) {
+  if (playing && !motion.locked) {
     const { x, y } = input.move;
     if (x !== 0 || y !== 0) {
       setMoveTarget(null);
@@ -240,11 +346,13 @@ function step(
   }
   const length = motion.wish.length();
   if (length > 0) motion.wish.multiplyScalar(GAITS[gait].speed / length);
-  motion.velocity.lerp(motion.wish, 1 - Math.exp(-12 * dt));
+  // A swing plants him quickly, so he doesn't skate through it.
+  const grip = motion.locked ? 20 : 12;
+  motion.velocity.lerp(motion.wish, 1 - Math.exp(-grip * dt));
 
   if (playing && input.jumps !== motion.jumpsSeen) {
     motion.jumpsSeen = input.jumps;
-    if (motion.grounded) {
+    if (motion.grounded && !motion.locked) {
       motion.vy = JUMP_SPEED;
       motion.grounded = false;
       motion.jumped = true;
@@ -253,10 +361,11 @@ function step(
   motion.vy = motion.grounded && motion.vy <= 0 ? -1 : motion.vy - GRAVITY * dt;
 
   controller.computeColliderMovement(collider, {
-    x: motion.velocity.x * dt,
+    x: motion.velocity.x * dt + motion.push.x,
     y: motion.vy * dt,
-    z: motion.velocity.z * dt,
+    z: motion.velocity.z * dt + motion.push.z,
   });
+  motion.push.set(0, 0, 0);
   const moved = controller.computedMovement();
   const next = {
     x: position.x + moved.x,
@@ -269,13 +378,17 @@ function step(
   if (motion.grounded && motion.vy < 0) motion.vy = 0;
 
   const flat = Math.hypot(motion.velocity.x, motion.velocity.z);
-  if (flat > 0.3) {
-    const goal = Math.atan2(motion.velocity.x, motion.velocity.z);
+  const goal =
+    motion.aim ??
+    (flat > 0.3 ? Math.atan2(motion.velocity.x, motion.velocity.z) : null);
+  if (goal !== null) {
     const turn = Math.atan2(
       Math.sin(goal - motion.facing),
       Math.cos(goal - motion.facing),
     );
-    motion.facing += turn * (1 - Math.exp(-12 * dt));
+    // A swing snaps round to its target faster than a walk turns.
+    const rate = motion.aim === null ? 12 : 18;
+    motion.facing += turn * (1 - Math.exp(-rate * dt));
   }
 }
 
@@ -306,18 +419,26 @@ function setUpAnimation(gltf: GLTF): Animation {
 
   const mixer = new AnimationMixer(gltf.scene);
   const actions = new Map<string, AnimationAction>();
+  const roots = new Map<string, RootCurve>();
+  const once = [SHEATHE, JUMP.clip, DRAW.clip, ...SWINGS.map((s) => s.clip)];
   for (const name of [
     IDLE,
-    SHEATHE,
-    JUMP.clip,
+    ...once,
     ...Object.values(GAITS).map((g) => g.clip),
+    ...Object.values(DRAWN_GAITS).map((g) => g.clip),
+    DRAWN.idle,
   ]) {
+    if (actions.has(name)) continue;
     const clip = AnimationClip.findByName(gltf.animations, name);
     if (!clip) throw new Error(`${SAKIF_URL} has no clip ${name}`);
     actions.set(name, mixer.clipAction(clip));
   }
-  for (const name of [SHEATHE, JUMP.clip]) {
+  for (const name of once) {
     actions.get(name)!.setLoop(LoopOnce, 1).clampWhenFinished = true;
+  }
+  for (const swing of SWINGS) {
+    const curve = takeRootMotion(actions.get(swing.clip)!.getClip());
+    if (curve) roots.set(swing.clip, curve);
   }
   const sheathe = actions.get(SHEATHE)!;
   sheathe.play();
@@ -329,17 +450,59 @@ function setUpAnimation(gltf: GLTF): Animation {
     mixer,
     actions,
     current: sheathe,
-    introDone: false,
     swordHand: gltf.scene.getObjectByName("cc_sword"),
     swordSheathed: gltf.scene.getObjectByName("cc_sword_sheathed"),
+    blade: findBlade(gltf.scene),
+    roots,
   };
+}
+
+const rootCurves = new WeakMap<AnimationClip, RootCurve | null>();
+
+/**
+ * A swing steps him forward on the armature's root node. The step is taken
+ * out of the clip, so the model stays over the capsule, and handed to the
+ * physics step, so the capsule (and the camera) go with him. The clips are
+ * shared, so each is changed once.
+ */
+function takeRootMotion(clip: AnimationClip) {
+  if (rootCurves.has(clip)) return rootCurves.get(clip) ?? null;
+  const track = clip.tracks.find((t) => t.name === "root.position");
+  let curve: RootCurve | null = null;
+  if (track) {
+    const { times, values } = track;
+    const x0 = values[0];
+    const z0 = values[2];
+    const x = new Float32Array(times.length);
+    const z = new Float32Array(times.length);
+    for (let i = 0; i < times.length; i++) {
+      x[i] = values[i * 3] - x0;
+      z[i] = values[i * 3 + 2] - z0;
+      values[i * 3] = x0;
+      values[i * 3 + 2] = z0;
+    }
+    curve = { times, x, z };
+  }
+  rootCurves.set(clip, curve);
+  return curve;
+}
+
+function sampleRoot(curve: RootCurve, time: number, out: Vector2) {
+  const { times, x, z } = curve;
+  const last = times.length - 1;
+  if (time <= times[0]) return out.set(x[0], z[0]);
+  if (time >= times[last]) return out.set(x[last], z[last]);
+  let i = 0;
+  while (times[i + 1] < time) i++;
+  const t = (time - times[i]) / (times[i + 1] - times[i]);
+  return out.set(x[i] + (x[i + 1] - x[i]) * t, z[i] + (z[i + 1] - z[i]) * t);
 }
 
 /** Crossfades to a clip. Gaits keep their stride phase, so the feet don't skip. */
 function fadeTo(
   anim: Animation,
   name: string,
-  options: { from?: number; sync?: boolean } = {},
+  options: { from?: number; sync?: boolean; fade?: number } = {},
 ) {
   const next = anim.actions.get(name)!;
   const previous = anim.current;
@@ -352,22 +515,211 @@ function fadeTo(
     ? (previous.time / previous.getClip().duration) * next.getClip().duration
     : (options.from ?? 0);
   next.play();
-  previous.crossFadeTo(next, FADE, false);
+  previous.crossFadeTo(next, options.fade ?? FADE, false);
   anim.current = next;
 }
 
-/** Picks the clip for the player's state and advances the mixer. */
-function animate(anim: Animation, motion: Motion, delta: number) {
-  const sheathe = anim.actions.get(SHEATHE)!;
-  const jump = anim.actions.get(JUMP.clip)!;
-  const speed = Math.hypot(motion.velocity.x, motion.velocity.z);
+interface Frame {
+  playing: boolean;
+  reducedMotion: boolean;
+}
 
+/**
+ * The render loop's half of the player: the stance and its clip, the swing's
+ * timed events (sounds, the cut), the sword sockets and the root motion.
+ */
+function animate(
+  anim: Animation,
+  motion: Motion,
+  combat: Combat,
+  delta: number,
+  frame: Frame,
+) {
+  // A landed cut holds the pose, and the trail with it.
+  if (combat.freeze > 0) {
+    combat.freeze = Math.max(0, combat.freeze - delta);
+    return;
+  }
+  // With reduced motion the trail ages twice as fast: half as long.
+  swordTrail.advance(frame.reducedMotion ? delta * 2 : delta);
+
+  const speed = Math.hypot(motion.velocity.x, motion.velocity.z);
+  const steering =
+    frame.playing &&
+    (input.move.x !== 0 || input.move.y !== 0 || rig.moveTarget !== null);
+
+  if (input.cuts !== combat.cutsSeen) {
+    combat.cutsSeen = input.cuts;
+    if (frame.playing && motion.grounded) pressCut(anim, motion, combat);
+  }
   if (motion.jumped) {
     motion.jumped = false;
-    anim.introDone = true;
+    leaveForJump(anim, combat);
     fadeTo(anim, JUMP.clip, { from: JUMP.takeoff });
   }
 
+  switch (combat.stance) {
+    case "drawing":
+      // The draw always runs into the swing that asked for it.
+      if (anim.current.time >= DRAW.ready) startSwing(anim, motion, combat, 0);
+      break;
+    case "attacking": {
+      const swing = SWINGS[combat.swing];
+      const time = anim.current.time;
+      if (time >= swing.chain && combat.queued) {
+        startSwing(anim, motion, combat, (combat.swing + 1) % SWINGS.length);
+      } else if ((time >= swing.chain && steering) || time >= swing.done) {
+        endSwing(combat);
+      }
+      break;
+    }
+    case "sheathing": {
+      const sheathe = anim.actions.get(SHEATHE)!;
+      if (speed > 0.15) {
+        // Moving off puts the sword wherever it is now.
+        combat.stance =
+          sheathe.time >= SHEATHE_SWAP || combat.intro ? "sheathed" : "drawn";
+        combat.intro = false;
+      } else if (sheathe.time >= sheathe.getClip().duration) {
+        combat.stance = "sheathed";
+        combat.intro = false;
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  if (combat.stance !== "attacking") combat.sinceSwing += delta;
+  if (combat.stance === "sheathed" || combat.stance === "drawn") {
+    locomote(anim, motion, combat, speed, delta);
+  }
+
+  anim.mixer.update(delta);
+  setSockets(anim, combat);
+  if (anim.blade) trackBlade(anim.blade);
+  swingEvents(anim, motion, combat, frame);
+  takeRootStep(anim, motion, combat);
+
+  const swing = SWINGS[combat.swing];
+  motion.locked =
+    combat.stance === "drawing" ||
+    (combat.stance === "attacking" && anim.current.time < swing.chain);
+  if (!motion.locked) motion.aim = null;
+}
+
+/** A cut press: draw first if the sword is away, else swing or queue one. */
+function pressCut(anim: Animation, motion: Motion, combat: Combat) {
+  switch (combat.stance) {
+    case "sheathed":
+      startDraw(anim, motion, combat);
+      break;
+    case "sheathing":
+      if (anim.actions.get(SHEATHE)!.time >= SHEATHE_SWAP) {
+        startDraw(anim, motion, combat);
+      } else {
+        startSwing(anim, motion, combat, 0);
+      }
+      break;
+    case "drawn": {
+      const next =
+        combat.sinceSwing < COMBO_GRACE
+          ? (combat.swing + 1) % SWINGS.length
+          : 0;
+      startSwing(anim, motion, combat, next);
+      break;
+    }
+    default:
+      combat.queued = true;
+  }
+}
+
+function startDraw(anim: Animation, motion: Motion, combat: Combat) {
+  combat.stance = "drawing";
+  combat.intro = false;
+  combat.swapped = false;
+  fadeTo(anim, DRAW.clip, { from: 0, fade: 0.12 });
+  anim.current.setEffectiveTimeScale(DRAW.speed);
+  aimSwing(motion);
+}
+
+function startSwing(
+  anim: Animation,
+  motion: Motion,
+  combat: Combat,
+  index: number,
+) {
+  combat.stance = "attacking";
+  combat.intro = false;
+  combat.swing = index;
+  combat.queued = false;
+  combat.struck = false;
+  combat.whooshed = false;
+  combat.root.set(0, 0);
+  fadeTo(anim, SWINGS[index].clip, { from: 0, fade: 0.1 });
+  anim.current.setEffectiveTimeScale(SWING_SPEED);
+  aimSwing(motion);
+}
+
+function endSwing(combat: Combat) {
+  combat.stance = "drawn";
+  combat.sinceSwing = 0;
+  combat.still = 0;
+}
+
+function startSheathe(anim: Animation, combat: Combat) {
+  combat.stance = "sheathing";
+  combat.swapped = false;
+  combat.still = 0;
+  fadeTo(anim, SHEATHE, { from: 0 });
+  anim.current.setEffectiveTimeScale(SHEATHE_SPEED);
+}
+
+/** A jump ends a draw, swing or sheathe; the sword stays where it is. */
+function leaveForJump(anim: Animation, combat: Combat) {
+  if (combat.stance === "sheathing") {
+    const seated =
+      combat.intro || anim.actions.get(SHEATHE)!.time >= SHEATHE_SWAP;
+    combat.stance = seated ? "sheathed" : "drawn";
+  } else if (combat.stance !== "sheathed") {
+    combat.stance = "drawn";
+  }
+  combat.intro = false;
+}
+
+const forward = new Vector3();
+
+/**
+ * Where a swing faces: the way the player steers, else the nearest target
+ * in a wide cone ahead, else straight on.
+ */
+function aimSwing(motion: Motion) {
+  setMoveTarget(null);
+  const { x, y } = input.move;
+  if (x !== 0 || y !== 0) {
+    const sin = Math.sin(rig.yaw);
+    const cos = Math.cos(rig.yaw);
+    motion.aim = Math.atan2(x * cos - y * sin, -x * sin - y * cos);
+    return;
+  }
+  forward.set(Math.sin(motion.facing), 0, Math.cos(motion.facing));
+  const target = nearestTarget(rig.player, forward, AIM_REACH, AIM_ARC);
+  motion.aim = target
+    ? Math.atan2(
+        target.position.x - rig.player.x,
+        target.position.z - rig.player.z,
+      )
+    : motion.facing;
+}
+
+/** Standing, walking, running or in the air, sheathed or drawn. */
+function locomote(
+  anim: Animation,
+  motion: Motion,
+  combat: Combat,
+  speed: number,
+  delta: number,
+) {
+  const jump = anim.actions.get(JUMP.clip)!;
   if (anim.current === jump) {
     // A longer fall than the clip's holds the tuck until the feet touch.
     if (!motion.grounded && jump.time >= JUMP.tuck && jump.time < JUMP.land) {
@@ -378,34 +730,136 @@ function animate(anim: Animation, motion: Motion, delta: number) {
         jump.time = JUMP.land;
       }
       if (jump.time >= JUMP.settle || (speed > 0.5 && jump.time >= JUMP.land)) {
-        fadeTo(anim, clipFor(speed));
+        fadeTo(anim, clipFor(speed, combat.stance));
       }
     }
-  } else if (!anim.introDone) {
-    // The intro sheathe plays out unless the player moves first.
-    if (speed > 0.15) {
-      anim.introDone = true;
-      fadeTo(anim, clipFor(speed));
-    } else if (sheathe.time >= sheathe.getClip().duration) {
-      anim.introDone = true;
-      fadeTo(anim, IDLE);
+    return;
+  }
+
+  const gait = gaitFor(speed);
+  const gaits = combat.stance === "drawn" ? DRAWN_GAITS : GAITS;
+  fadeTo(anim, clipFor(speed, combat.stance), { sync: gait !== null });
+  if (gait) anim.current.setEffectiveTimeScale(speed / gaits[gait].groundSpeed);
+
+  if (combat.stance === "drawn") {
+    combat.still = gait === null ? combat.still + delta : 0;
+    if (combat.still >= SHEATHE_AFTER) startSheathe(anim, combat);
+  }
+}
+
+/**
+ * Which socket shows the sword. Crossfades blend the clips' own socket
+ * scales into a half-size sword, so the stance decides, after the mixer.
+ */
+function setSockets(anim: Animation, combat: Combat) {
+  let drawn = true;
+  if (combat.stance === "sheathed") drawn = false;
+  else if (combat.stance === "drawing") drawn = anim.current.time >= DRAW.swap;
+  else if (combat.stance === "sheathing") {
+    drawn = anim.actions.get(SHEATHE)!.time < SHEATHE_SWAP;
+  }
+  anim.swordHand?.scale.setScalar(drawn ? 1 : 0);
+  anim.swordSheathed?.scale.setScalar(drawn ? 0 : 1);
+}
+
+/** The draw's and sheathe's sounds, and the swing's whoosh, trail and cut. */
+function swingEvents(
+  anim: Animation,
+  motion: Motion,
+  combat: Combat,
+  frame: Frame,
+) {
+  const time = anim.current.time;
+  if (combat.stance === "drawing" && !combat.swapped && time >= DRAW.swap) {
+    combat.swapped = true;
+    sfx.draw();
+  }
+  if (combat.stance === "sheathing" && !combat.swapped) {
+    if (anim.actions.get(SHEATHE)!.time >= SHEATHE_SWAP) {
+      combat.swapped = true;
+      sfx.sheathe();
     }
-  } else {
-    const gait = gaitFor(speed);
-    fadeTo(anim, gait ? GAITS[gait].clip : IDLE, { sync: gait !== null });
-    if (gait)
-      anim.current.setEffectiveTimeScale(speed / GAITS[gait].groundSpeed);
   }
+  if (combat.stance !== "attacking") return;
 
-  anim.mixer.update(delta);
-
-  // Sheathed while exploring: Frank's walks hold the drawn sword, so the
-  // sockets are set after the mixer, except while the sheathe swaps them.
-  const swapping = anim.current === sheathe && sheathe.time < SHEATHE_SWAP;
-  if (!swapping) {
-    anim.swordHand?.scale.setScalar(0);
-    anim.swordSheathed?.scale.setScalar(1);
+  const swing = SWINGS[combat.swing];
+  if (!combat.whooshed && time >= swing.hit[0] - 0.1) {
+    combat.whooshed = true;
+    sfx.whoosh();
   }
+  const blade = anim.blade;
+  if (blade && time >= swing.hit[0] - 0.01 && time <= swing.hit[1] + 0.025) {
+    swordTrail.push(blade.worldBase, blade.worldTip);
+  }
+  if (!combat.struck && time >= (swing.hit[0] + swing.hit[1]) / 2) {
+    combat.struck = true;
+    strike(motion, combat, blade, frame.reducedMotion);
+  }
+}
+
+const axis = new Vector3();
+const sweep = new Vector3();
+const normal = new Vector3();
+
+/**
+ * Cuts everything in reach along the plane the blade is sweeping through:
+ * it holds the blade and the blade's motion this frame.
+ */
+function strike(
+  motion: Motion,
+  combat: Combat,
+  blade: Blade | null,
+  reducedMotion: boolean,
+) {
+  forward.set(Math.sin(motion.facing), 0, Math.cos(motion.facing));
+  const targets = targetsInReach(rig.player, forward, REACH, ARC);
+  if (targets.length === 0) return;
+
+  if (blade) {
+    axis.subVectors(blade.worldTip, blade.worldBase);
+    sweep.subVectors(blade.worldTip, blade.lastTip);
+    normal.crossVectors(axis, sweep);
+  }
+  if (!blade || normal.lengthSq() < 1e-10) {
+    // No blade to read: a level cut, sweeping to his left.
+    sweep.set(forward.z, 0, -forward.x);
+    normal.set(0, 1, 0);
+  }
+  normal.normalize();
+  sweep.normalize();
+
+  const height = rig.player.y + SWINGS[combat.swing].height;
+  let material: CutMaterial | null = null;
+  for (const target of targets) {
+    if (target.cut(normal, height, sweep)) material ??= target.material;
+  }
+  if (!material) return;
+  sfx.chop(material);
+  // Reduced motion: no freeze and no jolt.
+  if (!reducedMotion) {
+    combat.freeze = HIT_STOP;
+    kickCamera(sweep, 0.05);
+  }
+  useGame.getState().landCut();
+}
+
+const offset = new Vector2();
+
+/** Hands the swing's step since last frame to the physics step. */
+function takeRootStep(anim: Animation, motion: Motion, combat: Combat) {
+  if (combat.stance !== "attacking") return;
+  const swing = SWINGS[combat.swing];
+  const curve = anim.roots.get(swing.clip);
+  if (!curve) return;
+  sampleRoot(curve, anim.actions.get(swing.clip)!.time, offset);
+  const dx = offset.x - combat.root.x;
+  const dz = offset.y - combat.root.y;
+  combat.root.copy(offset);
+  // From his frame to the world's: forward is (sin, cos) of his facing.
+  const sin = Math.sin(motion.facing);
+  const cos = Math.cos(motion.facing);
+  motion.push.x += dx * cos + dz * sin;
+  motion.push.z += -dx * sin + dz * cos;
 }
 
 /** A click or tap on the ground becomes somewhere to walk. */
@@ -422,7 +876,10 @@ function resolveTap(
   }
 }
 
-/** The nearest interaction point in reach, for the HUD; E uses it. */
+/**
+ * The nearest interaction point in reach, for the HUD; E uses it. Also tells
+ * the HUD when something cuttable is close enough to swing at.
+ */
 function checkInteractions(motion: Motion) {
   const point = nearestInteraction(rig.player.x, rig.player.z);
   const game = useGame.getState();
@@ -433,6 +890,8 @@ function checkInteractions(motion: Motion) {
     motion.interactsSeen = input.interacts;
     if (point && input.enabled) point.onInteract();
   }
+  const near = anyTargetNear(rig.player, AIM_REACH);
+  if (game.nearCut !== near) game.setNearCut(near);
 }
 
 /** The gait for a speed on the ground, or null when standing. */
@@ -443,7 +902,8 @@ function gaitFor(speed: number): Gait | null {
   return "sprint";
 }
 
-function clipFor(speed: number) {
+function clipFor(speed: number, stance: Stance) {
   const gait = gaitFor(speed);
+  if (stance === "drawn") return gait ? DRAWN_GAITS[gait].clip : DRAWN.idle;
   return gait ? GAITS[gait].clip : IDLE;
 }

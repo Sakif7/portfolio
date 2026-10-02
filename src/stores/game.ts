@@ -24,10 +24,16 @@ interface GameState {
   progress: number;
   noWorld: NoWorldReason | null;
   prompt: Prompt | null;
+  /** Something cuttable is in reach, for the HUD's cut prompt. */
+  nearCut: boolean;
+  /** Swings that cut something this visit. */
+  cutsLanded: number;
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
   setPrompt: (prompt: Prompt | null) => void;
+  setNearCut: (nearCut: boolean) => void;
+  landCut: () => void;
 }
 
 export const useGame = create<GameState>()((set) => ({
@@ -35,10 +41,14 @@ export const useGame = create<GameState>()((set) => ({
   progress: 0,
   noWorld: null,
   prompt: null,
+  nearCut: false,
+  cutsLanded: 0,
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),
   setPrompt: (prompt) => set({ prompt }),
+  setNearCut: (nearCut) => set({ nearCut }),
+  landCut: () => set((s) => ({ cutsLanded: s.cutsLanded + 1 })),
 }));
 
 /** True once the panel starts opening: the world owns the screen from then. */

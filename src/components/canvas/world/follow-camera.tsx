@@ -9,7 +9,7 @@ import { takeCameraInput } from "@/lib/game/input";
 import { gsap } from "@/lib/gsap";
 import { isWorldOpen, useGame } from "@/stores/game";
 
-import { rig, turnCamera } from "./rig";
+import { rig, settleKick, turnCamera } from "./rig";
 import { focusOn } from "./world-material";
 
 // From the front left of the character's left hip, where the sheathe shows.
@@ -98,6 +98,11 @@ export function FollowCamera() {
     const t = v.intro.t;
     camera.position.lerpVectors(CLOSE.position, v.desired, t);
     v.look.lerpVectors(CLOSE.target, v.target, t);
+    // A landed cut jolts the view a few centimetres; the look moves less, so
+    // it reads as a jolt rather than a pan.
+    const kick = settleKick(delta);
+    camera.position.add(kick);
+    v.look.addScaledVector(kick, 0.4);
     camera.lookAt(v.look);
     // His chest, for the see-through around him in the world's material.
     focusOn(v.chest.set(rig.player.x, rig.player.y + 1, rig.player.z), camera);
