@@ -194,6 +194,102 @@ export const projects: Project[] = [
     organization: "Spiber Med",
     year: 2026,
     role: "Director and CTO",
+    // From the code (read only). The CI ran for three days and the tests
+    // left git with it, and staff permissions are global, so neither CI,
+    // tests nor per-division staff access is claimed here.
+    caseStudy: {
+      blocks: [
+        {
+          type: "text",
+          heading: "What it does",
+          paragraphs: [
+            "Spiber Med sells medical equipment, runs a marketplace for other sellers, sells hospital software, trains medical staff and arranges treatment abroad. Each of those has a storefront on spibermed.com: Medtrade, Spiber Kart, Digihealth, MedAcademy and Tourism, with Health Corner still to open.",
+            "Behind them is one admin, where staff run the catalogues, prices, pages, stock, sales paperwork, HR and the company's mail without a developer. Sellers on Spiber Kart get a small dashboard of their own, and their listings wait for approval before they go up. All of it works in English, Bangla and Japanese.",
+          ],
+        },
+        {
+          type: "graph",
+          heading: "How a request travels",
+          steps: [
+            {
+              title: "Pages",
+              detail:
+                "Storefronts, the admin and the sellers' dashboard on Next.js 16",
+            },
+            {
+              title: "API routes",
+              detail: "256 of them, each input checked by a Zod schema",
+              aside: {
+                title: "Sessions",
+                detail:
+                  "Signed tokens in httpOnly cookies, which an admin can revoke",
+              },
+            },
+            {
+              title: "Services",
+              detail: "The business rules, kept out of the routes",
+              aside: {
+                title: "Documents and mail",
+                detail: "PDFs from headless Chromium, mail over IMAP",
+              },
+            },
+            {
+              title: "Repositories",
+              detail: "The only code that talks to the database",
+            },
+            {
+              title: "MongoDB",
+              detail: "66 models through Mongoose",
+            },
+          ],
+        },
+        {
+          type: "notes",
+          heading: "The hard parts",
+          items: [
+            {
+              title: "Stock that can't be oversold",
+              body: "Online orders and the sales desk draw on the same stock. A change only goes through if enough unreserved stock is left, checked in the same write, so two orders can't both take the last unit, and no database transaction is needed. Every change also adds a row to an append-only ledger. A sales order reserves its stock when it's invoiced and writes it off when the delivery note goes out.",
+            },
+            {
+              title: "Paperwork as data",
+              body: "Sales paperwork prints from block-based templates stored as data. Publishing a template freezes that version, so a reprint comes out exactly like the original.",
+            },
+            {
+              title: "A word processor in the admin",
+              body: "Staff write documents in a TipTap editor laid out as A4 pages, with comments, e-signatures, and Word import and export. The PDFs come from headless Chromium, because react-pdf set Bangla text incorrectly.",
+            },
+            {
+              title: "The company's mail",
+              body: "The admin has its own mail client. It reads the mailboxes over IMAP through a Dovecot master account and streams new mail to the browser as it arrives. The stream is padded: without that, Traefik's gzip held the updates back until enough had piled up.",
+            },
+            {
+              title: "Three languages",
+              body: "Content fields hold English, Bangla and Japanese, and fall back to English where a translation is missing. The interface has 1,950 strings in each language.",
+            },
+            {
+              title: "A vault for private files",
+              body: "Private documents are stored encrypted, with AES-256-GCM.",
+            },
+          ],
+        },
+        {
+          type: "facts",
+          heading: "In numbers",
+          items: [
+            {
+              label: "Pages",
+              value: "196: 83 public, 105 in the admin, 7 for sellers",
+            },
+            { label: "API routes", value: "256" },
+            { label: "Data models", value: "66" },
+            { label: "Code", value: "About 187,000 lines of TypeScript" },
+            { label: "Commits", value: "126, from May to September 2026" },
+            { label: "Languages", value: "English, Bangla and Japanese" },
+          ],
+        },
+      ],
+    },
   },
   {
     slug: "crown-and-capture",
