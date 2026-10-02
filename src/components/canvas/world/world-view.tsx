@@ -6,7 +6,9 @@ import { Component, Suspense, useEffect, useRef, type ReactNode } from "react";
 import type { Mesh } from "three";
 
 import { isWorldOpen, useGame } from "@/stores/game";
+import { useScene } from "@/stores/scene";
 
+import { exposeWorld } from "../debug";
 import { SceneView } from "../scene-view";
 import { CutBits } from "./cut-bits";
 import { Cuttables } from "./cuttables";
@@ -28,6 +30,7 @@ export function WorldView() {
       <FollowCamera />
       <Environment />
       <MoveMarker />
+      <DebugHandles />
       <WorldBoundary>
         <Suspense fallback={null}>
           <Physics paused={!open || overlay}>
@@ -42,6 +45,19 @@ export function WorldView() {
       </WorldBoundary>
     </SceneView>
   );
+}
+
+/** In development, the world's live state on window.__world. */
+function DebugHandles() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(
+    () =>
+      exposeWorld({ gl, scene, camera, rig, game: useGame, stats: useScene }),
+    [gl, scene, camera],
+  );
+  return null;
 }
 
 /** A ring where a click or tap sent the player, until they reach it. */
