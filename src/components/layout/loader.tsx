@@ -5,6 +5,7 @@ import { useRef, type ReactNode } from "react";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { unlockAudio } from "@/lib/audio";
 import { gsap, useGSAP } from "@/lib/gsap";
+import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { useGame, type NoWorldReason } from "@/stores/game";
 
@@ -91,6 +92,8 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
     const element = panel.current;
     if (!element || useGame.getState().phase !== "ready") return;
     unlockAudio();
+    // The blade's ring as the panel splits; he sheathes it a moment later.
+    sfx.draw();
     cutOpen(element, {
       reducedMotion,
       onOpen: () => useGame.getState().setPhase("cutting"),

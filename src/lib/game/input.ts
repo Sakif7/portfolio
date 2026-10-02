@@ -12,6 +12,7 @@ export const input = {
   /** Presses so far; the world compares with the count it last handled. */
   jumps: 0,
   interacts: 0,
+  cuts: 0,
   /** Camera orbit and zoom waiting to be applied, then reset by the world. */
   orbit: { x: 0, y: 0 } as Vector,
   zoom: 0,
@@ -76,6 +77,10 @@ export function takeTap() {
 
 export function pressInteract() {
   input.interacts++;
+}
+
+export function pressCut() {
+  input.cuts++;
 }
 
 /** Called whenever a device produced movement; the controls hint listens. */
@@ -144,7 +149,7 @@ function isForThePage(event: KeyboardEvent) {
   return activates && target.closest("a, button") !== null;
 }
 
-/** Keyboard control: WASD or arrows, Shift, Space, E or Enter. */
+/** Keyboard control: WASD or arrows, Shift, Space, E or Enter, F to cut. */
 export function attachKeyboard() {
   const held = new Set<string>();
   const sync = () => {
@@ -173,6 +178,8 @@ export function attachKeyboard() {
       event.preventDefault();
     } else if (event.code === "KeyE" || event.code === "Enter") {
       if (!event.repeat) input.interacts++;
+    } else if (event.code === "KeyF") {
+      if (!event.repeat) input.cuts++;
     }
   };
   const onUp = (event: KeyboardEvent) => {
@@ -209,7 +216,7 @@ const pressedBefore = new Map<string, boolean>();
 
 /**
  * Standard-mapping gamepads: left stick moves (pressed to sprint), right stick
- * orbits, A jumps, Y interacts. Call once a frame from the world.
+ * orbits, A jumps, X cuts, Y interacts. Call once a frame from the world.
  */
 export function pollGamepads(delta: number) {
   if (!input.enabled || typeof navigator.getGamepads !== "function") return;
@@ -229,6 +236,7 @@ export function pollGamepads(delta: number) {
       return now && !was;
     };
     if (edge(0)) input.jumps++;
+    if (edge(2)) input.cuts++;
     if (edge(3)) input.interacts++;
     if (pressed(10)) input.sprint = true;
     else if (input.device === "gamepad") input.sprint = false;
