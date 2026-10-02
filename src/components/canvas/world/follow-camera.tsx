@@ -154,7 +154,11 @@ export function FollowCamera() {
     // The same camera; set through the frame's state, not the hook's value.
     const lens = state.camera as PerspectiveCamera;
     v.baseFov ||= lens.fov;
-    const wide = focusFov(v.baseFov);
+    // The close shot keeps the world's own view; playing widens it on a
+    // phone held upright, and reading a board may widen it more.
+    const play = playFov(v.baseFov, lens.aspect);
+    const shot = v.baseFov + (play - v.baseFov) * t;
+    const wide = focusFov(play);
     if (focus.t > 0 && focus.subject) {
       frame(focus.subject, lens, wide, v.framed);
       camera.position.lerp(v.framed.position, focus.t);
@@ -162,7 +166,7 @@ export function FollowCamera() {
     }
     const blend = focus.subject ? focus.t : 0;
     setFocusBlend(blend);
-    const fov = v.baseFov + (wide - v.baseFov) * blend;
+    const fov = shot + (wide - shot) * blend;
     if (Math.abs(lens.fov - fov) > 1e-3) {
       lens.fov = fov;
       lens.updateProjectionMatrix();
@@ -196,9 +200,23 @@ function closeShot(out: { position: Vector3; target: Vector3 }) {
  * screen; a wider view brings it in over the plaza.
  */
 function focusFov(base: number) {
-  return freeRegion().y > 0 ? FOCUS_FOV_TALL : base;
+  return freeRegion().y > 0 ? Math.max(base, FOCUS_FOV_TALL) : base;
 }
 const FOCUS_FOV_TALL = 50;
+
+/**
+ * The play camera's vertical field of view: the world's own, unless that
+ * leaves less than MIN_ACROSS degrees across, as on a phone held upright,
+ * where he'd fill the width and the ground either side would be out of view.
+ * (Much wider, and at the spawn the torii's beams cut across the top.)
+ */
+function playFov(base: number, aspect: number) {
+  const half = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
+  const across = (2 * Math.atan(half(base) * aspect) * 180) / Math.PI;
+  if (across >= MIN_ACROSS) return base;
+  return (2 * Math.atan(half(MIN_ACROSS) / aspect) * 180) / Math.PI;
+}
+const MIN_ACROSS = 24;
 
 /**
  * Where to stand to read a subject: square on to its face, far enough back
