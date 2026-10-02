@@ -29,6 +29,34 @@ export interface ProjectLink {
   url: string;
 }
 
+/** A step in a node graph; `aside` hangs a second node off it. */
+export interface GraphStep {
+  title: string;
+  detail: string;
+  aside?: { title: string; detail: string };
+}
+
+/** The body of a case study, as blocks in reading order. */
+export type CaseStudyBlock =
+  | { type: "text"; heading: string; paragraphs: string[] }
+  | { type: "graph"; heading: string; steps: GraphStep[] }
+  | {
+      type: "notes";
+      heading: string;
+      items: { title: string; body: string }[];
+    }
+  | {
+      type: "facts";
+      heading: string;
+      items: { label: string; value: string }[];
+    };
+
+export interface CaseStudy {
+  /** People on the team, when it's known. */
+  team?: string;
+  blocks: CaseStudyBlock[];
+}
+
 export interface Project {
   slug: string;
   title: string;
@@ -49,6 +77,18 @@ export interface Project {
   /** The year the work started. */
   year?: number;
   role?: string;
+  /** The full write-up, for the projects that have one. */
+  caseStudy?: CaseStudy;
+}
+
+/** Who speaks in the world: Sakif at the gate, the signpost. */
+export type DialogueId = "intro" | "signpost";
+
+export interface Dialogue {
+  speaker: string;
+  /** Sakif's own lines show his portrait. */
+  portrait: boolean;
+  pages: string[];
 }
 
 export interface Capability {

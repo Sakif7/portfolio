@@ -2,9 +2,16 @@ import "server-only";
 
 import { cache } from "react";
 
+import { dialogues } from "@/content/dialogue";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
-import type { Profile, Project, ProjectCategory } from "@/content/types";
+import type {
+  Dialogue,
+  DialogueId,
+  Profile,
+  Project,
+  ProjectCategory,
+} from "@/content/types";
 
 // The one way components read content. These return the typed seed data for
 // now and will query Payload later without changing their signatures.
@@ -12,10 +19,15 @@ import type { Profile, Project, ProjectCategory } from "@/content/types";
 
 export type {
   Award,
+  CaseStudy,
+  CaseStudyBlock,
   Capability,
+  Dialogue,
+  DialogueId,
   EducationEntry,
   ExperienceEntry,
   FileAsset,
+  GraphStep,
   ImageAsset,
   Link,
   PhoneNumber,
@@ -47,4 +59,14 @@ export const getProject = cache(
 
 export const getProjectSlugs = cache(async (): Promise<string[]> =>
   projects.map((p) => p.slug),
+);
+
+/** The projects with a full write-up; each has a page at /work/[slug]. */
+export const getCaseStudies = cache(async (): Promise<Project[]> =>
+  projects.filter((p) => p.caseStudy),
+);
+
+/** What signs and Sakif say in the world, by who's speaking. */
+export const getDialogues = cache(
+  async (): Promise<Record<DialogueId, Dialogue>> => dialogues,
 );

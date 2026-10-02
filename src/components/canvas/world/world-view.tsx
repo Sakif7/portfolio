@@ -19,6 +19,8 @@ import { rig } from "./rig";
 /** The world, drawn full screen into the "world" anchor behind the page. */
 export function WorldView() {
   const open = useGame((s) => isWorldOpen(s.phase));
+  // A case study over the world pauses it where it stands.
+  const overlay = useGame((s) => s.overlay);
 
   return (
     <SceneView anchor="world" fov={35}>
@@ -27,7 +29,7 @@ export function WorldView() {
       <MoveMarker />
       <WorldBoundary>
         <Suspense fallback={null}>
-          <Physics paused={!open}>
+          <Physics paused={!open || overlay}>
             <GatePlaza />
             <Cuttables />
             <Player />

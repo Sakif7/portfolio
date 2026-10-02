@@ -1,0 +1,99 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, type ReactNode } from "react";
+
+import { useWipe, WIPE_CLIP } from "@/hooks/use-wipe";
+import { useGame } from "@/stores/game";
+
+/**
+ * A case study over the paused world. A modal panel: it opens with the cut's
+ * diagonal wipe, scrolls on its own, and closes on Esc, its Close button or
+ * the browser's back, returning to where the player was.
+ */
+export function CaseStudyOverlay({
+  title,
+  href,
+  children,
+}: {
+  title: string;
+  /** The case study's own URL; the links that open it point here. */
+  href: string;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const wipeOut = useWipe(panel);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    useGame.getState().setOverlay(true);
+    return () => {
+      useGame.getState().setOverlay(false);
+      // Unmounting removes the dialog without closing it, so the browser
+      // doesn't hand focus back. It goes to the link that opened this case
+      // study: the one in an open board or menu, else the one on the page.
+      const links = [
+        ...document.querySelectorAll<HTMLElement>(`a[href="${href}"]`),
+      ];
+      const link =
+        links.find((el) => el.closest("dialog[open]")) ??
+        links.find((el) => el.offsetParent !== null);
+      link?.focus({ preventScroll: true });
+    };
+  }, [href]);
+
+  // Back to a history entry Next didn't make (a plain #anchor link) brings
+  // the URL back but not the page, and the overlay would stay. Send the
+  // router there properly; the slot's home page then closes it.
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      if (event.state !== null) return;
+      const { pathname, search, hash } = window.location;
+      router.replace(`${pathname}${search}${hash}`, { scroll: false });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [router]);
+
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    wipeOut(() => router.back());
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={title}
+      onCancel={(event) => {
+        // Esc: wipe out first, then go back.
+        event.preventDefault();
+        close();
+      }}
+      // Lenis smooths the page's scroll; the panel scrolls natively.
+      data-lenis-prevent
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain bg-transparent p-0 text-paper backdrop:bg-deep/75 md:p-8"
+    >
+      <div
+        ref={panel}
+        style={{ clipPath: WIPE_CLIP }}
+        className="cut-corner mx-auto min-h-full w-full max-w-[76rem] px-page pt-6 pb-16 [--cut-fill:var(--color-dusk)] [--cut:12px] md:min-h-0 md:px-14 md:pb-20"
+      >
+        <div className="pointer-events-none sticky top-6 z-10 flex justify-end">
+          <button
+            type="button"
+            onClick={close}
+            className="cut-corner pointer-events-auto px-4 py-2.5 text-meta text-paper hover:[--cut-line:var(--color-muted)]"
+          >
+            Close
+          </button>
+        </div>
+        <div className="-mt-6 md:-mt-2">{children}</div>
+      </div>
+    </dialog>
+  );
+}

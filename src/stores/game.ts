@@ -1,5 +1,8 @@
 import { create } from "zustand";
 
+// Types only: the store holds which dialogue is up, the HUD holds the words.
+import type { DialogueId } from "@/lib/content";
+
 /**
  * loading: the first scene downloads behind the loader panel.
  * ready: it's on the GPU and one frame is drawn; the panel offers to draw.
@@ -18,6 +21,12 @@ export interface Prompt {
   label: string;
 }
 
+/** Boards that open a panel when read. */
+export type Board = "quest";
+
+/** Where the player starts, when not at the gate. */
+export type SpawnPoint = "quest-board";
+
 interface GameState {
   phase: GamePhase;
   /** Share of the first scene loaded, 0 to 1, from real bytes. */
@@ -28,12 +37,23 @@ interface GameState {
   nearCut: boolean;
   /** Swings that cut something this visit. */
   cutsLanded: number;
+  /** A case study is open over the world. */
+  overlay: boolean;
+  /** A board being read; the camera is on it. */
+  board: Board | null;
+  dialogue: DialogueId | null;
+  spawnAt: SpawnPoint | null;
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
   setPrompt: (prompt: Prompt | null) => void;
   setNearCut: (nearCut: boolean) => void;
   landCut: () => void;
+  setOverlay: (overlay: boolean) => void;
+  setBoard: (board: Board | null) => void;
+  say: (dialogue: DialogueId) => void;
+  endDialogue: () => void;
+  setSpawnAt: (spawnAt: SpawnPoint | null) => void;
 }
 
 export const useGame = create<GameState>()((set) => ({
@@ -43,13 +63,31 @@ export const useGame = create<GameState>()((set) => ({
   prompt: null,
   nearCut: false,
   cutsLanded: 0,
+  overlay: false,
+  board: null,
+  dialogue: null,
+  spawnAt: null,
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),
   setPrompt: (prompt) => set({ prompt }),
   setNearCut: (nearCut) => set({ nearCut }),
   landCut: () => set((s) => ({ cutsLanded: s.cutsLanded + 1 })),
+  setOverlay: (overlay) => set({ overlay }),
+  setBoard: (board) => set({ board }),
+  say: (dialogue) => set({ dialogue }),
+  endDialogue: () => set({ dialogue: null }),
+  setSpawnAt: (spawnAt) => set({ spawnAt }),
 }));
+
+/** Something has the player's attention, so the world stops listening. */
+export function isBusy(state: {
+  overlay: boolean;
+  board: Board | null;
+  dialogue: DialogueId | null;
+}) {
+  return state.overlay || state.board !== null || state.dialogue !== null;
+}
 
 /** True once the panel starts opening: the world owns the screen from then. */
 export function isWorldOpen(phase: GamePhase) {

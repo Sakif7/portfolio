@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import type { Profile, Project } from "@/lib/content";
 
 interface QuickViewProps {
@@ -132,15 +134,28 @@ function WorkItem({ project }: { project: Project }) {
         </p>
       ) : null}
       <p className="mt-4">{project.summary}</p>
-      {live ? (
-        <a
-          href={live.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-4 inline-block link-underline text-paper"
-        >
-          Open live site
-        </a>
+      {project.caseStudy || live ? (
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          {project.caseStudy ? (
+            <Link
+              href={`/work/${project.slug}`}
+              scroll={false}
+              className="link-underline font-medium text-paper"
+            >
+              View case study
+            </Link>
+          ) : null}
+          {live ? (
+            <a
+              href={live.url}
+              target="_blank"
+              rel="noreferrer"
+              className="link-underline text-paper"
+            >
+              Open live site
+            </a>
+          ) : null}
+        </p>
       ) : null}
     </article>
   );

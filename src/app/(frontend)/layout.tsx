@@ -3,8 +3,8 @@ import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
-import { Providers } from "@/components/layout/providers";
 import { Hud } from "@/components/hud/hud";
+import { Providers } from "@/components/layout/providers";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { WorldDocument } from "@/components/layout/world-document";
 import { env } from "@/env";
@@ -50,7 +50,10 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function FrontendLayout({ children }: LayoutProps<"/">) {
+export default function FrontendLayout({
+  children,
+  overlay,
+}: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${hubotSans.variable} ${monaSans.variable}`}>
       <body>
@@ -74,6 +77,8 @@ export default function FrontendLayout({ children }: LayoutProps<"/">) {
             <SiteFooter />
           </WorldDocument>
           <Hud />
+          {/* A page opened from inside the world: a case study, over it. */}
+          {overlay}
         </Providers>
       </body>
     </html>

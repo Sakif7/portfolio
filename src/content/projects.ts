@@ -31,6 +31,125 @@ export const projects: Project[] = [
     organization: "Zenhcare",
     year: 2025,
     role: "Founder and CEO; set the architecture",
+    // From the code (read only), not the marketing site: it claims AI and
+    // dosage checks that don't exist, and the CI never runs, so neither is
+    // claimed here.
+    caseStudy: {
+      team: "18 people",
+      blocks: [
+        {
+          type: "text",
+          heading: "What it does",
+          paragraphs: [
+            "Zenhcare runs a hospital's departments: outpatients and admissions, theatre, the lab, the pharmacy and stores, billing, finance and HR. That's 55 modules, with a web app, a mobile app and video consultations.",
+            "Hospitals, telemedicine centres and private-practice doctors each run as their own tenant on one platform. Each sets its own document numbering, prices and permissions, and the system handles patients with or without an account.",
+          ],
+        },
+        {
+          type: "text",
+          heading: "One database for every hospital",
+          paragraphs: [
+            "All the hospitals share one database, and every row carries its hospital's id. The API takes the hospital from the user's stored record, never from their login token, and answers a request for any other hospital's data with a 403.",
+            "A module guard sits on top. It checks what the hospital's plan and add-ons include, refuses when it can't tell, and logs every refusal. Permissions come from about 156 keys that each hospital can override or group into its own roles. Prices work the same way, as a shared catalogue with each hospital's prices laid over it.",
+          ],
+        },
+        {
+          type: "graph",
+          heading: "How a request travels",
+          steps: [
+            {
+              title: "Web and mobile apps",
+              detail: "React 19 on the web, Expo and React Native on phones",
+            },
+            {
+              title: "API",
+              detail: "Express 5, running as a pm2 cluster",
+              aside: {
+                title: "Socket.IO and Redis",
+                detail:
+                  "A room per appointment for video consultations, shared across the cluster",
+              },
+            },
+            {
+              title: "Which hospital?",
+              detail: "Taken from the user's record, never from the token",
+            },
+            {
+              title: "Does the plan include it?",
+              detail:
+                "The module guard checks the plan and add-ons, and refuses when unsure",
+            },
+            {
+              title: "May this user do it?",
+              detail: "About 156 permission keys and custom roles",
+            },
+            {
+              title: "Services",
+              detail: "70 services and 18 scheduled jobs",
+              aside: {
+                title: "Adapters",
+                detail:
+                  "Payments (Stripe, SSLCommerz, cash), SMS, email, push notifications and PDFs",
+              },
+            },
+            {
+              title: "MongoDB Atlas",
+              detail: "One database, with the hospital's id on every row",
+            },
+          ],
+        },
+        {
+          type: "notes",
+          heading: "The hard parts",
+          items: [
+            {
+              title: "Document numbers",
+              body: "Each hospital sets its own numbering templates, such as {HOSP}/{FY}/{SEQ:5}, for 12 kinds of document. Atomic counters reset in the hospital's own timezone and fiscal year, and a unique index rules out duplicates. An invoice isn't saved if it can't get a number, and changing a format never renumbers old records.",
+            },
+            {
+              title: "Patients with and without accounts",
+              body: "Some patients log in; others exist only in a hospital's records. One identity service resolves both, and 43 files use it.",
+            },
+            {
+              title: "Doctors' shares",
+              body: "Doctors are paid by salary, rent, commission or duty shift, with separate shares for consultations, lab referrals, theatre, inpatient stays and registration. One engine works all of it out. Its ledger can be rerun without paying anyone twice, and one theatre invoice can pay several doctors. Shares come off before tax and leave medicines out, and a combined bill splits one payment back across its invoices.",
+            },
+            {
+              title: "Prescriptions and drug data",
+              body: "Prescriptions have nine sections, and the outpatient and discharge screens share the same editors. The drug list is Bangladesh's medex dataset: 21,714 brands and 1,711 generics. Its import can run again at any time. It hashes each row to skip what hasn't changed, cleans out the HTML, and matches brands to generics by name, since the source has no shared key.",
+            },
+            {
+              title: "Security",
+              body: "The audit log covers 454 routes, and a filter strips MongoDB operators from every request. Twenty test files check for security regressions.",
+            },
+          ],
+        },
+        {
+          type: "facts",
+          heading: "In numbers",
+          items: [
+            { label: "Modules", value: "55" },
+            { label: "Data models", value: "127" },
+            { label: "Route handlers", value: "About 990" },
+            {
+              label: "Screens",
+              value: "168 web pages and 41 mobile screens",
+            },
+            {
+              label: "Tests",
+              value:
+                "About 810 Jest tests in 111 files, plus 12 Playwright files",
+            },
+            {
+              label: "Commits",
+              value: "257 by 6 people, from September 2025 to September 2026",
+            },
+            { label: "Currencies", value: "BDT, USD, EUR and GBP" },
+            { label: "SMS", value: "In English and Bengali" },
+          ],
+        },
+      ],
+    },
   },
   {
     slug: "telimedo",
