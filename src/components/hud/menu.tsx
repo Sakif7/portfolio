@@ -15,8 +15,9 @@ import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { useGame } from "@/stores/game";
 
-import type { Quest } from "./content";
+import type { Quest, SideQuest } from "./content";
 import { QuestList } from "./quest-list";
+import { SideQuestList } from "./side-quest-list";
 
 const KEYBOARD_CONTROLS = [
   ["Move", "WASD or the arrow keys"],
@@ -52,12 +53,14 @@ export function Menu({
   touch,
   profile,
   quests,
+  sideQuests,
   onClose,
 }: {
   open: boolean;
   touch: boolean;
   profile: Profile;
   quests: Quest[];
+  sideQuests: SideQuest[];
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -204,15 +207,41 @@ export function Menu({
           aria-labelledby={`${tabsId}-${tab}`}
           tabIndex={0}
           data-lenis-prevent
-          className="min-h-0 [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain pt-6 focus-visible:outline-offset-[-2px]"
+          // Positioned, so screen-reader text in it scrolls with it.
+          className="relative min-h-0 [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain pt-6 focus-visible:outline-offset-[-2px]"
         >
-          {tab === "Work" ? <QuestList quests={quests} /> : null}
+          {tab === "Work" ? (
+            <Work quests={quests} sideQuests={sideQuests} />
+          ) : null}
           {tab === "About" ? <About profile={profile} /> : null}
           {tab === "Contact" ? <Contact profile={profile} /> : null}
           {tab === "Controls" ? <Controls touch={touch} /> : null}
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** The main quests, then everything else, by kind of work. */
+function Work({
+  quests,
+  sideQuests,
+}: {
+  quests: Quest[];
+  sideQuests: SideQuest[];
+}) {
+  return (
+    <div className="grid gap-12">
+      <QuestList quests={quests} />
+      {sideQuests.length > 0 ? (
+        <section className="grid gap-6 border-t border-raised pt-8">
+          <h3 className="font-display text-lead font-bold font-stretch-110%">
+            Everything else
+          </h3>
+          <SideQuestList quests={sideQuests} headingLevel={4} labels />
+        </section>
+      ) : null}
+    </div>
   );
 }
 

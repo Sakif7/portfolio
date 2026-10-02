@@ -47,6 +47,14 @@ export const getFeaturedProjects = cache(async (): Promise<Project[]> =>
   projects.filter((p) => p.featured),
 );
 
+/**
+ * Everything else: the projects without a case study, in the content's
+ * order, but the 3D models, which have a place of their own.
+ */
+export const getProjectIndex = cache(async (): Promise<Project[]> =>
+  projects.filter((p) => !p.featured && p.category !== "3d"),
+);
+
 export const getProjectsByCategory = cache(
   async (category: ProjectCategory): Promise<Project[]> =>
     projects.filter((p) => p.category === category),

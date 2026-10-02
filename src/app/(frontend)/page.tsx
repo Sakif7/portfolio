@@ -1,14 +1,20 @@
 import { Loader } from "@/components/layout/loader";
 import { QuickView } from "@/components/sections/quick-view";
 import { env } from "@/env";
-import { getFeaturedProjects, getProfile, type Profile } from "@/lib/content";
+import {
+  getFeaturedProjects,
+  getProfile,
+  getProjectIndex,
+  type Profile,
+} from "@/lib/content";
 
 // The loader panel is the first screen and the page's hero; the quick view
 // follows it in the same document, so the content is there before the world.
 export default async function HomePage() {
-  const [profile, work] = await Promise.all([
+  const [profile, work, index] = await Promise.all([
     getProfile(),
     getFeaturedProjects(),
+    getProjectIndex(),
   ]);
 
   return (
@@ -38,7 +44,7 @@ export default async function HomePage() {
           </p>
         }
       />
-      <QuickView profile={profile} work={work} />
+      <QuickView profile={profile} work={work} index={index} />
     </>
   );
 }

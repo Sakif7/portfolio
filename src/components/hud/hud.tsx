@@ -120,6 +120,7 @@ export function Hud({ content }: { content: HudContent }) {
         touch={touch}
         profile={content.profile}
         quests={content.quests}
+        sideQuests={content.sideQuests}
         onClose={() => {
           sfx.uiClose();
           setMenuOpen(false);

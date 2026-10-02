@@ -1,10 +1,14 @@
 import Link from "next/link";
 
+import { toSideQuest } from "@/components/hud/content";
+import { SideQuestList } from "@/components/hud/side-quest-list";
 import type { Profile, Project } from "@/lib/content";
 
 interface QuickViewProps {
   profile: Profile;
   work: Project[];
+  /** Everything that isn't a case study. */
+  index: Project[];
 }
 
 /**
@@ -12,7 +16,7 @@ interface QuickViewProps {
  * touch, readable straight away and by search engines. The loader's
  * "Quick view" link lands here.
  */
-export function QuickView({ profile, work }: QuickViewProps) {
+export function QuickView({ profile, work, index }: QuickViewProps) {
   return (
     <div className="bg-deep px-page">
       <div className="mx-auto grid max-w-content gap-section py-section">
@@ -30,6 +34,18 @@ export function QuickView({ profile, work }: QuickViewProps) {
               </li>
             ))}
           </ul>
+          {index.length > 0 ? (
+            <div className="mt-section grid gap-10">
+              <h3 className="font-display text-heading font-stretch-110%">
+                Everything else
+              </h3>
+              <SideQuestList
+                quests={index.map(toSideQuest)}
+                headingLevel={4}
+                columns
+              />
+            </div>
+          ) : null}
         </section>
 
         <section

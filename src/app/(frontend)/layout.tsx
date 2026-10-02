@@ -3,13 +3,18 @@ import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
-import { toQuest } from "@/components/hud/content";
+import { toQuest, toSideQuest } from "@/components/hud/content";
 import { Hud } from "@/components/hud/hud";
 import { Providers } from "@/components/layout/providers";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { WorldDocument } from "@/components/layout/world-document";
 import { env } from "@/env";
-import { getDialogues, getFeaturedProjects, getProfile } from "@/lib/content";
+import {
+  getDialogues,
+  getFeaturedProjects,
+  getProfile,
+  getProjectIndex,
+} from "@/lib/content";
 import "lenis/dist/lenis.css";
 import "@/styles/globals.css";
 
@@ -55,9 +60,10 @@ export default async function FrontendLayout({
   children,
   overlay,
 }: LayoutProps<"/">) {
-  const [profile, work, dialogues] = await Promise.all([
+  const [profile, work, index, dialogues] = await Promise.all([
     getProfile(),
     getFeaturedProjects(),
+    getProjectIndex(),
     getDialogues(),
   ]);
 
@@ -85,7 +91,14 @@ export default async function FrontendLayout({
             </main>
             <SiteFooter />
           </WorldDocument>
-          <Hud content={{ profile, quests: work.map(toQuest), dialogues }} />
+          <Hud
+            content={{
+              profile,
+              quests: work.map(toQuest),
+              sideQuests: index.map(toSideQuest),
+              dialogues,
+            }}
+          />
           {/* A page opened from inside the world: a case study, over it. */}
           {overlay}
         </Providers>
