@@ -7,13 +7,28 @@ import { Vector3, type Object3D } from "three";
 export const rig = {
   /** The camera's heading around the player in radians; 0 looks toward -Z. */
   yaw: 0,
-  /** The player's feet, as drawn this frame. */
+  /** The player's feet, as drawn this frame, and his heading. */
   player: new Vector3(),
+  facing: 0,
   /** Where a click or tap sent the player, until they get there. */
   moveTarget: null as Vector3 | null,
   /** A landed cut's nudge to the camera, decaying to nothing. */
   kick: new Vector3(),
+  /** Something the camera frames instead of the player: a board being read. */
+  focus: null as Focus | null,
 };
+
+/**
+ * A subject to frame: its centre, the way its face points (flat, unit) and
+ * its width and height in metres. The camera fits it into the part of the
+ * screen the reading panel leaves free.
+ */
+export interface Focus {
+  centre: Vector3;
+  facing: Vector3;
+  width: number;
+  height: number;
+}
 
 /** The walkable circle over the gate and the plaza, until the island has edges. */
 // The south edge stops on the sand, short of the water (z = 9.9).
@@ -35,6 +50,11 @@ export function setMoveTarget(point: Vector3 | null) {
   clampToBounds(target);
 }
 
+/** Points the camera at a subject, or back at the player with null. */
+export function focusCamera(focus: Focus | null) {
+  rig.focus = focus;
+}
+
 /** Nudges the camera along a direction; the camera eases it back. */
 export function kickCamera(direction: Vector3, strength: number) {
   rig.kick.copy(direction).multiplyScalar(strength);
@@ -49,6 +69,7 @@ export function settleKick(delta: number) {
 /** Where the player is drawn this frame: the world position of their feet. */
 export function placePlayer(feet: Object3D) {
   feet.getWorldPosition(rig.player);
+  rig.facing = feet.rotation.y;
 }
 
 /** Pulls a point on the ground back inside the walkable circle. */

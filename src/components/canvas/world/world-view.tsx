@@ -13,6 +13,7 @@ import { Cuttables } from "./cuttables";
 import { Environment } from "./environment";
 import { FollowCamera } from "./follow-camera";
 import { GatePlaza } from "./gate-plaza";
+import { Landmarks } from "./landmarks";
 import { Player } from "./player";
 import { rig } from "./rig";
 
@@ -34,6 +35,7 @@ export function WorldView() {
             <Cuttables />
             <Player />
           </Physics>
+          <Landmarks />
           <CutBits />
           <ReadySignal />
         </Suspense>

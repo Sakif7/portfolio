@@ -56,6 +56,7 @@ import {
   targetsInReach,
   type CutMaterial,
 } from "./cut-targets";
+import { getPlace } from "./places";
 import {
   clampToBounds,
   kickCamera,
@@ -256,7 +257,17 @@ export function Player() {
     combat.current.cutsSeen = input.cuts;
     const sheathe = animation.actions.get(SHEATHE)!;
     const release = () => {
-      if (isWorldOpen(useGame.getState().phase)) sheathe.paused = false;
+      const game = useGame.getState();
+      if (!isWorldOpen(game.phase)) return;
+      sheathe.paused = false;
+      // A link into the world (a case study's "Enter the world") starts him
+      // at its place instead of the gate.
+      const place = game.spawnAt ? getPlace(game.spawnAt) : undefined;
+      if (game.spawnAt) game.setSpawnAt(null);
+      if (place && body.current) {
+        body.current.setTranslation({ x: place.x, y: 1.2, z: place.z }, true);
+        motion.current.facing = place.facing;
+      }
     };
     release();
     const unsubscribe = useGame.subscribe(release);
@@ -273,8 +284,9 @@ export function Player() {
     const feet = model.current;
     // Turned before posing, so the blade's world points are this frame's.
     feet?.rotation.set(0, motion.current.facing, 0);
+    const game = useGame.getState();
     if (anim.current) {
-      const playing = input.enabled && useGame.getState().phase === "playing";
+      const playing = input.enabled && game.phase === "playing";
       animate(anim.current, motion.current, combat.current, delta, {
         playing,
         reducedMotion,
@@ -319,7 +331,20 @@ function step(
 
   motion.wish.set(0, 0, 0);
   let gait: Gait = "run";
-  if (playing && !motion.locked) {
+  // Reading the quest board, he steps up to its spot and turns to face it.
+  const reading = useGame.getState().board
+    ? getPlace("quest-board")
+    : undefined;
+  if (reading && !motion.locked) {
+    const dx = reading.x - position.x;
+    const dz = reading.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 0.15) {
+      motion.wish.set(dx, 0, dz);
+      gait = "walk";
+    }
+    if (distance < 0.5) motion.aim = reading.facing;
+  } else if (playing && !motion.locked) {
     const { x, y } = input.move;
     if (x !== 0 || y !== 0) {
       setMoveTarget(null);

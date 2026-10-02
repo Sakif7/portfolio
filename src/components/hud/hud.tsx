@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import {
   attachKeyboard,
@@ -17,19 +11,27 @@ import {
   setInputEnabled,
 } from "@/lib/game/input";
 import { cn } from "@/lib/utils";
-import { useGame } from "@/stores/game";
+import { isBusy, useGame } from "@/stores/game";
 
+import type { HudContent } from "./content";
+import { DialogueBox } from "./dialogue-box";
 import { InputLayer } from "./input-layer";
+import { Menu } from "./menu";
+import { QuestBoard } from "./quest-board";
 
 const COARSE = "(pointer: coarse)";
 
 /**
  * Everything on screen while playing: the game's input surface, a menu
- * button, the controls hint until the first move, and the prompt for the
- * interaction point in reach. Nothing else covers the world.
+ * button, the controls hint until the first move, the prompt for the
+ * interaction point in reach, and what they open: the menu, the quest board
+ * and the dialogue box. The content comes from the server, as props.
  */
-export function Hud() {
+export function Hud({ content }: { content: HudContent }) {
   const playing = useGame((s) => s.phase === "playing");
+  const busy = useGame(isBusy);
+  const board = useGame((s) => s.board);
+  const dialogue = useGame((s) => s.dialogue);
   const [menuOpen, setMenuOpen] = useState(false);
   const hintId = useId();
   const touch = useSyncExternalStore(
@@ -40,13 +42,15 @@ export function Hud() {
 
   useEffect(() => attachKeyboard(), []);
 
+  // The world stops listening while anything else has the player's attention.
   useEffect(() => {
-    setInputEnabled(playing && !menuOpen);
-  }, [playing, menuOpen]);
+    setInputEnabled(playing && !menuOpen && !busy);
+  }, [playing, menuOpen, busy]);
 
   // Esc or M opens the menu; inside it, Esc closes it (the dialog's own).
+  // A board, the dialogue or a case study handles its own Esc.
   useEffect(() => {
-    if (!playing || menuOpen) return;
+    if (!playing || menuOpen || busy) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" && event.code !== "KeyM") return;
       if (
@@ -59,7 +63,7 @@ export function Hud() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [playing, menuOpen]);
+  }, [playing, menuOpen, busy]);
 
   if (!playing) return null;
 
@@ -75,10 +79,25 @@ export function Hud() {
           Menu
         </button>
         <ControlsHint id={hintId} touch={touch} />
-        <InteractionPrompt touch={touch} />
-        {touch ? <CutButton /> : null}
+        {busy ? null : <InteractionPrompt touch={touch} />}
+        {touch && !busy ? <CutButton /> : null}
       </div>
-      <Menu open={menuOpen} touch={touch} onClose={() => setMenuOpen(false)} />
+      <Menu
+        open={menuOpen}
+        touch={touch}
+        profile={content.profile}
+        quests={content.quests}
+        onClose={() => setMenuOpen(false)}
+      />
+      {board === "quest" ? <QuestBoard quests={content.quests} /> : null}
+      {dialogue ? (
+        <DialogueBox
+          // A new speaker starts from the first page.
+          key={dialogue}
+          dialogue={content.dialogues[dialogue]}
+          touch={touch}
+        />
+      ) : null}
     </>
   );
 }
@@ -176,103 +195,5 @@ function CutButton() {
     >
       Cut
     </button>
-  );
-}
-
-const KEYBOARD_CONTROLS = [
-  ["Move", "WASD or the arrow keys"],
-  ["Walk somewhere", "Click the ground"],
-  ["Sprint", "Shift"],
-  ["Jump", "Space"],
-  ["Cut", "F"],
-  ["Interact", "E"],
-  ["Turn the camera", "Drag with the right mouse button"],
-  ["Zoom", "Scroll"],
-  ["Menu", "Esc or M"],
-] as const;
-
-const TOUCH_CONTROLS = [
-  ["Move", "Drag on the left half"],
-  ["Sprint", "Push the stick to its edge"],
-  ["Walk somewhere", "Tap the ground"],
-  ["Cut", "Tap Cut"],
-  ["Turn the camera", "Drag on the right half"],
-  ["Zoom", "Pinch"],
-] as const;
-
-/** The pause menu: the quick view, the controls, and back to the world. */
-function Menu({
-  open,
-  touch,
-  onClose,
-}: {
-  open: boolean;
-  touch: boolean;
-  onClose: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
-  }, [open]);
-
-  const toQuickView = () => {
-    onClose();
-    useGame.getState().setPhase("ready");
-    // The page is back once React has rendered it.
-    requestAnimationFrame(() =>
-      document.getElementById("work")?.scrollIntoView({ block: "start" }),
-    );
-  };
-
-  return (
-    // The cut shape sits on an inner wrapper: cut-corner sets position:
-    // relative, which would pull a modal dialog out of its centred place.
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      className="m-auto w-[min(28rem,calc(100%-2*var(--spacing-page)))] max-w-none border-0 bg-transparent p-0 text-paper backdrop:bg-deep/60"
-    >
-      <div className="cut-corner p-8 [--cut-fill:var(--color-dusk)] [--cut:12px]">
-        <h2
-          id={titleId}
-          className="font-display text-heading font-stretch-110%"
-        >
-          Menu
-        </h2>
-        <div className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="cut-corner px-5 py-3 text-body font-medium text-paper hover:[--cut-line:var(--color-muted)]"
-          >
-            Resume
-          </button>
-          <button
-            type="button"
-            onClick={toQuickView}
-            className="link-underline text-body text-paper"
-          >
-            Quick view
-          </button>
-        </div>
-        <h3 className="mt-10 text-meta text-muted">Controls</h3>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-meta">
-          {(touch ? TOUCH_CONTROLS : KEYBOARD_CONTROLS).map(
-            ([action, keys]) => (
-              <div key={action} className="contents">
-                <dt className="text-muted">{action}</dt>
-                <dd>{keys}</dd>
-              </div>
-            ),
-          )}
-        </dl>
-      </div>
-    </dialog>
   );
 }

@@ -2,21 +2,23 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
-import { Vector3 } from "three";
+import { Vector3, type PerspectiveCamera } from "three";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { takeCameraInput } from "@/lib/game/input";
 import { gsap } from "@/lib/gsap";
 import { isWorldOpen, useGame } from "@/stores/game";
 
-import { rig, settleKick, turnCamera } from "./rig";
+import { rig, settleKick, turnCamera, type Focus } from "./rig";
 import { focusOn } from "./world-material";
 
-// From the front left of the character's left hip, where the sheathe shows.
+// From the front left of the character's left hip, where the sheathe shows;
+// in his frame (he faces +Z at the gate), wherever he starts.
 const CLOSE = {
   position: new Vector3(1.15, 1.6, 2.3),
   target: new Vector3(0, 1.28, 0),
 };
+const UP = new Vector3(0, 1, 0);
 
 // A high three-quarter view that follows the player, as on Bruno's site.
 const FOLLOW = {
@@ -46,8 +48,17 @@ export function FollowCamera() {
     look: new Vector3(),
     goal: new Vector3(),
     chest: new Vector3(),
+    close: { position: new Vector3(), target: new Vector3() },
+    framed: { position: new Vector3(), target: new Vector3() },
     /** 0 is the close shot, 1 the follow camera. */
     intro: { t: 0 },
+    introTween: null as gsap.core.Tween | null,
+    /** 0 follows the player, 1 frames the subject being read. */
+    focus: {
+      t: 0,
+      subject: null as Focus | null,
+      tween: null as gsap.core.Tween | null,
+    },
   });
 
   useLayoutEffect(() => {
@@ -64,6 +75,7 @@ export function FollowCamera() {
         duration: 1.2,
         ease: "in-out-quart",
       });
+      view.current.introTween = tween;
     });
     return () => {
       unsubscribe();
@@ -71,8 +83,29 @@ export function FollowCamera() {
     };
   }, [reducedMotion]);
 
+  // Moving onto a subject or back takes 1.2 s; with reduced motion it cuts.
+  useLayoutEffect(() => {
+    const focus = view.current.focus;
+    return () => {
+      focus.tween?.kill();
+    };
+  }, []);
+
   useFrame((_, delta) => {
     const v = view.current;
+    const focus = v.focus;
+    if (rig.focus && rig.focus !== focus.subject) focus.subject = rig.focus;
+    const goal = rig.focus ? 1 : 0;
+    const heading = focus.tween?.vars.t ?? focus.t;
+    if (heading !== goal) {
+      focus.tween?.kill();
+      focus.tween = gsap.to(focus, {
+        t: goal,
+        duration: reducedMotion ? 0 : 1.2,
+        ease: "in-out-quart",
+      });
+    }
+
     const pending = takeCameraInput();
     turnCamera(-pending.x * 0.005);
     v.pitch = clamp(
@@ -87,6 +120,15 @@ export function FollowCamera() {
     );
 
     v.goal.set(rig.player.x, rig.player.y + FOLLOW.height, rig.player.z);
+    // A jump across the map (a link into the world) cuts, rather than pans,
+    // and skips the close shot, which is framed for the gate.
+    if (v.target.distanceTo(v.goal) > 4) {
+      v.target.copy(v.goal);
+      if (v.intro.t < 1) {
+        v.introTween?.kill();
+        v.intro.t = 1;
+      }
+    }
     v.target.lerp(v.goal, 1 - Math.exp(-FOLLOW.damping * delta));
     const across = Math.cos(v.pitch) * v.distance;
     v.desired.set(
@@ -96,8 +138,14 @@ export function FollowCamera() {
     );
 
     const t = v.intro.t;
-    camera.position.lerpVectors(CLOSE.position, v.desired, t);
-    v.look.lerpVectors(CLOSE.target, v.target, t);
+    if (t < 1) closeShot(v.close);
+    camera.position.lerpVectors(v.close.position, v.desired, t);
+    v.look.lerpVectors(v.close.target, v.target, t);
+    if (focus.t > 0 && focus.subject) {
+      frame(focus.subject, camera as PerspectiveCamera, v.framed);
+      camera.position.lerp(v.framed.position, focus.t);
+      v.look.lerp(v.framed.target, focus.t);
+    }
     // A landed cut jolts the view a few centimetres; the look moves less, so
     // it reads as a jolt rather than a pan.
     const kick = settleKick(delta);
@@ -109,6 +157,65 @@ export function FollowCamera() {
   });
 
   return null;
+}
+
+/** The close shot, turned and moved with wherever the player stands. */
+function closeShot(out: { position: Vector3; target: Vector3 }) {
+  out.position
+    .copy(CLOSE.position)
+    .applyAxisAngle(UP, rig.facing)
+    .add(rig.player);
+  out.target.copy(CLOSE.target).applyAxisAngle(UP, rig.facing).add(rig.player);
+}
+
+/**
+ * Where to stand to read a subject: square on to its face, far enough back
+ * that it fits the part of the screen the reading panel leaves free with room
+ * around it (so the player reading it stays in shot), shifted so it sits in
+ * the middle of that part. A little raised, looking down.
+ */
+function frame(
+  subject: Focus,
+  camera: PerspectiveCamera,
+  out: { position: Vector3; target: Vector3 },
+) {
+  const tanV = Math.tan((camera.fov * Math.PI) / 360);
+  const tanH = tanV * camera.aspect;
+  const free = freeRegion();
+  const halfWidth = subject.width / 2 + 1.1;
+  const halfHeight = subject.height / 2 + 0.9;
+  const distance = Math.max(
+    3,
+    halfWidth / (tanH * free.halfWidth),
+    halfHeight / (tanV * free.halfHeight),
+  );
+  // Looking along -facing, the camera's right is up × facing.
+  const right = new Vector3().crossVectors(UP, subject.facing);
+  out.target
+    .copy(subject.centre)
+    .addScaledVector(right, -free.x * distance * tanH)
+    .addScaledVector(UP, -free.y * distance * tanV);
+  out.position
+    .copy(out.target)
+    .addScaledVector(subject.facing, distance)
+    .addScaledVector(UP, 0.12 * distance);
+}
+
+/**
+ * The screen left free by the reading panel, in clip space: its centre and
+ * half-size. Matches the panel's CSS: on wide landscape screens it's down the
+ * right side, min(30rem, 42vw) plus a 1rem margin; otherwise a sheet over the
+ * bottom 58%.
+ */
+function freeRegion() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (width >= 768 && width > height) {
+    const share = (Math.min(480, width * 0.42) + 16) / width;
+    return { x: -share, y: 0, halfWidth: 1 - share, halfHeight: 1 };
+  }
+  const share = 0.58;
+  return { x: 0, y: share, halfWidth: 1, halfHeight: 1 - share };
 }
 
 function clamp(value: number, min: number, max: number) {
