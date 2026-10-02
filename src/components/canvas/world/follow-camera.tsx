@@ -158,14 +158,15 @@ export function FollowCamera() {
     // phone held upright, and reading a board may widen it more.
     const play = playFov(v.baseFov, lens.aspect);
     const shot = v.baseFov + (play - v.baseFov) * t;
-    const wide = focusFov(play);
+    const panel = focus.subject?.panel ?? "board";
+    const wide = focusFov(play, panel);
     if (focus.t > 0 && focus.subject) {
       frame(focus.subject, lens, wide, v.framed);
       camera.position.lerp(v.framed.position, focus.t);
       v.look.lerp(v.framed.target, focus.t);
     }
     const blend = focus.subject ? focus.t : 0;
-    setFocusBlend(blend);
+    setFocusBlend(blend, panel === "board");
     const fov = shot + (wide - shot) * blend;
     if (Math.abs(lens.fov - fov) > 1e-3) {
       lens.fov = fov;
@@ -199,8 +200,10 @@ function closeShot(out: { position: Vector3; target: Vector3 }) {
  * stand some twenty metres back (by the gate) to fit a board across the
  * screen; a wider view brings it in over the plaza.
  */
-function focusFov(base: number) {
-  return freeRegion().y > 0 ? Math.max(base, FOCUS_FOV_TALL) : base;
+function focusFov(base: number, panel: Focus["panel"]) {
+  return panel === "board" && freeRegion(panel).y > 0
+    ? Math.max(base, FOCUS_FOV_TALL)
+    : base;
 }
 const FOCUS_FOV_TALL = 50;
 
@@ -219,10 +222,10 @@ function playFov(base: number, aspect: number) {
 const MIN_ACROSS = 24;
 
 /**
- * Where to stand to read a subject: square on to its face, far enough back
- * that it fits the part of the screen the reading panel leaves free with room
- * around it, shifted so it sits in the middle of that part. A little raised,
- * looking down. (The player, who'd stand in front of it, dissolves.)
+ * Where to stand to frame a subject: square on to its face, far enough back
+ * that it fits the part of the screen its panel leaves free with room around
+ * it, shifted so it sits in the middle of that part. A little raised, looking
+ * down. (In front of a board, the player dissolves.)
  */
 function frame(
   subject: Focus,
@@ -232,9 +235,9 @@ function frame(
 ) {
   const tanV = Math.tan((fov * Math.PI) / 360);
   const tanH = tanV * camera.aspect;
-  const free = freeRegion();
-  const halfWidth = subject.width / 2 + 0.6;
-  const halfHeight = subject.height / 2 + 0.9;
+  const free = freeRegion(subject.panel);
+  const halfWidth = subject.width / 2 + subject.margin.across;
+  const halfHeight = subject.height / 2 + subject.margin.up;
   const distance = Math.max(
     3,
     halfWidth / (tanH * free.halfWidth),
@@ -253,14 +256,19 @@ function frame(
 }
 
 /**
- * The screen left free by the reading panel, in clip space: its centre and
- * half-size. Matches the panel's CSS: on wide landscape screens it's down the
- * right side, min(30rem, 42vw) plus a 1rem margin; otherwise a sheet over the
- * bottom 58%.
+ * The screen a panel leaves free, in clip space: its centre and half-size.
+ * Matches the panels' CSS. The quest board's: on wide landscape screens down
+ * the right side, min(30rem, 42vw) plus a 1rem margin; otherwise a sheet over
+ * the bottom 58%. The dialogue box: across the bottom, about 200 px with its
+ * margin, nearer 270 px on phones, where its lines wrap more.
  */
-function freeRegion() {
+function freeRegion(panel: Focus["panel"]) {
   const width = window.innerWidth;
   const height = window.innerHeight;
+  if (panel === "dialogue") {
+    const covered = Math.min(0.45, (width < 640 ? 270 : 200) / height);
+    return { x: 0, y: covered, halfWidth: 1, halfHeight: 1 - covered };
+  }
   if (width >= 768 && width > height) {
     const share = (Math.min(480, width * 0.42) + 16) / width;
     return { x: -share, y: 0, halfWidth: 1 - share, halfHeight: 1 };

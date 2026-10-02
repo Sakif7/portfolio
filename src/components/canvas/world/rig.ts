@@ -14,24 +14,32 @@ export const rig = {
   moveTarget: null as Vector3 | null,
   /** A landed cut's nudge to the camera, decaying to nothing. */
   kick: new Vector3(),
-  /** Something the camera frames instead of the player: a board being read. */
+  /**
+   * Something the camera frames instead of following: a board being read,
+   * or Sakif himself while he introduces himself.
+   */
   focus: null as Focus | null,
   /** How far the camera has moved onto `focus`: 0 on the player, 1 there. */
   focusBlend: 0,
+  /** Whether that subject is something he'd stand in front of (a board). */
+  focusHidesPlayer: false,
   /** The height of the ground he last stood on, for the blob shadow. */
   groundY: 0,
 };
 
 /**
  * A subject to frame: its centre, the way its face points (flat, unit) and
- * its width and height in metres. The camera fits it into the part of the
- * screen the reading panel leaves free.
+ * its width and height in metres, plus the room to leave round it. The
+ * camera fits it into the part of the screen its panel leaves free: the
+ * reading panel beside a board, the dialogue box under a speaker.
  */
 export interface Focus {
   centre: Vector3;
   facing: Vector3;
   width: number;
   height: number;
+  margin: { across: number; up: number };
+  panel: "board" | "dialogue";
 }
 
 /**
@@ -67,8 +75,9 @@ export function focusCamera(focus: Focus | null) {
 }
 
 /** The camera's progress onto its subject, for what fades with it. */
-export function setFocusBlend(t: number) {
+export function setFocusBlend(t: number, hidesPlayer: boolean) {
   rig.focusBlend = t;
+  rig.focusHidesPlayer = hidesPlayer;
 }
 
 /** Nudges the camera along a direction; the camera eases it back. */

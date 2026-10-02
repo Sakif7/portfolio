@@ -340,7 +340,9 @@ export function Player() {
       placePlayer(feet, motion.current.grounded);
       // Reading a board, he'd stand in front of it, so he dissolves as the
       // camera settles there, and comes back as it leaves.
-      shown.value = 1 - MathUtils.smoothstep(rig.focusBlend, 0.5, 0.95);
+      shown.value = rig.focusHidesPlayer
+        ? 1 - MathUtils.smoothstep(rig.focusBlend, 0.5, 0.95)
+        : 1;
       feet.visible = shown.value > 0;
     }
     checkInteractions(motion.current);

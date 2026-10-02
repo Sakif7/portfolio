@@ -31,6 +31,16 @@ export function Landmarks() {
   const gltf = use(loadGLTF(GATE_URL));
   const marks = useMemo(() => readMarks(gltf.scene), [gltf]);
   const lastZ = useRef<number | null>(null);
+  // While he introduces himself, the camera comes in to talk: his figure
+  // from the knees up, his wave included, over the dialogue box.
+  const talk = useRef<Focus>({
+    centre: new Vector3(),
+    facing: new Vector3(0, 0, 1),
+    width: 1.1,
+    height: 1.6,
+    margin: { across: 0.35, up: 0.25 },
+    panel: "dialogue",
+  });
 
   useEffect(() => {
     const off: (() => void)[] = [];
@@ -63,11 +73,17 @@ export function Landmarks() {
         facing: Math.atan2(-focus.facing.x, -focus.facing.z),
       });
     }
-    // Reading the board puts the camera on it.
+    // Reading the board puts the camera on it; the introduction's end
+    // lets it go back to following.
+    const speaking = talk.current;
     off.push(
       useGame.subscribe((state, previous) => {
-        if (state.board === previous.board) return;
-        focusCamera(state.board === "quest" ? focus : null);
+        if (state.board !== previous.board) {
+          focusCamera(state.board === "quest" ? focus : null);
+        }
+        if (previous.dialogue === "intro" && state.dialogue !== "intro") {
+          if (rig.focus === speaking) focusCamera(null);
+        }
       }),
     );
     return () => {
@@ -78,6 +94,10 @@ export function Landmarks() {
 
   useFrame(() => {
     const game = useGame.getState();
+    // The talking shot follows him as he slows to a stop.
+    if (game.dialogue === "intro") {
+      talk.current.centre.set(rig.player.x, rig.player.y + 1.2, rig.player.z);
+    }
     if (game.phase !== "playing") {
       lastZ.current = null;
       return;
@@ -91,6 +111,10 @@ export function Landmarks() {
       Math.abs(rig.player.x) < GATE.halfWidth;
     if (through && !introSeen()) {
       markIntroSeen();
+      // Square on from where the camera is; he turns to face it.
+      talk.current.facing.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw));
+      talk.current.centre.set(rig.player.x, rig.player.y + 1.2, rig.player.z);
+      focusCamera(talk.current);
       game.say("intro");
     }
   });
@@ -125,6 +149,8 @@ function readMarks(scene: Object3D) {
       facing,
       width: box.halfSize[0] * 2,
       height: box.halfSize[1] * 1.5,
+      margin: { across: 0.6, up: 0.9 },
+      panel: "board",
     };
   }
   return { board, sign: point("interact_signpost"), focus };
