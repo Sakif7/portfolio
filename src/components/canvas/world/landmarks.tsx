@@ -206,7 +206,7 @@ export function Landmarks() {
 
 /** Something read from the world file: where to stand, and what to frame. */
 interface Read {
-  point: { x: number; z: number; radius: number };
+  point: { x: number; y: number; z: number; radius: number };
   focus: Focus;
 }
 
@@ -219,6 +219,7 @@ interface Stone extends Read {
 function standingAt({ point, focus }: Read) {
   return {
     x: point.x,
+    y: point.y,
     z: point.z,
     facing: Math.atan2(-focus.facing.x, -focus.facing.z),
   };
@@ -235,7 +236,12 @@ function readMarks(scene: Object3D) {
     const marker = scene.getObjectByName(name);
     if (!marker) return null;
     const at = marker.getWorldPosition(new Vector3());
-    return { x: at.x, z: at.z, radius: Number(marker.userData.radius ?? 2) };
+    return {
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      radius: Number(marker.userData.radius ?? 2),
+    };
   };
   const boards: Partial<Record<Board, Read>> = {};
   for (const [id, spec] of Object.entries(BOARDS) as [

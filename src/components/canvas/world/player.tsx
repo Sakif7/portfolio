@@ -310,7 +310,10 @@ export function Player() {
       const place = game.spawnAt ? getPlace(game.spawnAt) : undefined;
       if (game.spawnAt) game.setSpawnAt(null);
       if (place && body.current) {
-        body.current.setTranslation({ x: place.x, y: 1.2, z: place.z }, true);
+        body.current.setTranslation(
+          { x: place.x, y: place.y + 1.2, z: place.z },
+          true,
+        );
         motion.current.facing = place.facing;
       }
     };

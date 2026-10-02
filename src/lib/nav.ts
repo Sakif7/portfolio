@@ -1,7 +1,7 @@
 // The site's sections, in page order, shared by the header and the footer.
-// Work and Contact are still the quick view's sections; About is its page.
+// Work is still the quick view's section; About and Contact are pages.
 export const primaryNav = [
   { label: "Work", href: "/#work" },
   { label: "About", href: "/about" },
-  { label: "Contact", href: "/#contact" },
+  { label: "Contact", href: "/contact" },
 ] as const;

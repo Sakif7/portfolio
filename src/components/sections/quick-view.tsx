@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ContactDetails } from "@/components/contact/contact-details";
 import { toSideQuest } from "@/components/hud/content";
 import { SideQuestList } from "@/components/hud/side-quest-list";
 import type { Profile, Project } from "@/lib/content";
@@ -85,50 +86,8 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
           >
             Contact
           </h2>
-          <div className="mt-12 grid gap-8">
-            <a
-              href={`mailto:${profile.email}`}
-              className="justify-self-start link-underline font-display text-lead font-bold break-words sm:text-heading"
-            >
-              {/* If it ever has to wrap, it wraps after the @. */}
-              {profile.email.split("@").map((part, i) => (
-                <span key={part}>
-                  {i > 0 ? (
-                    <>
-                      @<wbr />
-                    </>
-                  ) : null}
-                  {part}
-                </span>
-              ))}
-            </a>
-            <ul className="grid gap-2">
-              {profile.phones.map((phone) => (
-                <li key={phone.tel}>
-                  <a
-                    href={`tel:${phone.tel}`}
-                    className="link-underline tabular-nums"
-                  >
-                    {phone.display}
-                  </a>{" "}
-                  <span className="text-muted">({phone.label})</span>
-                </li>
-              ))}
-            </ul>
-            <ul className="flex flex-wrap gap-x-8 gap-y-2">
-              {profile.socials.map((social) => (
-                <li key={social.url}>
-                  <a
-                    href={social.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="link-underline"
-                  >
-                    {social.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <div className="mt-12">
+            <ContactDetails profile={profile} size="page" />
           </div>
         </section>
       </div>

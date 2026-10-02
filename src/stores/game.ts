@@ -44,7 +44,7 @@ export const PANEL_PLACE: Record<Panel, string> = {
 export type SpeechId = DialogueId | `milestone-${number}`;
 
 /** Where the player starts, when not at the gate. */
-export type SpawnPoint = "quest-board";
+export type SpawnPoint = "quest-board" | "shrine";
 
 /** What a notice on a board says: a title, and a line or two under it. */
 export interface Notice {

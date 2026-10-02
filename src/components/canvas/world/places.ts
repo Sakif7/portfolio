@@ -1,6 +1,8 @@
 /** A spot to stand at, facing something: where a link into the world starts. */
 export interface Place {
   x: number;
+  /** The ground's height there (the shrine stands on the hill). */
+  y: number;
   z: number;
   /** Heading in radians, as the player's facing (0 looks toward +Z). */
   facing: number;
