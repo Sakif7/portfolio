@@ -18,6 +18,8 @@ export const rig = {
   focus: null as Focus | null,
   /** How far the camera has moved onto `focus`: 0 on the player, 1 there. */
   focusBlend: 0,
+  /** The height of the ground he last stood on, for the blob shadow. */
+  groundY: 0,
 };
 
 /**
@@ -80,10 +82,14 @@ export function settleKick(delta: number) {
   return rig.kick;
 }
 
-/** Where the player is drawn this frame: the world position of their feet. */
-export function placePlayer(feet: Object3D) {
+/**
+ * Where the player is drawn this frame: the world position of their feet.
+ * Standing on something, that's also the ground's height there.
+ */
+export function placePlayer(feet: Object3D, grounded: boolean) {
   feet.getWorldPosition(rig.player);
   rig.facing = feet.rotation.y;
+  if (grounded) rig.groundY = rig.player.y;
 }
 
 /** Pulls a point on the ground back inside the walkable circle. */

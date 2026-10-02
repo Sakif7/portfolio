@@ -119,8 +119,9 @@ function Sky() {
 }
 
 /**
- * A soft dark disc under the player, until the world has real shadows. It
- * stays on the ground through a jump, smaller and fainter with height.
+ * A soft dark disc under the player, where there are no shadow maps (tier
+ * 1). It lies on the ground he last stood on, the plaza's stones as much as
+ * the grass, and stays there through a jump, smaller and fainter with height.
  */
 function BlobShadow() {
   const blob = useRef<Mesh>(null);
@@ -151,8 +152,10 @@ function BlobShadow() {
   useFrame(() => {
     const mesh = blob.current;
     if (!mesh) return;
-    const lift = Math.max(0, rig.player.y);
-    mesh.position.set(rig.player.x, 0.01, rig.player.z);
+    const lift = Math.max(0, rig.player.y - rig.groundY);
+    // A little above where he stands: the plaza's collider tops out at its
+    // slab, 4 cm under the stones laid on it.
+    mesh.position.set(rig.player.x, rig.groundY + 0.05, rig.player.z);
     mesh.scale.setScalar(1 / (1 + lift * 0.8));
     (mesh.material as MeshBasicMaterial).opacity = 1 / (1 + lift * 1.5);
   });

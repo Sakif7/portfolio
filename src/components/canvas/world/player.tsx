@@ -337,7 +337,7 @@ export function Player() {
       });
     }
     if (feet) {
-      placePlayer(feet);
+      placePlayer(feet, motion.current.grounded);
       // Reading a board, he'd stand in front of it, so he dissolves as the
       // camera settles there, and comes back as it leaves.
       shown.value = 1 - MathUtils.smoothstep(rig.focusBlend, 0.5, 0.95);
@@ -1019,7 +1019,7 @@ const LIFT_UP = 0.32;
 function listenToFeet(anim: Animation, motion: Motion, speed: number) {
   if (motion.landed) {
     motion.landed = false;
-    const surface = surfaceAt(rig.player.x, rig.player.z);
+    const surface = surfaceAt(rig.player.x, rig.player.y, rig.player.z);
     sfx.footstep(surface, 1);
     sfx.footstep(surface, 0.6);
     sfx.cloth(0.8);
@@ -1037,7 +1037,10 @@ function listenToFeet(anim: Animation, motion: Motion, speed: number) {
     } else if (lift < LIFT_DOWN) {
       anim.planted[k] = true;
       if (speed > 0.3) {
-        sfx.footstep(surfaceAt(footPoint.x, footPoint.z), (speed - 1.2) / 5.5);
+        sfx.footstep(
+          surfaceAt(footPoint.x, footPoint.y, footPoint.z),
+          (speed - 1.2) / 5.5,
+        );
       }
     }
   }

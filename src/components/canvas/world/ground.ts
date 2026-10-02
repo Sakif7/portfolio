@@ -18,9 +18,13 @@ export function setGround(meshes: Object3D[]) {
   ground = meshes;
 }
 
-export function surfaceAt(x: number, z: number): Surface {
+/**
+ * The surface under a point at height `y`. The ray starts a metre above it,
+ * not over everything, or under the torii it would land on the crossbeam.
+ */
+export function surfaceAt(x: number, y: number, z: number): Surface {
   if (ground.length === 0) return "grass";
-  raycaster.set(from.set(x, 30, z), down);
+  raycaster.set(from.set(x, y + 1, z), down);
   const uv = raycaster.intersectObjects(ground, false)[0]?.uv;
   if (!uv) return "grass";
   // glTF UVs run down from the atlas's top, like the texel rows.
