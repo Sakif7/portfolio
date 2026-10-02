@@ -43,8 +43,15 @@ const GROUND = [
   "gate",
   "road",
 ];
-/** Colliders of the solid buildings, which the camera keeps out of. */
+/** Colliders of the solid buildings the camera never looks through. */
 const BLOCKERS = /^col_(shrine_|board$)/;
+/**
+ * The houses' colliders. Each holds the walls, which people walk up to
+ * under the eaves; the camera keeps out of the roof as well: up past the
+ * ridge's end tiles and out over the eaves, in metres.
+ */
+const HOUSES = /^col_house_/;
+const ROOF = { rise: 2.1, eaves: 0.45 };
 /** Writes depth and nothing else (see boat_mask). */
 const waterMask = new MeshBasicMaterial({ colorWrite: false });
 
@@ -116,6 +123,7 @@ export function GatePlaza() {
     );
     setCameraBlockers(
       boxes.filter((box) => BLOCKERS.test(box.name)).map(boundsOf),
+      boxes.filter((box) => HOUSES.test(box.name)).map(roofOf),
     );
     setWalkAreas(walkAreasOf(gltf.scene));
     return () => {
@@ -203,6 +211,17 @@ function walkAreasOf(scene: Object3D) {
     areas.push(points.map(([x, y]: [number, number]) => [x, -y]));
   });
   return areas;
+}
+
+/** A house's collider grown to take in its roof. */
+function roofOf(box: Box) {
+  const bounds = boundsOf(box);
+  bounds.max.y += ROOF.rise;
+  bounds.min.x -= ROOF.eaves;
+  bounds.min.z -= ROOF.eaves;
+  bounds.max.x += ROOF.eaves;
+  bounds.max.z += ROOF.eaves;
+  return bounds;
 }
 
 /** The world-space bounds of a collider box, however it's turned. */

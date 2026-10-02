@@ -32,6 +32,12 @@ export const rig = {
    */
   blockers: [] as Box3[],
   /**
+   * The houses, roofs and all: the camera never stands inside one. It may
+   * look past one at him (the house dissolves round him, as the trees do), so
+   * with one at his back it climbs over it rather than closing in.
+   */
+  roofs: [] as Box3[],
+  /**
    * A fixed shot that overrides the follow camera while set: where the
    * camera stands, what it looks at and its vertical field of view. For
    * captures (the title screen) and staged moments.
@@ -122,8 +128,9 @@ export function setMoveTarget(point: Vector3 | null) {
 }
 
 /** The solid volumes the follow camera keeps out of, as the world loads. */
-export function setCameraBlockers(boxes: Box3[]) {
+export function setCameraBlockers(boxes: Box3[], roofs: Box3[] = []) {
   rig.blockers = boxes;
+  rig.roofs = roofs;
 }
 
 /** Holds the camera on a fixed shot, or hands it back with null. */
