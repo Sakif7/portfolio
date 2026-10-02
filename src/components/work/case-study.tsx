@@ -89,7 +89,7 @@ export function CaseStudyArticle({
 
       <div className="mt-16 grid gap-16 md:mt-24 md:gap-24">
         {project.caseStudy?.blocks.map((block) => (
-          <Section key={block.heading} block={block} />
+          <Section key={block.heading} block={block} level={level} />
         ))}
       </div>
 
@@ -102,28 +102,33 @@ export function CaseStudyArticle({
   );
 }
 
-/** A heading in the left column (held while its section scrolls), the block beside it. */
-function Section({ block }: { block: CaseStudyBlock }) {
+/**
+ * A heading in the left column (held while its section scrolls), the block
+ * beside it. Headings step down from the title's level, never skipping one.
+ */
+function Section({ block, level }: { block: CaseStudyBlock; level: 1 | 2 }) {
   const headingId = useId();
+  const Heading = level === 1 ? "h2" : "h3";
   return (
     <section
       aria-labelledby={headingId}
       className="grid gap-6 md:grid-cols-12 md:gap-x-gutter"
     >
-      <h3
+      <Heading
         id={headingId}
         className="font-display text-lead font-bold font-stretch-110% md:sticky md:top-8 md:col-span-4 md:self-start md:pr-8"
       >
         {block.heading}
-      </h3>
+      </Heading>
       <div className="md:col-span-8 lg:col-span-7">
-        <Block block={block} />
+        <Block block={block} level={level} />
       </div>
     </section>
   );
 }
 
-function Block({ block }: { block: CaseStudyBlock }) {
+function Block({ block, level }: { block: CaseStudyBlock; level: 1 | 2 }) {
+  const Item = level === 1 ? "h3" : "h4";
   switch (block.type) {
     case "text":
       return (
@@ -140,7 +145,7 @@ function Block({ block }: { block: CaseStudyBlock }) {
         <div className="grid max-w-[62ch] gap-10">
           {block.items.map((item) => (
             <div key={item.title} className="grid gap-2">
-              <h4 className="font-semibold">{item.title}</h4>
+              <Item className="font-semibold">{item.title}</Item>
               <p>{item.body}</p>
             </div>
           ))}
