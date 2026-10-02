@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import { ContactDetails } from "@/components/contact/contact-details";
 import { isMuted, onMuteChange } from "@/lib/audio";
 import type { Profile } from "@/lib/content";
 import { span } from "@/lib/dates";
@@ -217,7 +218,7 @@ export function Menu({
             <Work quests={quests} sideQuests={sideQuests} />
           ) : null}
           {tab === "About" ? <About profile={profile} /> : null}
-          {tab === "Contact" ? <Contact profile={profile} /> : null}
+          {tab === "Contact" ? <ContactDetails profile={profile} /> : null}
           {tab === "Controls" ? <Controls touch={touch} /> : null}
         </div>
       </div>
@@ -338,56 +339,6 @@ function About({ profile }: { profile: Profile }) {
           {profile.resume.label}
         </a>
       </p>
-    </div>
-  );
-}
-
-function Contact({ profile }: { profile: Profile }) {
-  return (
-    <div className="grid gap-6">
-      <a
-        href={`mailto:${profile.email}`}
-        className="justify-self-start link-underline font-display text-lead font-bold break-words"
-      >
-        {/* If it ever has to wrap, it wraps after the @. */}
-        {profile.email.split("@").map((part, i) => (
-          <span key={part}>
-            {i > 0 ? (
-              <>
-                @<wbr />
-              </>
-            ) : null}
-            {part}
-          </span>
-        ))}
-      </a>
-      <ul className="grid gap-2">
-        {profile.phones.map((phone) => (
-          <li key={phone.tel}>
-            <a
-              href={`tel:${phone.tel}`}
-              className="link-underline tabular-nums"
-            >
-              {phone.display}
-            </a>{" "}
-            <span className="text-muted">({phone.label})</span>
-          </li>
-        ))}
-      </ul>
-      <ul className="flex flex-wrap gap-x-8 gap-y-2">
-        {profile.socials.map((social) => (
-          <li key={social.url}>
-            <a
-              href={social.url}
-              target="_blank"
-              rel="noreferrer"
-              className="link-underline"
-            >
-              {social.label}
-            </a>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

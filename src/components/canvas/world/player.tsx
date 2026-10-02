@@ -34,7 +34,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { input, pollGamepads, takeTap } from "@/lib/game/input";
 import { nearestInteraction } from "@/lib/game/interactions";
 import * as sfx from "@/lib/sfx";
-import { isWorldOpen, useGame } from "@/stores/game";
+import { isWorldOpen, PANEL_PLACE, useGame } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
 import { findBlade, trackBlade, type Blade } from "./blade";
@@ -385,9 +385,10 @@ function step(
 
   motion.wish.set(0, 0, 0);
   let gait: Gait = "run";
-  // Reading a board, he steps up to its spot and turns to face it.
-  const board = useGame.getState().board;
-  const reading = board ? getPlace(`${board}-board`) : undefined;
+  // Reading a board (or ringing the bell), he steps up to its spot and
+  // turns to face it.
+  const panel = useGame.getState().panel;
+  const reading = panel ? getPlace(PANEL_PLACE[panel]) : undefined;
   if (reading && !motion.locked) {
     const dx = reading.x - position.x;
     const dz = reading.z - position.z;

@@ -70,7 +70,14 @@ const lastPlayed = new Map<Sample, number>();
 
 function play(
   name: Sample,
-  options: { gain?: number; rate?: number; pan?: number; once?: boolean } = {},
+  options: {
+    gain?: number;
+    rate?: number;
+    pan?: number;
+    once?: boolean;
+    /** Seconds from now. */
+    at?: number;
+  } = {},
 ) {
   const context = getAudioContext();
   const output = getOutput();
@@ -95,7 +102,7 @@ function play(
   } else {
     amp.connect(output);
   }
-  source.start();
+  source.start(context.currentTime + (options.at ?? 0));
 }
 
 let noise: AudioBuffer | null = null;
@@ -139,6 +146,22 @@ export function chop(material: "bamboo" | "straw") {
     play("slice", { gain: 0.36, rate: 0.85 * vary(0.05) });
     play("thud", { gain: 0.45, rate: vary(0.08) });
   }
+}
+
+/**
+ * The shrine's bell, shaken by its rope: the bell sample an octave up, struck
+ * a few times in quick succession and dying away, as a suzu rattles.
+ */
+export function ringBell() {
+  const strikes = [0, 0.12, 0.21, 0.36, 0.47];
+  strikes.forEach((at, i) => {
+    play("bell", {
+      gain: 0.3 * (1 - i * 0.15),
+      rate: 2 * vary(0.05),
+      pan: i % 2 ? 0.1 : -0.1,
+      at: at + Math.random() * 0.02,
+    });
+  });
 }
 
 /** The blade leaving the scabbard (and the loader's cut). */

@@ -24,6 +24,25 @@ export interface Prompt {
 /** Boards that open a panel when read: the quests, and everything else. */
 export type Board = "quest" | "side";
 
+/**
+ * Panels that open beside something the camera frames: the two boards, and
+ * the shrine's, which its bell opens (how to get in touch).
+ */
+export type Panel = Board | "shrine";
+
+/** Where the player stands to use each panel's subject (see places). */
+export const PANEL_PLACE: Record<Panel, string> = {
+  quest: "quest-board",
+  side: "side-board",
+  shrine: "shrine",
+};
+
+/**
+ * Who speaks in the dialogue box: one of the content's dialogues, or a
+ * milestone up the road, by its place in the timeline.
+ */
+export type SpeechId = DialogueId | `milestone-${number}`;
+
 /** Where the player starts, when not at the gate. */
 export type SpawnPoint = "quest-board";
 
@@ -31,6 +50,12 @@ export type SpawnPoint = "quest-board";
 export interface Notice {
   title: string;
   lines: string[];
+}
+
+/** A milestone as the world shows it: the year cut in it, and its prompt. */
+export interface MilestoneMark {
+  year: string;
+  label: string;
 }
 
 interface GameState {
@@ -45,12 +70,14 @@ interface GameState {
   cutsLanded: number;
   /** A case study is open over the world. */
   overlay: boolean;
-  /** A board being read; the camera is on it. */
-  board: Board | null;
-  dialogue: DialogueId | null;
+  /** A board being read, or the shrine's panel; the camera is on it. */
+  panel: Panel | null;
+  dialogue: SpeechId | null;
   spawnAt: SpawnPoint | null;
   /** Each board's notices, handed over by the HUD with its content. */
   notices: Record<Board, Notice[]>;
+  /** The milestones up the road, oldest first, also from the HUD. */
+  milestones: MilestoneMark[];
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
@@ -58,11 +85,12 @@ interface GameState {
   setNearCut: (nearCut: boolean) => void;
   landCut: () => void;
   setOverlay: (overlay: boolean) => void;
-  setBoard: (board: Board | null) => void;
-  say: (dialogue: DialogueId) => void;
+  setPanel: (panel: Panel | null) => void;
+  say: (dialogue: SpeechId) => void;
   endDialogue: () => void;
   setSpawnAt: (spawnAt: SpawnPoint | null) => void;
   setNotices: (notices: Record<Board, Notice[]>) => void;
+  setMilestones: (milestones: MilestoneMark[]) => void;
 }
 
 export const useGame = create<GameState>()((set) => ({
@@ -73,10 +101,11 @@ export const useGame = create<GameState>()((set) => ({
   nearCut: false,
   cutsLanded: 0,
   overlay: false,
-  board: null,
+  panel: null,
   dialogue: null,
   spawnAt: null,
   notices: { quest: [], side: [] },
+  milestones: [],
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),
@@ -84,20 +113,21 @@ export const useGame = create<GameState>()((set) => ({
   setNearCut: (nearCut) => set({ nearCut }),
   landCut: () => set((s) => ({ cutsLanded: s.cutsLanded + 1 })),
   setOverlay: (overlay) => set({ overlay }),
-  setBoard: (board) => set({ board }),
+  setPanel: (panel) => set({ panel }),
   say: (dialogue) => set({ dialogue }),
   endDialogue: () => set({ dialogue: null }),
   setSpawnAt: (spawnAt) => set({ spawnAt }),
   setNotices: (notices) => set({ notices }),
+  setMilestones: (milestones) => set({ milestones }),
 }));
 
 /** Something has the player's attention, so the world stops listening. */
 export function isBusy(state: {
   overlay: boolean;
-  board: Board | null;
-  dialogue: DialogueId | null;
+  panel: Panel | null;
+  dialogue: SpeechId | null;
 }) {
-  return state.overlay || state.board !== null || state.dialogue !== null;
+  return state.overlay || state.panel !== null || state.dialogue !== null;
 }
 
 /** True once the panel starts opening: the world owns the screen from then. */

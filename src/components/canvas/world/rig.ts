@@ -46,6 +46,17 @@ export interface Focus {
   height: number;
   margin: { across: number; up: number };
   panel: "board" | "dialogue";
+  /**
+   * How far up the camera stands for each metre back: a little by default,
+   * more for a face that leans back (a milestone's), to meet it square on.
+   */
+  rise?: number;
+  /**
+   * Whether the player dissolves as the camera settles, being something he'd
+   * stand in front of: yes for a board or a milestone, no when he's the one
+   * talking. By default, when the subject has a board's panel.
+   */
+  hidesPlayer?: boolean;
 }
 
 /**

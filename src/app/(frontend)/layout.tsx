@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
-import { toQuest, toSideQuest } from "@/components/hud/content";
+import { toMilestones, toQuest, toSideQuest } from "@/components/hud/content";
 import { Hud } from "@/components/hud/hud";
 import { Providers } from "@/components/layout/providers";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -85,6 +85,7 @@ export default async function FrontendLayout({
               quests: work.map(toQuest),
               sideQuests: index.map(toSideQuest),
               dialogues,
+              milestones: toMilestones(profile),
             }}
           />
           {/* A page opened from inside the world: a case study, over it. */}

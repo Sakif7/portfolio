@@ -9,11 +9,12 @@ import { useGame } from "@/stores/game";
 import { focusWorld } from "./input-layer";
 
 /**
- * A board, read: its notices as a panel beside the board while the camera
- * frames it. Down the right side on wide landscape screens, a sheet over the
- * bottom 58% elsewhere; the camera keeps the board in the rest
- * (follow-camera's freeRegion matches these sizes). Esc or Close puts it
- * back.
+ * A board, read (or the shrine, rung): what it holds as a panel beside it
+ * while the camera frames it. On wide landscape screens it hangs at the top
+ * right, as tall as its contents up to the full height; elsewhere it's a
+ * sheet over the bottom, up to 58%. The camera keeps the subject in the rest
+ * of the screen (follow-camera's freeRegion matches these widths). Esc or
+ * Close puts it back.
  */
 export function BoardPanel({
   title,
@@ -42,7 +43,7 @@ export function BoardPanel({
     if (closing.current) return;
     closing.current = true;
     sfx.uiClose();
-    wipeOut(() => useGame.getState().setBoard(null));
+    wipeOut(() => useGame.getState().setPanel(null));
   };
 
   return (
@@ -53,12 +54,12 @@ export function BoardPanel({
         event.preventDefault();
         close();
       }}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[58svh] w-full max-w-none overflow-visible bg-transparent p-0 text-paper backdrop:bg-transparent md:landscape:inset-y-4 md:landscape:right-4 md:landscape:left-auto md:landscape:h-auto md:landscape:max-h-none md:landscape:w-[min(30rem,42vw)]"
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[58svh] w-full max-w-none overflow-visible bg-transparent p-0 text-paper backdrop:bg-transparent md:landscape:top-4 md:landscape:right-4 md:landscape:bottom-auto md:landscape:left-auto md:landscape:h-auto md:landscape:max-h-[calc(100dvh-2rem)] md:landscape:w-[min(30rem,42vw)]"
     >
       <div
         ref={panel}
         style={{ clipPath: WIPE_CLIP }}
-        className="cut-corner flex h-full max-h-[58svh] flex-col [--cut-fill:var(--color-dusk)] [--cut:12px] md:landscape:max-h-none"
+        className="cut-corner flex max-h-[58svh] flex-col [--cut-fill:var(--color-dusk)] [--cut:12px] md:landscape:max-h-[calc(100dvh-2rem)]"
       >
         <div className="flex items-start justify-between gap-6 px-6 pt-6 pb-4">
           <h2

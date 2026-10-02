@@ -23,3 +23,13 @@ export function month(iso: string) {
 export function span(start: string, end?: string) {
   return end ? `${month(start)} to ${month(end)}` : `Since ${month(start)}`;
 }
+
+/**
+ * The same, to end a sentence: "from November 2022 to May 2025", or "since
+ * June 2026".
+ */
+export function during(start: string, end?: string) {
+  return end
+    ? `from ${month(start)} to ${month(end)}`
+    : `since ${month(start)}`;
+}

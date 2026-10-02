@@ -2,14 +2,16 @@
 
 import { useFrame } from "@react-three/fiber";
 import { use, useEffect, useMemo, useRef } from "react";
-import { Vector3, type Object3D } from "three";
+import { Quaternion, Vector3, type Object3D } from "three";
 
 import { registerInteraction } from "@/lib/game/interactions";
-import { isBusy, useGame, type Board } from "@/stores/game";
+import * as sfx from "@/lib/sfx";
+import { isBusy, useGame, type Board, type Panel } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
 import { BoardNotices, type NoticeLayout } from "./board-notices";
 import { boxOf, GATE_URL } from "./gate-plaza";
+import { MilestoneYears, type StoneFace } from "./milestone-years";
 import { setPlace } from "./places";
 import { focusCamera, rig, type Focus } from "./rig";
 
@@ -44,13 +46,17 @@ const BOARDS: Record<
 };
 
 /**
- * The gate's markers made usable: each board opens its panel with the
- * camera on it (and its notices say what's in it), and the signpost speaks. The first time this session that the player walks through the
- * torii, Sakif introduces himself.
+ * The world's markers made usable. Each board opens its panel with the camera
+ * on it (and its notices say what's in it), and the signpost speaks. Up the
+ * road each milestone reads out its step of Sakif's career with the camera
+ * on its stone, and at the top the shrine's bell opens how to get in touch.
+ * The first time this session that the player walks through the torii, Sakif
+ * introduces himself.
  */
 export function Landmarks() {
   const gltf = use(loadGLTF(GATE_URL));
   const marks = useMemo(() => readMarks(gltf.scene), [gltf]);
+  const milestones = useGame((s) => s.milestones);
   const lastZ = useRef<number | null>(null);
   // While he introduces himself, the camera comes in to talk: his figure
   // from the knees up, his wave included, over the dialogue box.
@@ -62,25 +68,37 @@ export function Landmarks() {
     margin: { across: 0.35, up: 0.25 },
     panel: "dialogue",
   });
+  // What the camera holds while someone speaks, let go when they finish.
+  const speaking = useRef<Focus | null>(null);
 
   useEffect(() => {
     const off: (() => void)[] = [];
-    const { boards, sign } = marks;
+    const { boards, sign, shrine } = marks;
     for (const [id, board] of Object.entries(boards) as [Board, Read][]) {
       off.push(
         registerInteraction({
           id: `${id}-board`,
           label: BOARDS[id].label,
           ...board.point,
-          onInteract: () => useGame.getState().setBoard(id),
+          onInteract: () => useGame.getState().setPanel(id),
         }),
       );
       // Standing at the board's marker, facing the board.
-      setPlace(`${id}-board`, {
-        x: board.point.x,
-        z: board.point.z,
-        facing: Math.atan2(-board.focus.facing.x, -board.focus.facing.z),
-      });
+      setPlace(`${id}-board`, standingAt(board));
+    }
+    if (shrine) {
+      off.push(
+        registerInteraction({
+          id: "shrine",
+          label: "Ring the bell",
+          ...shrine.point,
+          onInteract: () => {
+            sfx.ringBell();
+            useGame.getState().setPanel("shrine");
+          },
+        }),
+      );
+      setPlace("shrine", standingAt(shrine));
     }
     if (sign) {
       off.push(
@@ -92,18 +110,20 @@ export function Landmarks() {
         }),
       );
     }
-    // Reading the board puts the camera on it; the introduction's end
-    // lets it go back to following.
-    const speaking = talk.current;
+    // Opening a panel puts the camera on what it belongs to; the end of a
+    // speech the camera came in for lets it go back to following.
+    const focusFor = (panel: Panel) =>
+      (panel === "shrine" ? shrine?.focus : boards[panel]?.focus) ?? null;
     off.push(
       useGame.subscribe((state, previous) => {
-        if (state.board !== previous.board) {
-          focusCamera(
-            state.board ? (boards[state.board]?.focus ?? null) : null,
-          );
+        if (state.panel !== previous.panel) {
+          focusCamera(state.panel ? focusFor(state.panel) : null);
         }
-        if (previous.dialogue === "intro" && state.dialogue !== "intro") {
-          if (rig.focus === speaking) focusCamera(null);
+        if (previous.dialogue && state.dialogue !== previous.dialogue) {
+          if (speaking.current && rig.focus === speaking.current) {
+            focusCamera(null);
+          }
+          speaking.current = null;
         }
       }),
     );
@@ -112,6 +132,29 @@ export function Landmarks() {
       focusCamera(null);
     };
   }, [marks]);
+
+  // The milestones, oldest at the foot of the road. Their prompts come with
+  // the content; with more entries than stones, the newest get the stones.
+  useEffect(() => {
+    const offset = Math.max(0, milestones.length - marks.milestones.length);
+    const off = marks.milestones.map((stone, k) => {
+      const index = k + offset;
+      return registerInteraction({
+        id: `milestone-${k}`,
+        label: milestones[index]?.label ?? "Read the milestone",
+        ...stone.point,
+        onInteract: () => {
+          if (index >= milestones.length) return;
+          speaking.current = stone.focus;
+          focusCamera(stone.focus);
+          useGame.getState().say(`milestone-${index}`);
+        },
+      });
+    });
+    return () => {
+      for (const unregister of off) unregister();
+    };
+  }, [marks, milestones]);
 
   useFrame(() => {
     const game = useGame.getState();
@@ -135,10 +178,16 @@ export function Landmarks() {
       // Square on from where the camera is; he turns to face it.
       talk.current.facing.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw));
       talk.current.centre.set(rig.player.x, rig.player.y + 1.2, rig.player.z);
+      speaking.current = talk.current;
       focusCamera(talk.current);
       game.say("intro");
     }
   });
+
+  const faces = useMemo(
+    () => marks.milestones.map((stone) => stone.face),
+    [marks],
+  );
 
   return (
     <>
@@ -150,17 +199,36 @@ export function Landmarks() {
           layout={BOARDS[id].layout}
         />
       ))}
+      <MilestoneYears faces={faces} />
     </>
   );
 }
 
-/** A board as read from the gate asset: where to stand, and its face. */
+/** Something read from the world file: where to stand, and what to frame. */
 interface Read {
   point: { x: number; z: number; radius: number };
   focus: Focus;
 }
 
-/** The interaction markers, and each board's face for the camera. */
+/** A milestone: where to read it from, and its face. */
+interface Stone extends Read {
+  face: StoneFace;
+}
+
+/** Standing at a marker, facing what it belongs to. */
+function standingAt({ point, focus }: Read) {
+  return {
+    x: point.x,
+    z: point.z,
+    facing: Math.atan2(-focus.facing.x, -focus.facing.z),
+  };
+}
+
+/**
+ * The interaction markers, and the faces of what they belong to for the
+ * camera: each board's from its collider, each milestone's and the shrine's
+ * from their focus markers (whose +Z is the way the face looks).
+ */
 function readMarks(scene: Object3D) {
   scene.updateMatrixWorld(true);
   const point = (name: string) => {
@@ -194,7 +262,61 @@ function readMarks(scene: Object3D) {
       },
     };
   }
-  return { boards, sign: point("interact_signpost") };
+
+  const face = (name: string) => {
+    const marker = scene.getObjectByName(name);
+    if (!marker) return null;
+    const turn = marker.getWorldQuaternion(new Quaternion());
+    return {
+      centre: marker.getWorldPosition(new Vector3()),
+      turn,
+      facing: new Vector3(0, 0, 1).applyQuaternion(turn).setY(0).normalize(),
+      width: Number(marker.userData.width ?? 1),
+      height: Number(marker.userData.height ?? 1),
+      tilt: (Number(marker.userData.tilt ?? 0) * Math.PI) / 180,
+    };
+  };
+
+  const milestones: Stone[] = [];
+  for (let k = 0; ; k++) {
+    const at = point(`interact_milestone_${k}`);
+    const stone = face(`focus_milestone_${k}`);
+    if (!at || !stone) break;
+    milestones.push({
+      point: at,
+      // Square on to the face, which leans back, so from above as well.
+      focus: {
+        centre: stone.centre,
+        facing: stone.facing,
+        width: stone.width,
+        height: stone.height,
+        margin: { across: 0.55, up: 0.35 },
+        panel: "dialogue",
+        rise: Math.tan(stone.tilt),
+        hidesPlayer: true,
+      },
+      face: stone,
+    });
+  }
+
+  const bell = point("interact_shrine");
+  const front = face("focus_shrine");
+  const shrine: Read | null =
+    bell && front
+      ? {
+          point: bell,
+          focus: {
+            centre: front.centre,
+            facing: front.facing,
+            width: front.width,
+            height: front.height,
+            margin: { across: 0.5, up: 0.5 },
+            panel: "board",
+          },
+        }
+      : null;
+
+  return { boards, sign: point("interact_signpost"), milestones, shrine };
 }
 
 // The intro plays once a browser session; storage can be off or full.

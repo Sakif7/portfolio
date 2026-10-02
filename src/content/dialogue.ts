@@ -20,6 +20,7 @@ export const dialogues: Record<DialogueId, Dialogue> = {
     pages: [
       "Ahead: the plaza and the quest board.",
       "Ahead on the right: the bamboo grove and the straw posts. Cut what you like. It grows back.",
+      "Behind the quest board, the steps climb to the shrine. Ring its bell to get in touch.",
     ],
   },
 };

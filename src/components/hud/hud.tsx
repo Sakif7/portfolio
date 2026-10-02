@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
+import { ContactDetails } from "@/components/contact/contact-details";
 import { startAmbience, stopAmbience } from "@/lib/ambience";
 import {
   attachKeyboard,
@@ -14,15 +15,15 @@ import {
 } from "@/lib/game/input";
 import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
-import { isBusy, useGame, type Notice } from "@/stores/game";
+import { isBusy, useGame, type Notice, type SpeechId } from "@/stores/game";
 
+import { BoardPanel } from "./board-panel";
 import {
   CATEGORIES,
   type HudContent,
   type Quest,
   type SideQuest,
 } from "./content";
-import { BoardPanel } from "./board-panel";
 import { DialogueBox } from "./dialogue-box";
 import { InputLayer } from "./input-layer";
 import { Menu } from "./menu";
@@ -40,8 +41,9 @@ const COARSE = "(pointer: coarse)";
 export function Hud({ content }: { content: HudContent }) {
   const playing = useGame((s) => s.phase === "playing");
   const busy = useGame(isBusy);
-  const board = useGame((s) => s.board);
+  const panel = useGame((s) => s.panel);
   const dialogue = useGame((s) => s.dialogue);
+  const speech = dialogue ? speechOf(content, dialogue) : null;
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [announcer, setAnnouncer] = useState<HTMLElement | null>(null);
@@ -62,6 +64,15 @@ export function Hud({ content }: { content: HudContent }) {
       side: kindNotices(content.sideQuests),
     });
   }, [content.quests, content.sideQuests]);
+
+  // The same for the milestones' years and prompts.
+  useEffect(() => {
+    useGame
+      .getState()
+      .setMilestones(
+        content.milestones.map(({ year, label }) => ({ year, label })),
+      );
+  }, [content.milestones]);
 
   // The world stops listening while anything else has the player's attention.
   useEffect(() => {
@@ -136,7 +147,7 @@ export function Hud({ content }: { content: HudContent }) {
         >
           Menu
         </button>
-        <ControlsHint id={hintId} touch={touch} />
+        <ControlsHint id={hintId} touch={touch} hidden={busy} />
         <InteractionPrompt touch={touch} hidden={busy} />
         {touch && !busy ? <CutButton /> : null}
       </div>
@@ -154,27 +165,48 @@ export function Hud({ content }: { content: HudContent }) {
           setMenuOpen(false);
         }}
       />
-      {board === "quest" ? (
+      {panel === "quest" ? (
         <BoardPanel title="Quest board">
           <QuestList quests={content.quests} />
         </BoardPanel>
       ) : null}
-      {board === "side" ? (
+      {panel === "side" ? (
         <BoardPanel title="Side quests">
           <SideQuestList quests={content.sideQuests} />
         </BoardPanel>
       ) : null}
-      {dialogue ? (
+      {panel === "shrine" ? (
+        <BoardPanel title="Contact">
+          <div className="grid gap-6">
+            <p className="text-muted">{content.profile.availability}</p>
+            <ContactDetails profile={content.profile} />
+          </div>
+        </BoardPanel>
+      ) : null}
+      {speech ? (
         <DialogueBox
           // A new speaker starts from the first page.
           key={dialogue}
-          dialogue={content.dialogues[dialogue]}
+          dialogue={speech}
           touch={touch}
           announcer={announcer}
         />
       ) : null}
     </>
   );
+}
+
+/** The words for whoever is speaking: a dialogue, or a milestone's. */
+function speechOf(content: HudContent, id: SpeechId) {
+  if (isMilestone(id)) {
+    const index = Number(id.slice("milestone-".length));
+    return content.milestones[index]?.dialogue ?? null;
+  }
+  return content.dialogues[id];
+}
+
+function isMilestone(id: SpeechId): id is `milestone-${number}` {
+  return id.startsWith("milestone-");
 }
 
 /**
@@ -217,8 +249,19 @@ function subscribeCoarse(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-/** How to move, until the player first does this visit. */
-function ControlsHint({ id, touch }: { id: string; touch: boolean }) {
+/**
+ * How to move, until the player first does this visit. Out of sight while a
+ * panel or the dialogue box is up (a link into the world can open on one).
+ */
+function ControlsHint({
+  id,
+  touch,
+  hidden,
+}: {
+  id: string;
+  touch: boolean;
+  hidden: boolean;
+}) {
   const [moved, setMoved] = useState(hasMoved);
 
   useEffect(() => {
@@ -236,7 +279,7 @@ function ControlsHint({ id, touch }: { id: string; touch: boolean }) {
         touch
           ? "right-[calc(var(--spacing-page)+5rem)] left-page text-left"
           : "inset-x-page text-center",
-        moved && "opacity-0",
+        (moved || hidden) && "opacity-0",
       )}
     >
       {touch

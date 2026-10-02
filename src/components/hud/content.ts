@@ -6,6 +6,7 @@ import type {
   ProjectCategory,
   ProjectLink,
 } from "@/lib/content";
+import { during } from "@/lib/dates";
 
 /** A project as the quest board and the menu list it. */
 export interface Quest {
@@ -29,12 +30,20 @@ export interface SideQuest {
   links: { label: string; url: string }[];
 }
 
+/** A milestone up the road: the year cut in its stone, its prompt, its words. */
+export interface Milestone {
+  year: string;
+  label: string;
+  dialogue: Dialogue;
+}
+
 /** Everything the HUD shows, from the server's content getters. */
 export interface HudContent {
   profile: Profile;
   quests: Quest[];
   sideQuests: SideQuest[];
   dialogues: Record<DialogueId, Dialogue>;
+  milestones: Milestone[];
 }
 
 export function toQuest(project: Project): Quest {
@@ -73,6 +82,48 @@ export function toSideQuest(project: Project): SideQuest {
       url: link.url,
     })),
   };
+}
+
+/**
+ * The career as milestones, oldest first: the degrees, the award and the jobs,
+ * each at the year it began. A stone names the place, then says what and
+ * when; a job adds what Sakif did there.
+ */
+export function toMilestones(profile: Profile): Milestone[] {
+  const entries = [
+    ...profile.education.map((school) => ({
+      start: school.start,
+      speaker: school.institution,
+      pages: [
+        `${school.degree}${school.note ? ` (${school.note})` : ""}, ${during(school.start, school.end)}.`,
+      ],
+    })),
+    ...profile.awards.map((award) => ({
+      start: String(award.year),
+      speaker: award.title,
+      pages: [
+        award.detail ? `${award.detail}, ${award.year}.` : `${award.year}.`,
+      ],
+    })),
+    ...profile.experience.map((job) => ({
+      start: job.start,
+      speaker: job.organization,
+      pages: [
+        `${job.role} in ${job.location}, ${during(job.start, job.end)}.`,
+        job.summary,
+      ],
+    })),
+  ];
+  return entries
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map(({ start, speaker, pages }) => {
+      const year = start.slice(0, 4);
+      return {
+        year,
+        label: `Read the ${year} milestone`,
+        dialogue: { speaker, portrait: false, pages },
+      };
+    });
 }
 
 /** The index's kinds of work, in the order they're listed, as named. */

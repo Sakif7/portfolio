@@ -169,7 +169,7 @@ export function FollowCamera() {
       v.look.lerp(v.framed.target, focus.t);
     }
     const blend = focus.subject ? focus.t : 0;
-    setFocusBlend(blend, panel === "board");
+    setFocusBlend(blend, focus.subject?.hidesPlayer ?? panel === "board");
     const fov = shot + (wide - shot) * blend;
     if (Math.abs(lens.fov - fov) > 1e-3) {
       lens.fov = fov;
@@ -266,7 +266,8 @@ const MIN_ACROSS = 24;
  * Where to stand to frame a subject: square on to its face, far enough back
  * that it fits the part of the screen its panel leaves free with room around
  * it, shifted so it sits in the middle of that part. A little raised, looking
- * down. (In front of a board, the player dissolves.)
+ * down, or as raised as the subject asks. (In front of a board, the player
+ * dissolves.)
  */
 function frame(
   subject: Focus,
@@ -293,7 +294,7 @@ function frame(
   out.position
     .copy(out.target)
     .addScaledVector(subject.facing, distance)
-    .addScaledVector(UP, 0.12 * distance);
+    .addScaledVector(UP, (subject.rise ?? 0.12) * distance);
 }
 
 /**
