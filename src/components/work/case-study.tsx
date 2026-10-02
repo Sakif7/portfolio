@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useId, type ReactNode } from "react";
 
 import type { CaseStudyBlock, GraphStep, Project } from "@/lib/content";
+import { Section } from "@/components/ui/section";
 import { cn } from "@/lib/utils";
 
 interface CaseStudyArticleProps {
@@ -89,7 +90,14 @@ export function CaseStudyArticle({
 
       <div className="mt-16 grid gap-16 md:mt-24 md:gap-24">
         {project.caseStudy?.blocks.map((block) => (
-          <Section key={block.heading} block={block} level={level} />
+          // Headings step down from the title's level, never skipping one.
+          <Section
+            key={block.heading}
+            heading={block.heading}
+            level={level === 1 ? 2 : 3}
+          >
+            <Block block={block} level={level} />
+          </Section>
         ))}
       </div>
 
@@ -99,31 +107,6 @@ export function CaseStudyArticle({
         </div>
       ) : null}
     </article>
-  );
-}
-
-/**
- * A heading in the left column (held while its section scrolls), the block
- * beside it. Headings step down from the title's level, never skipping one.
- */
-function Section({ block, level }: { block: CaseStudyBlock; level: 1 | 2 }) {
-  const headingId = useId();
-  const Heading = level === 1 ? "h2" : "h3";
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="grid gap-6 md:grid-cols-12 md:gap-x-gutter"
-    >
-      <Heading
-        id={headingId}
-        className="font-display text-lead font-bold font-stretch-110% md:sticky md:top-8 md:col-span-4 md:self-start md:pr-8"
-      >
-        {block.heading}
-      </Heading>
-      <div className="md:col-span-8 lg:col-span-7">
-        <Block block={block} level={level} />
-      </div>
-    </section>
   );
 }
 

@@ -8,11 +8,12 @@ import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
 
 /**
- * A case study over the paused world. A modal panel: it opens with the cut's
+ * A page opened from inside the site (a case study, the character sheet),
+ * over the paused world or the page. A modal panel: it opens with the cut's
  * diagonal wipe, scrolls on its own, and closes on Esc, its Close button or
  * the browser's back, returning to where the player was.
  */
-export function CaseStudyOverlay({
+export function PageOverlay({
   title,
   documentTitle,
   href,
@@ -50,8 +51,8 @@ export function CaseStudyOverlay({
     return () => {
       useGame.getState().setOverlay(false);
       // Unmounting removes the dialog without closing it, so the browser
-      // doesn't hand focus back. It goes to the link that opened this case
-      // study: the one in an open board or menu, else the one on the page.
+      // doesn't hand focus back. It goes to the link that opened this page:
+      // the one in an open board or menu, else the one on the page.
       const links = [
         ...document.querySelectorAll<HTMLElement>(`a[href="${href}"]`),
       ];

@@ -11,6 +11,7 @@ import {
 
 import { isMuted, onMuteChange } from "@/lib/audio";
 import type { Profile } from "@/lib/content";
+import { span } from "@/lib/dates";
 import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { useGame } from "@/stores/game";
@@ -266,10 +267,7 @@ function About({ profile }: { profile: Profile }) {
                 {job.organization}
               </p>
               <p className="text-meta text-muted">
-                {job.end
-                  ? `${month(job.start)} to ${month(job.end)}`
-                  : `Since ${month(job.start)}`}
-                , {job.location}
+                {span(job.start, job.end)}, {job.location}
               </p>
             </li>
           ))}
@@ -287,8 +285,7 @@ function About({ profile }: { profile: Profile }) {
                 {school.note ? `, ${school.note}` : null}
               </p>
               <p className="text-meta text-muted">
-                {school.institution}, {month(school.start)} to{" "}
-                {month(school.end)}
+                {school.institution}, {span(school.start, school.end)}
               </p>
             </li>
           ))}
@@ -395,25 +392,4 @@ function Controls({ touch }: { touch: boolean }) {
       ))}
     </dl>
   );
-}
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-/** "2025-09" as "September 2025". */
-function month(iso: string) {
-  const [year, monthNumber] = iso.split("-");
-  return `${MONTHS[Number(monthNumber) - 1]} ${year}`;
 }

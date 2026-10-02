@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CaseStudyArticle } from "@/components/work/case-study";
-import { CaseStudyOverlay } from "@/components/work/case-study-overlay";
+import { PageOverlay } from "@/components/layout/page-overlay";
 import { caseStudyMetadata } from "@/lib/case-study-metadata";
 import { getCaseStudies, getProfile, getProject } from "@/lib/content";
 
@@ -39,13 +39,13 @@ export default async function CaseStudyOverlayPage({
   if (!project?.caseStudy) notFound();
 
   return (
-    <CaseStudyOverlay
+    <PageOverlay
       title={project.title}
       // The layout's title template, applied by hand (see the overlay).
       documentTitle={`${project.title} | ${profile.name}`}
       href={`/work/${project.slug}`}
     >
       <CaseStudyArticle project={project} level={2} />
-    </CaseStudyOverlay>
+    </PageOverlay>
   );
 }
