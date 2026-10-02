@@ -15,6 +15,11 @@ function buildSha() {
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  experimental: {
+    // The site has two root layouts (the frontend and, later, Payload's), so
+    // a 404 for unmatched URLs can't come from either: global-not-found.tsx.
+    globalNotFound: true,
+  },
   env: {
     NEXT_PUBLIC_BUILD_SHA: buildSha() ?? "",
     NEXT_PUBLIC_BUILD_DATE: new Date().toISOString(),

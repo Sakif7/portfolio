@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Hubot_Sans, Mona_Sans } from "next/font/google";
 
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
@@ -15,20 +14,9 @@ import {
   getProfile,
   getProjectIndex,
 } from "@/lib/content";
+import { hubotSans, monaSans } from "@/lib/fonts";
 import "lenis/dist/lenis.css";
 import "@/styles/globals.css";
-
-const hubotSans = Hubot_Sans({
-  subsets: ["latin"],
-  axes: ["wdth"],
-  variable: "--font-hubot-sans",
-});
-
-const monaSans = Mona_Sans({
-  subsets: ["latin"],
-  axes: ["wdth"],
-  variable: "--font-mona-sans",
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getProfile();
