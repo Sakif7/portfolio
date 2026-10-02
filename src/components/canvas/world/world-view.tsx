@@ -11,6 +11,7 @@ import { useScene } from "@/stores/scene";
 
 import { exposeWorld } from "../debug";
 import { SceneView } from "../scene-view";
+import { Atmosphere } from "./atmosphere";
 import { CutBits } from "./cut-bits";
 import { Cuttables } from "./cuttables";
 import { Environment } from "./environment";
@@ -45,6 +46,7 @@ export function WorldView() {
           </Physics>
           <Grass />
           <Water />
+          <Atmosphere />
           <Landmarks />
           <CutBits />
           <ReadySignal />
