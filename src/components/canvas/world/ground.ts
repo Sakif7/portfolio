@@ -13,7 +13,7 @@ const down = new Vector3(0, -1, 0);
 const from = new Vector3();
 let ground: Object3D[] = [];
 
-/** The meshes underfoot (terrain, plaza, gate), set as the world loads. */
+/** The meshes underfoot (terrain, plaza, gate, road), set as the world loads. */
 export function setGround(meshes: Object3D[]) {
   ground = meshes;
 }

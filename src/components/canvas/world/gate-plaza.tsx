@@ -6,16 +6,19 @@ import {
   TrimeshCollider,
 } from "@react-three/rapier";
 import { use, useLayoutEffect, useMemo } from "react";
-import { Mesh, Quaternion, Vector3, type Object3D } from "three";
+import { Box3, Mesh, Quaternion, Vector3, type Object3D } from "three";
 
 import { loadGLTF } from "../gltf";
 import { setGround } from "./ground";
+import { setCameraBlockers } from "./rig";
 import { worldMaterials } from "./world-material";
 
 export const GATE_URL = "/models/gate.glb";
 
-/** Areas the camera can end up inside. */
-const FADES = new Set(["gate", "nature"]);
+/** Areas the camera can end up inside, or that can stand in front of him. */
+const FADES = new Set(["gate", "nature", "shrine"]);
+/** Colliders of the solid buildings, which the camera keeps out of. */
+const BLOCKERS = /^col_(shrine_|board$|side_board$)/;
 
 export interface Box {
   name: string;
@@ -25,9 +28,10 @@ export interface Box {
 }
 
 /**
- * The gate and the plaza, built in Blender on the shared palette (one
- * material, a draw call per area). Boxes named col_* become fixed colliders,
- * and the terrain collides as a mesh.
+ * The island, built in Blender on the shared palette (one material, a draw
+ * call per area): the gate, the plaza, the road up the hill and the shrine.
+ * Boxes named col_* become fixed colliders, and the terrain collides as a
+ * mesh.
  */
 export function GatePlaza() {
   const gltf = use(loadGLTF(GATE_URL));
@@ -65,12 +69,18 @@ export function GatePlaza() {
     });
     // What footsteps land on.
     setGround(
-      ["terrain", "plaza", "gate"]
+      ["terrain", "plaza", "gate", "road"]
         .map((name) => gltf.scene.getObjectByName(name))
         .filter((object) => object !== undefined),
     );
-    return () => setGround([]);
-  }, [gltf]);
+    setCameraBlockers(
+      boxes.filter((box) => BLOCKERS.test(box.name)).map(boundsOf),
+    );
+    return () => {
+      setGround([]);
+      setCameraBlockers([]);
+    };
+  }, [gltf, boxes]);
 
   return (
     <>
@@ -120,6 +130,26 @@ export function boxOf(object: Object3D): Box {
     rotation: rotation.toArray() as Box["rotation"],
     halfSize: [half.x * scale.x, half.y * scale.y, half.z * scale.z],
   };
+}
+
+/** The world-space bounds of a collider box, however it's turned. */
+function boundsOf(box: Box) {
+  const centre = new Vector3(...box.position);
+  const turn = new Quaternion(...box.rotation);
+  const bounds = new Box3();
+  const corner = new Vector3();
+  for (const x of [-1, 1]) {
+    for (const y of [-1, 1]) {
+      for (const z of [-1, 1]) {
+        corner
+          .set(x * box.halfSize[0], y * box.halfSize[1], z * box.halfSize[2])
+          .applyQuaternion(turn)
+          .add(centre);
+        bounds.expandByPoint(corner);
+      }
+    }
+  }
+  return bounds;
 }
 
 /**

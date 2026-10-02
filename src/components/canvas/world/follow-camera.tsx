@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
-import { Vector3, type PerspectiveCamera } from "three";
+import { Ray, Vector3, type PerspectiveCamera } from "three";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { takeCameraInput } from "@/lib/game/input";
@@ -57,6 +57,8 @@ export function FollowCamera() {
     chest: new Vector3(),
     close: { position: new Vector3(), target: new Vector3() },
     framed: { position: new Vector3(), target: new Vector3() },
+    /** How far out the camera may stand, short of a building in the way. */
+    room: { distance: FOLLOW.maxDistance },
     /** The world view's own field of view, read from the camera. */
     baseFov: 0,
     /** 0 is the close shot, 1 the follow camera. */
@@ -146,6 +148,7 @@ export function FollowCamera() {
       v.target.y + Math.sin(v.pitch) * v.distance,
       v.target.z + Math.cos(rig.yaw) * across,
     );
+    keepOut(v.target, v.desired, v.room, delta);
 
     const t = v.intro.t;
     if (t < 1) closeShot(v.close);
@@ -183,6 +186,44 @@ export function FollowCamera() {
   });
 
   return null;
+}
+
+const sight = new Ray();
+const crossing = new Vector3();
+/** Room left between the camera and a building it comes in front of. */
+const CLEARANCE = 0.4;
+const NEAREST = 1.2;
+
+/**
+ * Brings the camera in front of any building (rig.blockers) between the
+ * player and where it would stand: at once, so it never shows the inside of
+ * one, then back out gently as the view clears.
+ */
+function keepOut(
+  target: Vector3,
+  desired: Vector3,
+  room: { distance: number },
+  delta: number,
+) {
+  const length = target.distanceTo(desired);
+  if (length === 0) return;
+  sight.origin.copy(target);
+  sight.direction.subVectors(desired, target).divideScalar(length);
+  let free = length;
+  for (const box of rig.blockers) {
+    if (box.containsPoint(target) || !sight.intersectBox(box, crossing)) {
+      continue;
+    }
+    const reach = target.distanceTo(crossing) - CLEARANCE;
+    free = Math.min(free, Math.max(NEAREST, reach));
+  }
+  room.distance =
+    free < room.distance
+      ? free
+      : room.distance + (free - room.distance) * (1 - Math.exp(-3 * delta));
+  if (room.distance < length) {
+    desired.copy(target).addScaledVector(sight.direction, room.distance);
+  }
 }
 
 /** The close shot, turned and moved with wherever the player stands. */

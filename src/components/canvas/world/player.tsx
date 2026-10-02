@@ -128,6 +128,8 @@ const SUN_HEADING = Math.atan2(SUN_OFFSET.x, SUN_OFFSET.z);
 const SWING_TURN = 18;
 const GRAVITY = 22;
 const JUMP_SPEED = (GRAVITY * (JUMP.land - JUMP.takeoff)) / 2;
+/** A step this short (metres) is no step: he's standing still. */
+const STILL_STEP = 1e-4;
 const CAPSULE = { halfHeight: 0.55, radius: 0.3 }; // 1.7 m tall
 const FEET = -(CAPSULE.halfHeight + CAPSULE.radius);
 const FADE = 0.2;
@@ -436,18 +438,26 @@ function step(
   }
   motion.vy = motion.grounded && motion.vy <= 0 ? -1 : motion.vy - GRAVITY * dt;
 
-  controller.computeColliderMovement(collider, {
+  const desired = {
     x: motion.velocity.x * dt + motion.push.x,
     y: motion.vy * dt,
     z: motion.velocity.z * dt + motion.push.z,
-  });
+  };
+  controller.computeColliderMovement(collider, desired);
   motion.push.set(0, 0, 0);
   const moved = controller.computedMovement();
-  const next = {
-    x: position.x + moved.x,
-    y: position.y + moved.y,
-    z: position.z + moved.z,
-  };
+  // On a slope (the road's steps) the push that keeps him on the ground is
+  // turned along it, and he'd creep downhill; standing still, he stays put,
+  // unless something lifts him.
+  const still =
+    motion.grounded && Math.hypot(desired.x, desired.z) < STILL_STEP;
+  const next = still
+    ? { x: position.x, y: position.y + Math.max(0, moved.y), z: position.z }
+    : {
+        x: position.x + moved.x,
+        y: position.y + moved.y,
+        z: position.z + moved.z,
+      };
   clampToBounds(next);
   body.setNextKinematicTranslation(next);
   motion.grounded = controller.computedGrounded();

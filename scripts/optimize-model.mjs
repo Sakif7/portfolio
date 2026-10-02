@@ -37,10 +37,11 @@ const ASSETS = {
     ],
   },
   gate: {
-    flat: ["terrain", "water", "gate", "plaza", "nature"],
+    flat: ["terrain", "water", "gate", "plaza", "road", "shrine", "nature"],
     // The palette atlas stays lossless at 128 px: every face reads one texel.
     textures: [{ pattern: /PixPal/, lossless: true }],
-    // Empties mark the spawn, lights, interaction points, groves and posts.
+    // Empties mark the spawn, lights, interaction points, camera subjects,
+    // groves and posts.
     // Pruning would drop them as unused leaves.
     markers: true,
   },
