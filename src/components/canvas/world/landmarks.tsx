@@ -5,12 +5,12 @@ import { use, useEffect, useMemo, useRef } from "react";
 import { Vector3, type Object3D } from "three";
 
 import { registerInteraction } from "@/lib/game/interactions";
-import { isBusy, useGame } from "@/stores/game";
+import { isBusy, useGame, type Board } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
+import { BoardNotices, type NoticeLayout } from "./board-notices";
 import { boxOf, GATE_URL } from "./gate-plaza";
 import { setPlace } from "./places";
-import { QuestNotices } from "./quest-notices";
 import { focusCamera, rig, type Focus } from "./rig";
 
 // The torii stands across the path at z = -2.8; the player walks north
@@ -22,9 +22,30 @@ const GATE = { z: -4.4, halfWidth: 1.9 };
 const INTRO_KEY = "kesagiri:intro";
 
 /**
- * The gate's markers made usable: the quest board opens its panel with the
- * camera on the board (and its notices say what's in it), and the signpost
- * speaks. The first time this session that the player walks through the
+ * The plaza's two boards: the markers that make them readable, their
+ * colliders (for the camera's framing) and their notices' layout, as built.
+ */
+const BOARDS: Record<
+  Board,
+  { marker: string; collider: string; label: string; layout: NoticeLayout }
+> = {
+  quest: {
+    marker: "interact_quest_board",
+    collider: "col_board",
+    label: "Read the quest board",
+    layout: { width: 2.3, count: 3 },
+  },
+  side: {
+    marker: "interact_side_board",
+    collider: "col_side_board",
+    label: "Read the side-quest board",
+    layout: { width: 1.6, count: 4 },
+  },
+};
+
+/**
+ * The gate's markers made usable: each board opens its panel with the
+ * camera on it (and its notices say what's in it), and the signpost speaks. The first time this session that the player walks through the
  * torii, Sakif introduces himself.
  */
 export function Landmarks() {
@@ -44,16 +65,22 @@ export function Landmarks() {
 
   useEffect(() => {
     const off: (() => void)[] = [];
-    const { board, sign, focus } = marks;
-    if (board) {
+    const { boards, sign } = marks;
+    for (const [id, board] of Object.entries(boards) as [Board, Read][]) {
       off.push(
         registerInteraction({
-          id: "quest-board",
-          label: "Read the quest board",
-          ...board,
-          onInteract: () => useGame.getState().setBoard("quest"),
+          id: `${id}-board`,
+          label: BOARDS[id].label,
+          ...board.point,
+          onInteract: () => useGame.getState().setBoard(id),
         }),
       );
+      // Standing at the board's marker, facing the board.
+      setPlace(`${id}-board`, {
+        x: board.point.x,
+        z: board.point.z,
+        facing: Math.atan2(-board.focus.facing.x, -board.focus.facing.z),
+      });
     }
     if (sign) {
       off.push(
@@ -65,21 +92,15 @@ export function Landmarks() {
         }),
       );
     }
-    if (board && focus) {
-      // Standing at the board's marker, facing the board.
-      setPlace("quest-board", {
-        x: board.x,
-        z: board.z,
-        facing: Math.atan2(-focus.facing.x, -focus.facing.z),
-      });
-    }
     // Reading the board puts the camera on it; the introduction's end
     // lets it go back to following.
     const speaking = talk.current;
     off.push(
       useGame.subscribe((state, previous) => {
         if (state.board !== previous.board) {
-          focusCamera(state.board === "quest" ? focus : null);
+          focusCamera(
+            state.board ? (boards[state.board]?.focus ?? null) : null,
+          );
         }
         if (previous.dialogue === "intro" && state.dialogue !== "intro") {
           if (rig.focus === speaking) focusCamera(null);
@@ -119,10 +140,27 @@ export function Landmarks() {
     }
   });
 
-  return marks.focus ? <QuestNotices board={marks.focus} /> : null;
+  return (
+    <>
+      {(Object.entries(marks.boards) as [Board, Read][]).map(([id, board]) => (
+        <BoardNotices
+          key={id}
+          board={id}
+          focus={board.focus}
+          layout={BOARDS[id].layout}
+        />
+      ))}
+    </>
+  );
 }
 
-/** The interaction markers, and the quest board's face for the camera. */
+/** A board as read from the gate asset: where to stand, and its face. */
+interface Read {
+  point: { x: number; z: number; radius: number };
+  focus: Focus;
+}
+
+/** The interaction markers, and each board's face for the camera. */
 function readMarks(scene: Object3D) {
   scene.updateMatrixWorld(true);
   const point = (name: string) => {
@@ -131,29 +169,32 @@ function readMarks(scene: Object3D) {
     const at = marker.getWorldPosition(new Vector3());
     return { x: at.x, z: at.z, radius: Number(marker.userData.radius ?? 2) };
   };
-  const board = point("interact_quest_board");
-  const collider = scene.getObjectByName("col_board");
-  let focus: Focus | null = null;
-  if (board && collider) {
+  const boards: Partial<Record<Board, Read>> = {};
+  for (const [id, spec] of Object.entries(BOARDS) as [
+    Board,
+    (typeof BOARDS)[Board],
+  ][]) {
+    const at = point(spec.marker);
+    const collider = scene.getObjectByName(spec.collider);
+    if (!at || !collider) continue;
     const box = boxOf(collider);
     const centre = new Vector3(...box.position);
-    // The board faces its marker. Its collider stands on the ground; the
+    // A board faces its marker. Its collider stands on the ground; the
     // panel and roof span the upper three quarters of it.
-    const facing = new Vector3(
-      board.x - centre.x,
-      0,
-      board.z - centre.z,
-    ).normalize();
-    focus = {
-      centre: centre.setY(centre.y + box.halfSize[1] * 0.4),
-      facing,
-      width: box.halfSize[0] * 2,
-      height: box.halfSize[1] * 1.5,
-      margin: { across: 0.6, up: 0.9 },
-      panel: "board",
+    const facing = new Vector3(at.x - centre.x, 0, at.z - centre.z).normalize();
+    boards[id] = {
+      point: at,
+      focus: {
+        centre: centre.setY(centre.y + box.halfSize[1] * 0.4),
+        facing,
+        width: box.halfSize[0] * 2,
+        height: box.halfSize[1] * 1.5,
+        margin: { across: 0.6, up: 0.9 },
+        panel: "board",
+      },
     };
   }
-  return { board, sign: point("interact_signpost"), focus };
+  return { boards, sign: point("interact_signpost") };
 }
 
 // The intro plays once a browser session; storage can be off or full.

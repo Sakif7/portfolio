@@ -383,10 +383,9 @@ function step(
 
   motion.wish.set(0, 0, 0);
   let gait: Gait = "run";
-  // Reading the quest board, he steps up to its spot and turns to face it.
-  const reading = useGame.getState().board
-    ? getPlace("quest-board")
-    : undefined;
+  // Reading a board, he steps up to its spot and turns to face it.
+  const board = useGame.getState().board;
+  const reading = board ? getPlace(`${board}-board`) : undefined;
   if (reading && !motion.locked) {
     const dx = reading.x - position.x;
     const dz = reading.z - position.z;

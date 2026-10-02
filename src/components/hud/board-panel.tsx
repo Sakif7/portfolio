@@ -1,23 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { useWipe, WIPE_CLIP } from "@/hooks/use-wipe";
 import * as sfx from "@/lib/sfx";
 import { useGame } from "@/stores/game";
 
-import type { Quest } from "./content";
 import { focusWorld } from "./input-layer";
-import { QuestList } from "./quest-list";
 
 /**
- * The quest board, read: its notices as a panel beside the board while the
- * camera frames it. Down the right side on wide landscape screens, a sheet
- * over the bottom 58% elsewhere; the camera keeps the board in the rest
+ * A board, read: its notices as a panel beside the board while the camera
+ * frames it. Down the right side on wide landscape screens, a sheet over the
+ * bottom 58% elsewhere; the camera keeps the board in the rest
  * (follow-camera's freeRegion matches these sizes). Esc or Close puts it
  * back.
  */
-export function QuestBoard({ quests }: { quests: Quest[] }) {
+export function BoardPanel({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
@@ -61,7 +65,7 @@ export function QuestBoard({ quests }: { quests: Quest[] }) {
             id={titleId}
             className="font-display text-heading font-stretch-110%"
           >
-            Quest board
+            {title}
           </h2>
           <button
             type="button"
@@ -73,9 +77,10 @@ export function QuestBoard({ quests }: { quests: Quest[] }) {
         </div>
         <div
           data-lenis-prevent
-          className="min-h-0 [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          // Positioned, so screen-reader text in it scrolls with it.
+          className="relative min-h-0 [scrollbar-color:var(--color-raised)_transparent] overflow-y-auto overscroll-contain px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
         >
-          <QuestList quests={quests} />
+          {children}
         </div>
       </div>
     </dialog>

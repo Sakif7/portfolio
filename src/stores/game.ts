@@ -21,13 +21,13 @@ export interface Prompt {
   label: string;
 }
 
-/** Boards that open a panel when read. */
-export type Board = "quest";
+/** Boards that open a panel when read: the quests, and everything else. */
+export type Board = "quest" | "side";
 
 /** Where the player starts, when not at the gate. */
 export type SpawnPoint = "quest-board";
 
-/** What a notice on the quest board says: a quest's title and its facts. */
+/** What a notice on a board says: a title, and a line or two under it. */
 export interface Notice {
   title: string;
   lines: string[];
@@ -49,8 +49,8 @@ interface GameState {
   board: Board | null;
   dialogue: DialogueId | null;
   spawnAt: SpawnPoint | null;
-  /** The quest board's notices, handed over by the HUD with its content. */
-  notices: Notice[];
+  /** Each board's notices, handed over by the HUD with its content. */
+  notices: Record<Board, Notice[]>;
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
@@ -62,7 +62,7 @@ interface GameState {
   say: (dialogue: DialogueId) => void;
   endDialogue: () => void;
   setSpawnAt: (spawnAt: SpawnPoint | null) => void;
-  setNotices: (notices: Notice[]) => void;
+  setNotices: (notices: Record<Board, Notice[]>) => void;
 }
 
 export const useGame = create<GameState>()((set) => ({
@@ -76,7 +76,7 @@ export const useGame = create<GameState>()((set) => ({
   board: null,
   dialogue: null,
   spawnAt: null,
-  notices: [],
+  notices: { quest: [], side: [] },
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),
