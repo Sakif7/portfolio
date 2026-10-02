@@ -8,6 +8,8 @@ import type { Mesh } from "three";
 import { isWorldOpen, useGame } from "@/stores/game";
 
 import { SceneView } from "../scene-view";
+import { CutBits } from "./cut-bits";
+import { Cuttables } from "./cuttables";
 import { Environment } from "./environment";
 import { FollowCamera } from "./follow-camera";
 import { GatePlaza } from "./gate-plaza";
@@ -27,8 +29,10 @@ export function WorldView() {
         <Suspense fallback={null}>
           <Physics paused={!open}>
             <GatePlaza />
+            <Cuttables />
             <Player />
           </Physics>
+          <CutBits />
           <ReadySignal />
         </Suspense>
       </WorldBoundary>
