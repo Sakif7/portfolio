@@ -59,7 +59,7 @@ void main() {
   // Gone far off, and close to the camera, where one would sweep across the
   // whole view as a long white line.
   float away = distance(cameraPosition, p);
-  vAlpha *= (1.0 - smoothstep(18.0, 30.0, away)) * smoothstep(6.0, 10.0, away);
+  vAlpha *= (1.0 - smoothstep(18.0, 30.0, away)) * smoothstep(9.0, 14.0, away);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;

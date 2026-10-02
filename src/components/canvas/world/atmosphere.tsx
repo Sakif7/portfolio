@@ -136,7 +136,7 @@ function WindStreaks() {
         uLife: { value: 3.2 },
         uReach: { value: 12 },
         uColor: { value: new Color("#fff1dc") },
-        uOpacity: { value: 0.18 },
+        uOpacity: { value: 0.13 },
       },
       transparent: true,
       depthWrite: false,
