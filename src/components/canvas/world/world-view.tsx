@@ -5,6 +5,7 @@ import { Physics } from "@react-three/rapier";
 import { Component, Suspense, useEffect, useRef, type ReactNode } from "react";
 import type { Mesh } from "three";
 
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { isWorldOpen, useGame } from "@/stores/game";
 import { useScene } from "@/stores/scene";
 
@@ -15,9 +16,11 @@ import { Cuttables } from "./cuttables";
 import { Environment } from "./environment";
 import { FollowCamera } from "./follow-camera";
 import { GatePlaza } from "./gate-plaza";
+import { Grass } from "./grass";
 import { Landmarks } from "./landmarks";
 import { Player } from "./player";
-import { rig } from "./rig";
+import { MAX_FRAME, rig } from "./rig";
+import { advanceWind } from "./wind";
 
 /** The world, drawn full screen into the "world" anchor behind the page. */
 export function WorldView() {
@@ -29,6 +32,7 @@ export function WorldView() {
     <SceneView anchor="world" fov={35}>
       <FollowCamera />
       <Environment />
+      <Wind />
       <MoveMarker />
       <DebugHandles />
       <WorldBoundary>
@@ -38,6 +42,7 @@ export function WorldView() {
             <Cuttables />
             <Player />
           </Physics>
+          <Grass />
           <Landmarks />
           <CutBits />
           <ReadySignal />
@@ -56,6 +61,15 @@ function DebugHandles() {
     () =>
       exposeWorld({ gl, scene, camera, rig, game: useGame, stats: useScene }),
     [gl, scene, camera],
+  );
+  return null;
+}
+
+/** Moves on the wind that everything swaying shares. */
+function Wind() {
+  const reducedMotion = useReducedMotion();
+  useFrame((_, delta) =>
+    advanceWind(Math.min(delta, MAX_FRAME), reducedMotion),
   );
   return null;
 }

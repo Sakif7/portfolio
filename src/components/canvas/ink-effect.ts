@@ -14,10 +14,10 @@ import { FOG_RANGE } from "./world/environment";
 
 /**
  * While marks are on, a surface partly dissolved writes this alpha on the
- * pixels it keeps, and the ink draws no lines there: on a dithered surface
- * every kept pixel would read as an edge. Marks are only on while the ink
- * runs, since without postprocessing the canvas shows the page through its
- * alpha.
+ * pixels it keeps, and so does the grass, and the ink draws no lines there:
+ * on a dithered surface every kept pixel would read as an edge, and so would
+ * every blade. Marks are only on while the ink runs, since without
+ * postprocessing the canvas shows the page through its alpha.
  */
 export const DISSOLVE_MARK = 0.5;
 export const dissolveMarks = { value: 0 };

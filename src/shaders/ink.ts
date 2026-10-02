@@ -13,8 +13,9 @@
  * - A crease is where a surface's two sides meet at an angle. The slopes of
  *   1/distance give a plane's normal, so each side's normal comes from that
  *   side's slope alone.
- * Lines thin out with the fog, as distant ink washes out, and skip pixels a
- * dissolving surface has marked (see `DISSOLVE_MARK`).
+ * Lines thin out with the fog, as distant ink washes out. They skip pixels a
+ * dissolving surface or the grass has marked (see `DISSOLVE_MARK`), and
+ * creases beside them.
  */
 export const inkFragment = /* glsl */ `
 uniform vec3 inkColor;
@@ -54,6 +55,13 @@ float inkNoise(vec2 p) {
 // 1/distance from the camera along its axis.
 float inkNearness(const in float depth) {
   return 1.0 / max(-getViewZ(depth), 1e-3);
+}
+
+// How far a pixel is marked (see DISSOLVE_MARK): wholly at the mark, partly
+// where multisampling blended a marked surface's edge with an unmarked one.
+float inkMarked(vec2 at) {
+  float a = texture2D(inputBuffer, at).a;
+  return (1.0 - smoothstep(dissolveMark + 0.02, 0.98, a)) * step(dissolveMark - 0.02, a);
 }
 
 float inkOneSided(vec2 behind) {
@@ -98,10 +106,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     -min(min(raw.x, raw.y), min(raw.z, raw.w))
   );
   float continuous = 1.0 - smoothstep(silhouetteRange.x * 0.5, silhouetteRange.x, broken);
-  float crease = smoothstep(creaseRange.x, creaseRange.y, max(bendX, bendY)) * continuous * creaseWeight;
+  // Beside a marked surface, a crease is where it meets what it stands on (a
+  // grass tuft's root in the ground), not an edge of anything.
+  float besideMarked = max(
+    max(inkMarked(uv - vec2(offset.x, 0.0)), inkMarked(uv + vec2(offset.x, 0.0))),
+    max(inkMarked(uv - vec2(0.0, offset.y)), inkMarked(uv + vec2(0.0, offset.y)))
+  );
+  float crease = smoothstep(creaseRange.x, creaseRange.y, max(bendX, bendY)) * continuous * creaseWeight * (1.0 - besideMarked);
 
   float far = smoothstep(fogRange.x, fogRange.y, 1.0 / wc);
-  float marked = 1.0 - step(0.02, abs(texture2D(inputBuffer, uv).a - dissolveMark));
+  float marked = inkMarked(uv);
   float line = max(silhouette, crease) * lineStrength * (1.0 - 0.85 * far) * (1.0 - marked);
 
   // Grade in a roughly perceptual space. The lift keeps the deepest shadow
@@ -124,6 +138,6 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // Where nothing was drawn the page shows through, untouched. A marked pixel
   // is whole: its alpha was only the mark.
   float drawn = step(0.001, inputColor.a);
-  outputColor = vec4(tone * tone * drawn, max(inputColor.a, marked));
+  outputColor = vec4(tone * tone * drawn, marked > 0.0 ? 1.0 : inputColor.a);
 }
 `;
