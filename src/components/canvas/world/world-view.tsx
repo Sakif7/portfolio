@@ -20,6 +20,7 @@ import { Grass } from "./grass";
 import { Landmarks } from "./landmarks";
 import { Player } from "./player";
 import { MAX_FRAME, rig } from "./rig";
+import { Water } from "./water";
 import { advanceWind } from "./wind";
 
 /** The world, drawn full screen into the "world" anchor behind the page. */
@@ -43,6 +44,7 @@ export function WorldView() {
             <Player />
           </Physics>
           <Grass />
+          <Water />
           <Landmarks />
           <CutBits />
           <ReadySignal />

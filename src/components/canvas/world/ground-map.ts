@@ -96,7 +96,7 @@ export function texel(map: GroundMap, i: number, j: number): Texel {
 }
 
 /** The terrain's height at texel (i, j)'s centre, clamped to the map. */
-function levelAt(map: GroundMap, i: number, j: number) {
+export function levelAt(map: GroundMap, i: number, j: number) {
   const ci = Math.min(map.width - 1, Math.max(0, i));
   const cj = Math.min(map.height - 1, Math.max(0, j));
   const k = (cj * map.width + ci) * 4;

@@ -24,7 +24,7 @@ import { rig } from "./rig";
 export const FOG = "#4a3560";
 /** Where the fog starts and where it's whole, in metres from the camera. */
 export const FOG_RANGE = [18, 70] as const;
-const SKY = {
+export const SKY = {
   zenith: "#15172e",
   middle: "#3a2c62",
   horizon: "#c27a6c",
