@@ -742,7 +742,8 @@ const forward = new Vector3();
 
 /**
  * Where a swing faces: the way the player steers, else the nearest target
- * in a wide cone ahead, else straight on.
+ * in a wide cone ahead, else the nearest anywhere in reach (the "F Cut"
+ * prompt shows for those too, so the press has to land), else straight on.
  */
 function aimSwing(motion: Motion) {
   setMoveTarget(null);
@@ -754,7 +755,9 @@ function aimSwing(motion: Motion) {
     return;
   }
   forward.set(Math.sin(motion.facing), 0, Math.cos(motion.facing));
-  const target = nearestTarget(rig.player, forward, AIM_REACH, AIM_ARC);
+  const target =
+    nearestTarget(rig.player, forward, AIM_REACH, AIM_ARC) ??
+    nearestTarget(rig.player, forward, AIM_REACH, -1);
   motion.aim = target
     ? Math.atan2(
         target.position.x - rig.player.x,
@@ -977,7 +980,8 @@ function checkInteractions(motion: Motion) {
     motion.interactsSeen = input.interacts;
     if (point && input.enabled) point.onInteract();
   }
-  const near = anyTargetNear(rig.player, AIM_REACH);
+  // Only as near as a swing reaches, so a press on the prompt always cuts.
+  const near = anyTargetNear(rig.player, REACH);
   if (game.nearCut !== near) game.setNearCut(near);
 }
 
