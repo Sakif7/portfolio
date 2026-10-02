@@ -25,7 +25,7 @@ import {
 } from "@/shaders/water";
 
 import { loadGLTF } from "../gltf";
-import { SKY, SUN_OFFSET } from "./environment";
+import { SKY, SUN_DISC } from "./environment";
 import { GATE_URL } from "./gate-plaza";
 import {
   groundMapOf,
@@ -135,7 +135,7 @@ function waterMaterial(scene: Object3D, map: GroundMap) {
         map.height * map.step,
       ),
     },
-    uSunDir: { value: SUN_OFFSET.clone().normalize() },
+    uSunDir: { value: SUN_DISC },
     uDeep: { value: new Color(COLOURS.deep) },
     uShallow: { value: new Color(COLOURS.shallow) },
     uEdge: { value: new Color(COLOURS.edge) },

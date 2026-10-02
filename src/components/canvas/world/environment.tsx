@@ -59,6 +59,15 @@ export function Environment() {
 
 // From the player toward the sun: west-southwest, about 25 degrees up.
 export const SUN_OFFSET = new Vector3(-14, 8, 6);
+/**
+ * Where the sun is drawn: the light's bearing, but setting, 4 degrees up.
+ * The light stays higher, or the ground would go dark and the shadows run
+ * for ever; the water's glints follow the disc, so they lay a path under it.
+ */
+export const SUN_DISC = new Vector3(SUN_OFFSET.x, 0, SUN_OFFSET.z)
+  .normalize()
+  .multiplyScalar(Math.cos((4 * Math.PI) / 180))
+  .setY(Math.sin((4 * Math.PI) / 180));
 
 /** The sun, kept over the player so a small shadow map stays sharp. */
 function Sun({ shadowSize }: { shadowSize: number }) {
@@ -105,6 +114,11 @@ function Sky() {
           uMiddle: { value: new Color(SKY.middle) },
           uHorizon: { value: new Color(SKY.horizon) },
           uBelow: { value: new Color(SKY.below) },
+          uSunDir: { value: SUN_DISC },
+          uSunCore: { value: new Color("#ffb067") },
+          uSunRim: { value: new Color("#f0542f") },
+          // Radians: about twice the real sun, as painted suns are.
+          uSunSize: { value: 0.022 },
         },
       }),
   );
