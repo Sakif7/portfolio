@@ -7,6 +7,7 @@ import { Hud } from "@/components/hud/hud";
 import { Providers } from "@/components/layout/providers";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { WorldDocument } from "@/components/layout/world-document";
+import { PaperFilters } from "@/components/ui/paper-filters";
 import { env } from "@/env";
 import {
   getDialogues,
@@ -61,6 +62,7 @@ export default async function FrontendLayout({
       className={`${shipporiMincho.variable} ${monaSans.variable}`}
     >
       <body>
+        <PaperFilters />
         <Providers>
           <SceneLoader />
           {/* The world draws full screen into this, behind the page. */}

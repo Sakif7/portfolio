@@ -18,6 +18,15 @@
   --color-amber: #ffb347; /* selected, active and focused only (8.8:1) */
   --color-energy: #ff3b3b; /* the cut, the energy lines, the sakura mark; never state or text */
   --color-error: #ff8f85; /* form errors, always with text (7.1:1) */
+  /* Washi: the paper of the panels in the world, and its ink. Contrast is on
+     washi. Inside a washi sheet the dusk colours are swapped for these (see
+     the washi utility), so the same components read as ink on paper. */
+  --color-washi: #e9dccb; /* paper panels in the world */
+  --color-ink: #1c1714; /* text on washi (13.2:1) */
+  --color-ink-muted: #5a4d44; /* secondary text on washi (6.0:1) */
+  --color-ink-line: #cdbda7; /* dividers and quiet fills on washi */
+  --color-ink-edge: #84705f; /* control borders on washi (3.4:1) */
+  --color-amber-ink: #9a4a00; /* amber on washi: selected, active, focused (4.6:1) */
 
   /* Type scale: one token per role, with its line height, tracking and weight. */
   --text-*: initial;
@@ -127,6 +136,69 @@
     --cut-line: var(--color-amber);
     outline: none;
   }
+}
+
+/*
+ * Washi: a sheet of Sakif's washi paper, for the panels in the world. The
+ * sheet is a layer of its own (::before) with rough, deckled edges from the
+ * #deckle filter (PaperFilters, in the layout) and an aged rim, and its
+ * bottom-right corner cut clean at 45°, as the blade would: the site's cut.
+ * The sheet sits --deckle / 2 inside the box, so its rough edge never
+ * crosses it (a wipe's clip-path would shave it flat). --cut sets the
+ * corner: 12px on panels, 6px on small controls.
+ *
+ * Inside, the dusk colours are swapped for ink on paper, so text-paper,
+ * text-muted, border-raised, cut-corner controls and the amber focus ring
+ * all read on washi without each component knowing. Text on an ink fill
+ * says text-washi.
+ */
+@utility washi {
+  --cut: 12px;
+  --deckle: 8px;
+  --color-paper: var(--color-ink);
+  --color-muted: var(--color-ink-muted);
+  --color-raised: var(--color-ink-line);
+  --color-edge: var(--color-ink-edge);
+  --color-amber: var(--color-amber-ink);
+  position: relative;
+  isolation: isolate;
+  color: var(--color-ink);
+  scrollbar-color: var(--color-ink-edge) transparent;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--deckle) / 2);
+    z-index: -1;
+    pointer-events: none;
+    background: var(--color-washi) url("/images/ui/washi.webp") 0 0 / 384px;
+    box-shadow:
+      inset 0 0 0 1px rgb(110 78 50 / 0.24),
+      inset 0 0 30px rgb(120 82 48 / 0.32);
+    filter: url(#deckle);
+    clip-path: polygon(
+      -2rem -2rem,
+      calc(100% + 2rem) -2rem,
+      calc(100% + 2rem) calc(100% - var(--cut) - 2rem),
+      calc(100% - var(--cut) - 2rem) calc(100% + 2rem),
+      -2rem calc(100% + 2rem)
+    );
+  }
+
+  & ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-washi);
+  }
+}
+
+/*
+ * Ink: a brush stroke from Sakif's stroke sheet (public/images/ui), painted
+ * in the current colour. --stroke names the image; the stroke stretches to
+ * the element's box.
+ */
+@utility ink-stroke {
+  background-color: currentColor;
+  mask: var(--stroke) center / 100% 100% no-repeat;
 }
 
 /* next/font sets these variables on <html>, so reference them inline. */

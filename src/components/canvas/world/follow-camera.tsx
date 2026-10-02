@@ -311,7 +311,7 @@ function frame(
 /**
  * The screen a panel leaves free, in clip space: its centre and half-size.
  * Matches the panels' CSS. The quest board's: on wide landscape screens down
- * the right side, min(30rem, 42vw) plus a 1rem margin; otherwise a sheet over
+ * the right side, min(34rem, 44vw) plus a 1rem margin; otherwise a sheet over
  * the bottom 58%. The dialogue box: across the bottom, about 200 px with its
  * margin, nearer 270 px on phones, where its lines wrap more.
  */
@@ -323,7 +323,7 @@ function freeRegion(panel: Focus["panel"]) {
     return { x: 0, y: covered, halfWidth: 1, halfHeight: 1 - covered };
   }
   if (width >= 768 && width > height) {
-    const share = (Math.min(480, width * 0.42) + 16) / width;
+    const share = (Math.min(544, width * 0.44) + 16) / width;
     return { x: -share, y: 0, halfWidth: 1 - share, halfHeight: 1 };
   }
   const share = 0.58;

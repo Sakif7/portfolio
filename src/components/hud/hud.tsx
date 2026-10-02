@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import { ContactDetails } from "@/components/contact/contact-details";
+import { InkStroke } from "@/components/ui/ink-stroke";
+import { Keycap } from "@/components/ui/keycap";
 import { startAmbience, stopAmbience } from "@/lib/ambience";
 import {
   attachKeyboard,
@@ -134,9 +136,15 @@ export function Hud({ content }: { content: HudContent }) {
             sfx.uiOpen();
             setMenuOpen(true);
           }}
-          className="cut-corner pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-page px-4 py-2.5 text-meta text-paper transition-transform duration-(--duration-fast) ease-out-expo hover:[--cut-line:var(--color-muted)] active:scale-[0.97]"
+          className="washi pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-page grid size-12 place-items-center transition-transform duration-(--duration-fast) ease-out-expo [--cut:6px] [--deckle:6px] hover:scale-[1.04] active:scale-[0.96]"
         >
-          Menu
+          <span className="sr-only">Menu</span>
+          {/* Three strokes of the brush. */}
+          <span aria-hidden className="grid w-5 gap-[5px] text-ink">
+            <InkStroke stroke="sweep" className="h-[3px]" />
+            <InkStroke stroke="sweep" className="h-[3px]" />
+            <InkStroke stroke="sweep" className="h-[3px]" />
+          </span>
         </button>
         <ControlsHint id={hintId} touch={touch} hidden={busy} />
         <InteractionPrompt touch={touch} hidden={busy} />
@@ -157,7 +165,10 @@ export function Hud({ content }: { content: HudContent }) {
         }}
       />
       {panel === "quest" ? (
-        <BoardPanel title="Quest board">
+        <BoardPanel
+          title="Quest board"
+          description="The products I've led, then everything else I've built."
+        >
           <WorkList quests={content.quests} sideQuests={content.sideQuests} />
         </BoardPanel>
       ) : null}
@@ -222,8 +233,11 @@ function subscribeCoarse(onChange: () => void) {
 }
 
 /**
- * How to move, until the player first does this visit. Out of sight while a
- * panel or the dialogue box is up (a link into the world can open on one).
+ * How to move, until the player first does this visit: the keys as keycaps
+ * between two fletched lines, as in the frames, over a soft shade of dusk so
+ * it reads against any part of the world. Out of sight while a panel or the
+ * dialogue box is up (a link into the world can open on one). The sentence
+ * is what screen readers get; it also describes the game's input surface.
  */
 function ControlsHint({
   id,
@@ -246,18 +260,68 @@ function ControlsHint({
       id={id}
       aria-hidden={moved}
       className={cn(
-        "absolute bottom-[max(2rem,env(safe-area-inset-bottom))] text-meta text-paper transition-opacity duration-(--duration-base) ease-out-expo",
+        "absolute bottom-[max(1.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 text-meta text-paper transition-opacity duration-(--duration-base) ease-out-expo [text-shadow:0_1px_6px_var(--color-deep)]",
         // On touch it keeps to the stick's half, clear of the Cut button.
         touch
-          ? "right-[calc(var(--spacing-page)+5rem)] left-page text-left"
-          : "inset-x-page text-center",
+          ? "right-[calc(var(--spacing-page)+6rem)] left-page"
+          : "inset-x-page justify-center",
         (moved || hidden) && "opacity-0",
       )}
     >
-      {touch
-        ? "Drag on the left half to move, or tap the ground to walk there."
-        : "Move with WASD or the arrow keys, or click the ground to walk there."}
+      <span className="sr-only">
+        {touch
+          ? "Drag on the left half to move, or tap the ground to walk there."
+          : "Move with WASD or the arrow keys, or click the ground to walk there."}
+      </span>
+      {/* A soft shade of dusk behind the line, for any ground. */}
+      <span
+        aria-hidden
+        className="absolute -inset-x-16 -inset-y-6 -z-10 bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--color-deep),transparent_45%),transparent)]"
+      />
+      {touch ? null : <Fletching side="left" />}
+      <span aria-hidden className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {touch ? (
+          "Drag on the left half to move"
+        ) : (
+          <>
+            <span className="flex items-center gap-1">
+              {["W", "A", "S", "D"].map((key) => (
+                <Keycap key={key} tone="outline">
+                  {key}
+                </Keycap>
+              ))}
+            </span>
+            Move
+          </>
+        )}
+        <span className="h-4 w-px bg-current opacity-50" />
+        {touch
+          ? "Tap the ground to walk there"
+          : "Click the ground to walk there"}
+      </span>
+      {touch ? null : <Fletching side="right" />}
     </p>
+  );
+}
+
+/** A thin line with an arrow's fletching at its outer end. Decorative. */
+function Fletching({ side }: { side: "left" | "right" }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 96 12"
+      className={cn(
+        "hidden h-3 w-24 shrink-0 text-current opacity-70 md:block",
+        side === "right" && "-scale-x-100",
+      )}
+    >
+      <path
+        d="M96 6H10M14 1 8 6l6 5M8 1 2 6l6 5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+    </svg>
   );
 }
 
@@ -292,13 +356,9 @@ function InteractionPrompt({
         <button
           type="button"
           onClick={action.press}
-          className="cut-corner pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-body text-paper"
+          className="washi pointer-events-auto flex items-center gap-3 py-3 pr-6 pl-4 font-display text-body font-medium transition-[opacity,translate] duration-(--duration-fast) ease-out-expo [--cut:6px] [--deckle:6px] starting:translate-y-1.5 starting:opacity-0"
         >
-          {touch ? null : (
-            <kbd className="grid size-7 place-items-center border border-edge font-sans text-meta">
-              {action.key}
-            </kbd>
-          )}
+          {touch ? null : <Keycap>{action.key}</Keycap>}
           {action.label}
         </button>
       ) : null}
@@ -310,8 +370,9 @@ function InteractionPrompt({
 const CUT_LESSONS = 3;
 
 /**
- * The touch screen's cut, under the right thumb. It cuts on touch down, not
- * on release, so a swing answers at once; a keyboard's click still works.
+ * The touch screen's cut, under the right thumb: a round sheet of washi with
+ * an ensō brushed round it. It cuts on touch down, not on release, so a
+ * swing answers at once; a keyboard's click still works.
  */
 function CutButton() {
   return (
@@ -324,9 +385,10 @@ function CutButton() {
       onClick={(event) => {
         if (event.detail === 0) pressCut();
       }}
-      className="cut-corner pointer-events-auto absolute right-page bottom-[max(2rem,env(safe-area-inset-bottom))] grid size-16 touch-none place-items-center text-body font-medium text-paper select-none [--cut:10px] active:[--cut-fill:var(--color-dusk)]"
+      className="washi pointer-events-auto absolute right-page bottom-[max(2rem,env(safe-area-inset-bottom))] grid size-[4.5rem] touch-none place-items-center font-display text-body font-semibold select-none [--cut:0px] [--deckle:6px] before:rounded-full active:scale-[0.94]"
     >
-      Cut
+      <InkStroke stroke="enso" className="absolute inset-1.5 text-ink" />
+      <span className="relative">Cut</span>
     </button>
   );
 }

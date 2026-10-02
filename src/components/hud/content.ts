@@ -1,6 +1,7 @@
 import type {
   Dialogue,
   DialogueId,
+  ImageAsset,
   Profile,
   Project,
   ProjectCategory,
@@ -15,6 +16,10 @@ export interface Quest {
   summary: string;
   /** Role, and the year or "In progress": separate facts, shown apart. */
   meta: string[];
+  role?: string;
+  /** The year it started, or "In progress". */
+  when?: string;
+  cover?: ImageAsset;
   live?: string;
   /** Whether /work/[slug] exists, so the entry can link to it. */
   caseStudy: boolean;
@@ -57,6 +62,14 @@ export function toQuest(project: Project): Quest {
     ]
       .filter((item) => item !== undefined)
       .map(String),
+    role: project.role,
+    when:
+      project.status === "in-progress"
+        ? "In progress"
+        : project.year !== undefined
+          ? String(project.year)
+          : undefined,
+    cover: project.cover,
     live: project.links.find((link) => link.kind === "live")?.url,
     caseStudy: Boolean(project.caseStudy),
   };
