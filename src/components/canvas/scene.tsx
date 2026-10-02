@@ -2,7 +2,7 @@
 
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { NeutralToneMapping, PCFShadowMap } from "three";
 
 import { isWorldOpen, useGame } from "@/stores/game";
@@ -41,6 +41,23 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
     setStatus("ready");
   }, [setStatus]);
 
+  // The monitor's verdicts move the tier a step at a time, between tier 1
+  // and the detected ceiling. drei counts every verdict toward its fallback,
+  // even an incline at the ceiling, so a fast machine fell back to tier 1
+  // after ten seconds; only real reversals count here. After two, the tier
+  // settles on the lower of the two it swung between, and stays.
+  const swings = useRef({ last: 0, reversals: 0, settled: false });
+  const step = (direction: 1 | -1) => {
+    const s = swings.current;
+    if (s.settled || quality === 0) return;
+    const next = Math.min(ceiling, Math.max(1, quality + direction));
+    if (next === quality) return;
+    if (s.last === -direction) s.reversals++;
+    s.last = direction;
+    if (s.reversals >= 2) s.settled = true;
+    setQuality((s.settled ? Math.min(quality, next) : next) as DrawTier);
+  };
+
   if (quality === 0) return null;
   const settings = TIERS[quality];
   const active = pageVisible && ((worldOpen && !overlay) || otherViewVisible);
@@ -65,12 +82,8 @@ export function Scene({ ceiling }: { ceiling: DrawTier }) {
         }}
       >
         <PerformanceMonitor
-          flipflops={3}
-          onDecline={() => setQuality(Math.max(1, quality - 1) as DrawTier)}
-          onIncline={() =>
-            setQuality(Math.min(ceiling, quality + 1) as DrawTier)
-          }
-          onFallback={() => setQuality(1)}
+          onDecline={() => step(-1)}
+          onIncline={() => step(1)}
         />
         <ViewRenderer settings={settings} active={active} />
         <WorldView />
