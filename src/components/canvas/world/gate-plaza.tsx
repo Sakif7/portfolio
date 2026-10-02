@@ -16,7 +16,7 @@ export const GATE_URL = "/models/gate.glb";
 /** Areas the camera can end up inside. */
 const FADES = new Set(["gate", "nature"]);
 
-interface Box {
+export interface Box {
   name: string;
   position: [number, number, number];
   rotation: [number, number, number, number];
@@ -84,17 +84,33 @@ export function GatePlaza() {
   );
 }
 
-/** A collider box: Blender's unit cube, scaled to size by its object. */
-function boxOf(object: Object3D): Box {
+/**
+ * A collider box from a col_* cube. Its size is read from the geometry, not
+ * assumed: quantizing the model normalizes the cube's corners to ±1 and moves
+ * the rest into the node's scale, so the scale alone is half the size.
+ */
+export function boxOf(object: Object3D): Box {
   const position = new Vector3();
   const rotation = new Quaternion();
   const scale = new Vector3();
   object.matrixWorld.decompose(position, rotation, scale);
+  const half = new Vector3(0.5, 0.5, 0.5);
+  if (object instanceof Mesh) {
+    const geometry = object.geometry;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (box) {
+      box.getSize(half).multiplyScalar(0.5);
+      // An off-centre box moves its collider by the offset, in world space.
+      const centre = box.getCenter(new Vector3());
+      position.copy(centre.applyMatrix4(object.matrixWorld));
+    }
+  }
   return {
     name: object.name,
     position: position.toArray(),
     rotation: rotation.toArray() as Box["rotation"],
-    halfSize: [scale.x / 2, scale.y / 2, scale.z / 2],
+    halfSize: [half.x * scale.x, half.y * scale.y, half.z * scale.z],
   };
 }
 
