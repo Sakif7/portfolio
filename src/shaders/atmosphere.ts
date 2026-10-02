@@ -28,7 +28,7 @@ vec3 streakPath(float s, vec3 origin, float phase) {
   vec3 along = vec3(uWindDir.x, 0.0, uWindDir.y);
   vec3 across = vec3(-uWindDir.y, 0.0, uWindDir.x);
   return origin + along * s
-    + across * sin(s * 0.8 + phase) * 0.35
+    + across * sin(s * 1.1 + phase) * 0.45
     + vec3(0.0, 1.0, 0.0) * sin(s * 0.55 + phase * 1.7) * 0.25;
 }
 
@@ -44,7 +44,7 @@ void main() {
     + across * (streakHash(n) - 0.5) * uReach * 2.0
     - along * (0.3 + streakHash(n + 1.0) * 0.6) * uReach
     + vec3(0.0, 0.6 + streakHash(n + 2.0) * 2.6, 0.0);
-  float span = 2.2 + aSeed.y * 2.0;
+  float span = 1.6 + aSeed.y * 1.4;
   float head = age * uLife * (5.0 + aSeed.z * 2.0);
   float s = head - position.x * span;
   vec3 p = streakPath(s, origin, aSeed.x * 6.2832);
@@ -54,7 +54,8 @@ void main() {
   vec3 side = normalize(cross(tangent, toCamera));
   float width = 0.025 * sin(3.14159 * position.x);
   p += side * position.y * width;
-  vAlpha = sin(3.14159 * position.x) * sin(3.14159 * age);
+  // Not every cycle: a gust now and then, not a constant stream.
+  vAlpha = sin(3.14159 * position.x) * sin(3.14159 * age) * step(0.4, streakHash(n + 3.0));
   vAlpha *= 1.0 - smoothstep(18.0, 30.0, distance(cameraPosition, p));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }

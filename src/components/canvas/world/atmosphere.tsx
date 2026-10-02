@@ -40,7 +40,7 @@ import { rig } from "./rig";
 import { windUniforms } from "./wind";
 
 /** Streaks of wind in the air at once, and the segments along each. */
-const STREAKS = 9;
+const STREAKS = 8;
 const SEGMENTS = 24;
 /** Maple leaves on the wind round the player, in a box this big (metres). */
 const LEAVES = 44;
@@ -136,7 +136,7 @@ function WindStreaks() {
         uLife: { value: 3.2 },
         uReach: { value: 12 },
         uColor: { value: new Color("#fff1dc") },
-        uOpacity: { value: 0.26 },
+        uOpacity: { value: 0.18 },
       },
       transparent: true,
       depthWrite: false,
