@@ -2,18 +2,22 @@
  * The title screen's painting, alive (see the hero art). WebGL 1, no
  * three.js: it runs on the loader panel before the 3D code arrives.
  *
- * Parallax: the painting comes with a depth map (disparity, brighter is
- * nearer). For a camera offset, each pixel shows whatever surface lands
- * there: marching from the nearest level to the farthest, the first level
- * whose surface reaches it wins, so near things cover far ones as they move
- * instead of smearing over them. A level at `uZeroPlane` stays put.
+ * Two layers. The plate (the painting without the figure) comes with a
+ * depth map (disparity, brighter is nearer): for a camera offset, each pixel
+ * shows whatever surface lands there, marching from the nearest level to the
+ * farthest, the first level whose surface reaches it wins, so near things
+ * cover far ones as they move instead of smearing over them. A level at
+ * `uZeroPlane` stays put. The figure is a layer of his own over it, at the
+ * nearness of the ledge under his feet, so he stays planted on it and his
+ * edges stay clean.
  *
- * Life, all procedural: mist drifting through the island layers, maple
- * leaves falling from the tree, fireflies over the water and the ledge,
- * lantern and shrine lights flickering, the sun's path shimmering on the sea
- * and the waterfalls running. Positions are in the painting's coordinates
- * (0 to 1 across and down), so they belong to that painting; `uMotion` 0
- * stills it all.
+ * Life, all procedural: mist drifting through the island layers, fireflies
+ * over the water and the ledge, lantern and shrine lights flickering, the
+ * sun's path shimmering on the sea, the waterfalls running; his coat stirring
+ * in the wind and his hair fluttering, the lantern's flicker on his near
+ * side; maple leaves falling in front of him. Positions are in the painting's
+ * coordinates (0 to 1 across and down), so they belong to that painting;
+ * `uMotion` 0 stills it all.
  */
 export const heroVertex = /* glsl */ `
 attribute vec2 aPosition;
@@ -29,8 +33,13 @@ void main() {
 export const heroFragment = /* glsl */ `
 precision highp float;
 
-uniform sampler2D uPainting;
+uniform sampler2D uPlate;
 uniform sampler2D uDepth;
+uniform sampler2D uFigure;
+// Where the figure's image sits in the painting (x, y, width, height), and
+// how near he stands.
+uniform vec4 uFigureBox;
+uniform float uFigureNear;
 // The painting's coordinates at the screen's top-left corner, and the share
 // of the painting the screen spans (cover fit, with room for the motion).
 uniform vec4 uCrop;
@@ -123,12 +132,32 @@ float leaf(vec2 d, float angle, float flip) {
   return 1.0 - smoothstep(0.55, 1.0, length(q));
 }
 
+// The figure's colour and coverage at this pixel: his coat stirs in the wind
+// below the belt, most at the hem and not at all at his feet; his hair
+// flutters; the lantern on his left flickers on that side of him.
+vec4 figure(vec2 uv, float t) {
+  vec2 local = (atNearness(uv, uFigureNear) - uFigureBox.xy) / uFigureBox.zw;
+  float coat = smoothstep(0.45, 0.76, local.y) * (1.0 - smoothstep(0.8, 0.92, local.y));
+  float gust = 0.55 + 0.45 * sin(t * 0.6) * sin(t * 0.37 + 1.1);
+  float wave = sin(t * 2.0 - local.y * 9.0) * 0.65 + sin(t * 3.3 - local.y * 14.0 + 1.7) * 0.35;
+  float sway = coat * gust * (0.011 + 0.009 * wave) * uMotion;
+  float hair = (1.0 - smoothstep(0.0, 0.09, local.y)) * sin(t * 5.0 + local.x * 30.0) * 0.006 * uMotion;
+  vec2 at = vec2(local.x - sway - hair, local.y);
+  float inside = step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
+  vec4 him = texture2D(uFigure, clamp(at, 0.0, 1.0));
+  him.a *= inside;
+  float flicker = noise(vec2(t * 6.0, 3.7)) * 0.6 + noise(vec2(t * 13.0, 8.1)) * 0.4;
+  float nearSide = 1.0 - smoothstep(0.0, 0.6, at.x);
+  him.rgb *= 1.0 + nearSide * (flicker - 0.45) * 0.22 * uMotion * vec3(1.0, 0.85, 0.6);
+  return him;
+}
+
 void main() {
   vec2 uv = uCrop.xy + vScreen * uCrop.zw;
   vec3 hit = parallax(uv);
   vec2 p = hit.xy;
   float near = hit.z;
-  vec3 color = texture2D(uPainting, p).rgb;
+  vec3 color = texture2D(uPlate, p).rgb;
   float t = uTime * uMotion;
 
   if (uMotion > 0.0) {
@@ -182,8 +211,14 @@ void main() {
       }
     }
     color += fly * 1.4;
+  }
 
-    // Maple leaves drift down from the tree, turning over.
+  // Him, over the background and its fireflies.
+  vec4 him = figure(uv, t);
+  color = mix(color, him.rgb, him.a);
+
+  if (uMotion > 0.0) {
+    // Maple leaves drift down from the tree in front of him, turning over.
     for (int i = 0; i < 6; i++) {
       float k = float(i);
       float h = hash(vec2(k, 3.7));

@@ -5,8 +5,17 @@ import { useEffect, useRef } from "react";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { heroFragment, heroVertex } from "@/shaders/hero";
 
-const PAINTING = "/images/hero/painting.webp";
-const DEPTH = "/images/hero/depth.png";
+const HERO = "/images/hero";
+/** Where the figure sits in the painting and how near (scripts/hero.mjs). */
+interface Layout {
+  figure: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    nearness: number;
+  };
+}
 /** How much larger than the screen the painting is drawn, to move in. */
 const OVERSCAN = 1.07;
 /** The nearness that doesn't move: the middle distance. */
@@ -18,11 +27,12 @@ const MAX_PIXEL_RATIO = 1.5;
 
 /**
  * The title screen's painting, alive: it drifts in depth on its own and
- * leans with the pointer, mist moves through the islands, leaves fall,
+ * leans with the pointer, the figure on the ledge a layer of his own, his
+ * coat stirring in the wind; mist moves through the islands, leaves fall,
  * fireflies blink and the lights flicker (see the hero shader). A canvas, so
  * it never becomes the page's largest paint: the name stays that. It fades
  * in once drawn, pauses off screen, and with reduced motion holds still.
- * Without WebGL the painting is drawn still; with data saver, not at all.
+ * Without WebGL the whole painting is drawn still; with data saver, nothing.
  */
 export function HeroArt() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -33,17 +43,42 @@ export function HeroArt() {
     if (!element || saveData()) return;
     let disposed = false;
     let cleanup = () => {};
+    // If anything fails to load, the panel's own colour stays behind the name.
+    const ignore = () => {};
 
-    void Promise.all([bitmap(PAINTING), bitmap(DEPTH)])
-      .then(([painting, depth]) => {
-        if (disposed) return;
-        cleanup =
-          animate(element, painting, depth, reducedMotion) ??
-          drawStill(element, painting);
-      })
-      .catch(() => {
-        // The panel's own colour stays behind the name.
-      });
+    const gl = element.getContext("webgl", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      // The cut copies the panel, this frame included (see cut-open).
+      preserveDrawingBuffer: true,
+      powerPreference: "low-power",
+    });
+    if (gl) {
+      void Promise.all([
+        bitmap(`${HERO}/plate.webp`),
+        bitmap(`${HERO}/depth.png`),
+        bitmap(`${HERO}/figure.webp`),
+        fetch(`${HERO}/figure.json`).then((r) => r.json() as Promise<Layout>),
+      ])
+        .then(([plate, depth, figure, layout]) => {
+          if (disposed) return;
+          cleanup =
+            animate(
+              element,
+              gl,
+              { plate, depth, figure, layout },
+              reducedMotion,
+            ) ?? ignore;
+        })
+        .catch(ignore);
+    } else {
+      void bitmap(`${HERO}/painting.webp`)
+        .then((painting) => {
+          if (!disposed) cleanup = drawStill(element, painting);
+        })
+        .catch(ignore);
+    }
 
     return () => {
       disposed = true;
@@ -104,21 +139,19 @@ function fit(element: HTMLCanvasElement) {
   return ratio;
 }
 
+interface Art {
+  plate: ImageBitmap;
+  depth: ImageBitmap;
+  figure: ImageBitmap;
+  layout: Layout;
+}
+
 function animate(
   element: HTMLCanvasElement,
-  painting: ImageBitmap,
-  depth: ImageBitmap,
+  gl: WebGLRenderingContext,
+  art: Art,
   reducedMotion: boolean,
 ) {
-  const gl = element.getContext("webgl", {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    // The cut copies the panel, this frame included (see cut-open).
-    preserveDrawingBuffer: true,
-    powerPreference: "low-power",
-  });
-  if (!gl) return null;
   const program = link(gl, heroVertex, heroFragment);
   if (!program) return null;
 
@@ -134,7 +167,8 @@ function animate(
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   gl.useProgram(program);
 
-  const textures = [painting, depth].map((image, unit) => {
+  const { plate, depth, figure, layout } = art;
+  const textures = [plate, depth, figure].map((image, unit) => {
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -146,10 +180,14 @@ function animate(
     return texture;
   });
   const uniform = (name: string) => gl.getUniformLocation(program, name);
-  gl.uniform1i(uniform("uPainting"), 0);
+  gl.uniform1i(uniform("uPlate"), 0);
   gl.uniform1i(uniform("uDepth"), 1);
+  gl.uniform1i(uniform("uFigure"), 2);
+  const box = layout.figure;
+  gl.uniform4f(uniform("uFigureBox"), box.x, box.y, box.width, box.height);
+  gl.uniform1f(uniform("uFigureNear"), box.nearness);
   gl.uniform1f(uniform("uZeroPlane"), ZERO_PLANE);
-  gl.uniform1f(uniform("uPictureAspect"), painting.width / painting.height);
+  gl.uniform1f(uniform("uPictureAspect"), plate.width / plate.height);
   const uCrop = uniform("uCrop");
   const uOffset = uniform("uOffset");
   const uTime = uniform("uTime");
@@ -167,7 +205,7 @@ function animate(
   const draw = () => {
     const ratio = fit(element);
     gl.viewport(0, 0, element.width, element.height);
-    gl.uniform4f(uCrop, ...crop(element.width, element.height, painting));
+    gl.uniform4f(uCrop, ...crop(element.width, element.height, plate));
     gl.uniform2f(uResolution, element.width, element.height);
     gl.uniform1f(uPixelRatio, ratio);
     const moving = reducedMotion ? 0 : 1;
