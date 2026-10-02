@@ -109,7 +109,8 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
   };
 
   const action =
-    "cut-corner px-4 py-3 text-meta font-semibold tracking-[0.18em] whitespace-nowrap uppercase transition-transform duration-(--duration-fast) ease-out-expo active:scale-[0.97] sm:px-6";
+    // (Tighter on the narrowest phones, so the pair keeps inside the page's gutter.)
+    "cut-corner px-3 py-3 text-meta font-semibold tracking-[0.12em] whitespace-nowrap uppercase transition-transform duration-(--duration-fast) ease-out-expo active:scale-[0.97] min-[380px]:px-4 min-[380px]:tracking-[0.18em] sm:px-6";
   // Paper on the painting's dusk, and a quiet outline beside it.
   const primary = cn(
     action,
