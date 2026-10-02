@@ -6,7 +6,7 @@ import { Component, Suspense, useEffect, useRef, type ReactNode } from "react";
 import type { Mesh } from "three";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { isWorldOpen, useGame } from "@/stores/game";
+import { isWorldOpen, useGame, type SpawnPoint } from "@/stores/game";
 import { useScene } from "@/stores/scene";
 
 import { exposeWorld } from "../debug";
@@ -21,7 +21,8 @@ import { Grass } from "./grass";
 import { Landmarks } from "./landmarks";
 import { Player } from "./player";
 import { Terrain } from "./terrain";
-import { MAX_FRAME, rig } from "./rig";
+import { setPlace, type Place } from "./places";
+import { MAX_FRAME, rig, setShot, setWalkAreas, type Shot } from "./rig";
 import { Water } from "./water";
 import { advanceWind } from "./wind";
 
@@ -63,10 +64,32 @@ function DebugHandles() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
+  const advance = useThree((s) => s.advance);
   useEffect(
     () =>
-      exposeWorld({ gl, scene, camera, rig, game: useGame, stats: useScene }),
-    [gl, scene, camera],
+      exposeWorld({
+        gl,
+        scene,
+        camera,
+        rig,
+        game: useGame,
+        stats: useScene,
+        // Draws a frame now and returns it as a PNG data URL, transparent
+        // where nothing was drawn (for reference renders and posters).
+        capture: () => {
+          advance(performance.now());
+          return gl.domElement.toDataURL("image/png");
+        },
+        shot: (shot: Shot | null) => setShot(shot),
+        // Lets the player go anywhere until the page reloads.
+        unbound: () => setWalkAreas([]),
+        // Puts the player at a place, as a link into the world does.
+        teleport: (place: Place) => {
+          setPlace("debug", place);
+          useGame.getState().setSpawnAt("debug" as SpawnPoint);
+        },
+      }),
+    [gl, scene, camera, advance],
   );
   return null;
 }

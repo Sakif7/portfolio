@@ -31,7 +31,19 @@ export const rig = {
    * instead (see world-material).
    */
   blockers: [] as Box3[],
+  /**
+   * A fixed shot that overrides the follow camera while set: where the
+   * camera stands, what it looks at and its vertical field of view. For
+   * captures (the title screen) and staged moments.
+   */
+  shot: null as Shot | null,
 };
+
+export interface Shot {
+  position: Vector3;
+  target: Vector3;
+  fov: number;
+}
 
 /**
  * A subject to frame: its centre, the way its face points (flat, unit) and
@@ -112,6 +124,11 @@ export function setMoveTarget(point: Vector3 | null) {
 /** The solid volumes the follow camera keeps out of, as the world loads. */
 export function setCameraBlockers(boxes: Box3[]) {
   rig.blockers = boxes;
+}
+
+/** Holds the camera on a fixed shot, or hands it back with null. */
+export function setShot(shot: Shot | null) {
+  rig.shot = shot;
 }
 
 /** Points the camera at a subject, or back at the player with null. */

@@ -184,6 +184,14 @@ export function FollowCamera() {
     camera.position.add(kick);
     v.look.addScaledVector(kick, 0.4);
     camera.lookAt(v.look);
+    if (rig.shot) {
+      camera.position.copy(rig.shot.position);
+      camera.lookAt(rig.shot.target);
+      if (Math.abs(lens.fov - rig.shot.fov) > 1e-3) {
+        lens.fov = rig.shot.fov;
+        lens.updateProjectionMatrix();
+      }
+    }
     // His chest, for the see-through around him in the world's material.
     focusOn(v.chest.set(rig.player.x, rig.player.y + 1, rig.player.z), camera);
   });
