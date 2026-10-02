@@ -18,6 +18,7 @@ import {
 } from "react";
 import {
   BoxGeometry,
+  BufferAttribute,
   Euler,
   Matrix4,
   Mesh,
@@ -81,6 +82,12 @@ const LIMITS: Record<CutMaterial, { slice: number; stump: number }> = {
 /** A cut plane is never steeper than this from level. */
 const MIN_NORMAL_Y = Math.cos((58 * Math.PI) / 180);
 
+/**
+ * How far a whole bamboo stalk's top moves in the wind, per metre of its
+ * height, for each unit of the wind's bend (see the world's sway weights).
+ */
+const BAMBOO_SWAY = 0.12;
+
 const REGROW_AFTER = 9000; // ms after a stalk's last cut
 const GROW_TIME = 900; // ms
 const PIECE_LIFE = 7000; // ms
@@ -136,7 +143,16 @@ interface Piece extends NewPiece {
 export function Cuttables() {
   const gltf = use(loadGLTF(GATE_URL));
   // The world's palette material; bamboo is tall, so it fades near the camera.
-  const material = useMemo(() => worldMaterials(gltf.scene)?.fading, [gltf]);
+  const materials = useMemo(() => worldMaterials(gltf.scene), [gltf]);
+  const material = materials?.fading;
+  // Whole bamboo bends in the wind, its shadow with it.
+  const swaying = useMemo(
+    () =>
+      materials
+        ? { material: materials.swaying, depth: materials.swayingDepth }
+        : undefined,
+    [materials],
+  );
   const { groves, posts } = useMemo(() => layOut(gltf.scene), [gltf]);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const nextId = useRef(0);
@@ -168,6 +184,7 @@ export function Cuttables() {
           key={stalks[0]?.id}
           stalks={stalks}
           material={material}
+          swaying={swaying}
           onPiece={spawn}
         />
       ))}
@@ -471,15 +488,19 @@ const isWhole = (state: StalkState) =>
 
 /**
  * A set of stalks drawn as one mesh while whole. Cut stalks leave it for a
- * stump mesh of their own and rejoin once grown back.
+ * stump mesh of their own and rejoin once grown back. With `swaying`, the
+ * whole stalks bend in the wind; stumps, regrowing stalks and cut pieces
+ * stay rigid.
  */
 function CutGroup({
   stalks,
   material,
+  swaying,
   onPiece,
 }: {
   stalks: Stalk[];
   material: Material;
+  swaying?: { material: Material; depth: Material };
   onPiece: (piece: NewPiece) => void;
 }) {
   const reducedMotion = useReducedMotion();
@@ -498,8 +519,15 @@ function CutGroup({
   );
   useEffect(() => () => local.forEach((g) => g.dispose()), [local]);
   const world = useMemo(
-    () => local.map((g, i) => g.clone().applyMatrix4(stalks[i].matrix)),
-    [local, stalks],
+    () =>
+      local.map((g, i) => {
+        const placed = g.clone().applyMatrix4(stalks[i].matrix);
+        if (swaying) {
+          placed.setAttribute("_sway", swayWeights(g, stalks[i].shape.height));
+        }
+        return placed;
+      }),
+    [local, stalks, swaying],
   );
   useEffect(() => () => world.forEach((g) => g.dispose()), [world]);
 
@@ -567,7 +595,13 @@ function CutGroup({
   return (
     <>
       {merged ? (
-        <mesh geometry={merged} material={material} castShadow receiveShadow />
+        <mesh
+          geometry={merged}
+          material={swaying?.material ?? material}
+          customDepthMaterial={swaying?.depth}
+          castShadow
+          receiveShadow
+        />
       ) : null}
       {stalks.map((stalk, index) => {
         const state = states[index];
@@ -601,6 +635,20 @@ function CutGroup({
       </RigidBody>
     </>
   );
+}
+
+/**
+ * Each vertex's sway weight up a stalk (in its own frame, +Y from the foot):
+ * none at the foot, rising with the square of the height.
+ */
+function swayWeights(geometry: BufferGeometry, height: number) {
+  const position = geometry.getAttribute("position");
+  const weights = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    const t = Math.max(0, position.getY(i)) / height;
+    weights[i] = Math.min(1, BAMBOO_SWAY * height * t * t);
+  }
+  return new BufferAttribute(weights, 1);
 }
 
 /** A stalk's body up to its top, or to the low side of its cut. */

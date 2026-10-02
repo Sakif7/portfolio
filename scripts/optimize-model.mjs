@@ -133,7 +133,13 @@ await doc.transform(
   prune({ keepLeaves }),
   reorder({ encoder: MeshoptEncoder, target: "size" }),
   // 14-bit UVs keep flat-colour texture borders on their texels
-  quantize({ quantizeTexcoord: 14, quantizePosition: 14, quantizeNormal: 10 }),
+  // Custom attributes (the plants' _sway weights, 0 to 1) need no more than 8 bits.
+  quantize({
+    quantizeTexcoord: 14,
+    quantizePosition: 14,
+    quantizeNormal: 10,
+    quantizeGeneric: 8,
+  }),
 );
 doc
   .createExtension(EXTMeshoptCompression)

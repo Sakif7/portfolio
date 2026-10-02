@@ -1,5 +1,6 @@
 import {
   Mesh,
+  MeshDepthMaterial,
   Vector3,
   type Camera,
   type Material,
@@ -9,7 +10,10 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 
+import { windGlsl } from "@/shaders/wind";
+
 import { DISSOLVE_MARK, dissolveMarks } from "../ink-effect";
+import { windUniforms } from "./wind";
 
 /** Within these distances of the camera (metres), surfaces dissolve away. */
 const FADE_NEAR = 1.0;
@@ -44,6 +48,14 @@ export interface WorldMaterials {
    * it thins out instead of popping.
    */
   fading: MeshStandardMaterial;
+  /**
+   * The fading material, bending in the wind by each vertex's sway weight
+   * (`_sway`, from the world build: crowns and fronds, not trunks or
+   * rocks), for the plants; and the depth material their shadows need to
+   * bend with them.
+   */
+  swaying: MeshStandardMaterial;
+  swayingDepth: MeshDepthMaterial;
 }
 
 // Shared by every program built from the fading material.
@@ -84,31 +96,56 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
   base.needsUpdate = true;
 
   const fading = base.clone();
-  fading.onBeforeCompile = (shader) => {
-    shader.uniforms.uFocus = focus;
-    shader.uniforms.uAspect = aspect;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        /* glsl */ `#include <common>
+  fading.onBeforeCompile = (shader) => fadeAway(shader, fading);
+  fading.customProgramCacheKey = () => "world-fade";
+
+  const swaying = base.clone();
+  swaying.onBeforeCompile = (shader) => {
+    fadeAway(shader, swaying);
+    bendInWind(shader);
+  };
+  swaying.customProgramCacheKey = () => "world-sway";
+  const swayingDepth = new MeshDepthMaterial();
+  swayingDepth.onBeforeCompile = bendInWind;
+  swayingDepth.customProgramCacheKey = () => "world-sway-depth";
+
+  const materials = { base, fading, swaying, swayingDepth };
+  prepared.set(scene, materials);
+  return materials;
+}
+
+/**
+ * Dissolves a surface near the camera, in front of the player and close
+ * overhead at the top of the screen (see `fading`).
+ */
+function fadeAway(
+  shader: WebGLProgramParametersWithUniforms,
+  material: Material,
+) {
+  shader.uniforms.uFocus = focus;
+  shader.uniforms.uAspect = aspect;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
         varying vec4 vClip;`,
-      )
-      .replace(
-        "#include <project_vertex>",
-        /* glsl */ `#include <project_vertex>
+    )
+    .replace(
+      "#include <project_vertex>",
+      /* glsl */ `#include <project_vertex>
         vClip = gl_Position;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        /* glsl */ `#include <common>
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
         varying vec4 vClip;
         uniform vec3 uFocus;
         uniform float uAspect;`,
-      )
-      .replace(
-        "#include <clipping_planes_fragment>",
-        /* glsl */ `#include <clipping_planes_fragment>
+    )
+    .replace(
+      "#include <clipping_planes_fragment>",
+      /* glsl */ `#include <clipping_planes_fragment>
         {
           float depth = length(vViewPosition);
           float fade = smoothstep(${FADE_NEAR.toFixed(2)}, ${FADE_FAR.toFixed(2)}, depth);
@@ -120,14 +157,32 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
           fade = min(fade, 1.0 - top * (1.0 - smoothstep(${TOP_NEAR.toFixed(2)}, ${TOP_FAR.toFixed(2)}, depth)));
           ${ditherDiscard("fade")}
         }`,
-      );
-    markDissolving(shader, fading);
-  };
-  fading.customProgramCacheKey = () => "world-fade";
+    );
+  markDissolving(shader, material);
+}
 
-  const materials = { base, fading };
-  prepared.set(scene, materials);
-  return materials;
+/**
+ * Bends each vertex downwind as far as its sway weight says, in the wind
+ * everything shares (`windBend`), sampled where the vertex stands.
+ */
+function bendInWind(shader: WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms, windUniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+      attribute float _sway;
+      ${windGlsl}`,
+    )
+    .replace(
+      "#include <begin_vertex>",
+      /* glsl */ `#include <begin_vertex>
+      {
+        vec2 bend = windBend((modelMatrix * vec4(transformed, 1.0)).xz, 0.0) * _sway;
+        // In world metres: the mesh's transform carries its quantization's scale.
+        transformed += inverse(mat3(modelMatrix)) * vec3(bend.x, 0.0, bend.y);
+      }`,
+    );
 }
 
 /**

@@ -74,9 +74,14 @@ export function GatePlaza() {
       // which reads vertex normals: without them flat surfaces stripe with
       // acne. The shading itself is flat (see world-material).
       object.geometry.computeVertexNormals();
-      // The camera can pass through trees and the gate; they dissolve.
-      if (materials && FADES.has(object.name))
+      // The camera can pass through trees and the gate; they dissolve. The
+      // plants (the meshes with sway weights) also bend in the wind.
+      if (materials && object.geometry.hasAttribute("_sway")) {
+        object.material = materials.swaying;
+        object.customDepthMaterial = materials.swayingDepth;
+      } else if (materials && FADES.has(object.name)) {
         object.material = materials.fading;
+      }
     });
     setGround(
       GROUND.map((name) => gltf.scene.getObjectByName(name)).filter(
