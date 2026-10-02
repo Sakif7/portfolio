@@ -28,11 +28,21 @@ export function cutOpen(panel: HTMLElement, options: CutOptions) {
     overflow: "hidden",
   });
 
+  const canvases = [...panel.querySelectorAll("canvas")];
   const copy = (clipPath: string) => {
     const element = panel.cloneNode(true) as HTMLElement;
     element.removeAttribute("id");
     for (const node of element.querySelectorAll("[id]"))
       node.removeAttribute("id");
+    // A cloned canvas is blank: paint the live one's frame into it (the
+    // title's painting keeps its drawing buffer for this).
+    element.querySelectorAll("canvas").forEach((clone, i) => {
+      const source = canvases[i];
+      if (!source || source.width === 0) return;
+      clone.width = source.width;
+      clone.height = source.height;
+      clone.getContext("2d")?.drawImage(source, 0, 0);
+    });
     Object.assign(element.style, {
       position: "absolute",
       left: `${rect.left}px`,

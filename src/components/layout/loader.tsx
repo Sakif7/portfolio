@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useGame, type NoWorldReason } from "@/stores/game";
 
 import { cutOpen } from "./cut-open";
+import { HeroArt } from "./hero-art";
 
 const NO_WORLD: Record<NoWorldReason, string> = {
   webgl: "This browser can't run the 3D world.",
@@ -27,13 +28,12 @@ interface LoaderProps {
 }
 
 /**
- * The first screen: a full-screen panel with the name and the hero line.
- * A hairline along its diagonal fills as the first scene downloads; when the
- * world is ready, "Click to draw" cuts the panel open along that line.
- *
- * The diagonal always crosses the panel's centre, so the name sits just below
- * it and the cut goes through both words. The line and the actions sit in the
- * lower-right corner, where the diagonal never reaches.
+ * The first screen: the painted title, alive, with the name, the hero line
+ * and the actions centred in its sky. A hairline along the panel's diagonal
+ * fills as the first scene downloads; when the world is ready, "Click to
+ * draw" cuts the panel open along that line, out of the painting and into
+ * the 3D world. The diagonal crosses the name's last letters, as the cut
+ * crosses it in the painting it came from.
  */
 export function Loader({ title, lede, quickViewHref }: LoaderProps) {
   const panel = useRef<HTMLElement>(null);
@@ -107,6 +107,18 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
     });
   };
 
+  const action =
+    "cut-corner px-4 py-3 text-meta font-semibold tracking-[0.18em] whitespace-nowrap uppercase transition-transform duration-(--duration-fast) ease-out-expo active:scale-[0.97] sm:px-6";
+  // Paper on the painting's dusk, and a quiet outline beside it.
+  const primary = cn(
+    action,
+    "text-deep [--cut-fill:var(--color-paper)] [--cut-line:var(--color-paper)] hover:[--cut-fill:color-mix(in_oklch,var(--color-paper),var(--color-amber)_18%)]",
+  );
+  const secondary = cn(
+    action,
+    "text-paper [--cut-fill:color-mix(in_oklch,var(--color-deep),transparent_40%)] [--cut-line:color-mix(in_oklch,var(--color-paper),transparent_45%)] hover:[--cut-line:var(--color-paper)]",
+  );
+
   const status = noWorld
     ? NO_WORLD[noWorld]
     : phase === "failed"
@@ -118,6 +130,7 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
       ref={panel}
       className="[container-type:size] relative isolate h-svh min-h-[34rem] overflow-hidden bg-deep"
     >
+      <HeroArt />
       {noWorld ? null : (
         <div
           ref={bar}
@@ -140,57 +153,44 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
         </div>
       )}
 
-      <div className="relative mx-auto grid h-full max-w-content grid-rows-[1.4fr_auto_1fr] px-page">
-        <div className="row-start-2">{title}</div>
-      </div>
-
-      <div className="absolute right-0 bottom-[max(2rem,7cqh)] left-0">
-        <div className="mx-auto flex max-w-content flex-col items-end px-page text-right">
-          {lede}
-          {/* As tall as the button with or without it, so the group above
-              doesn't move when the device turns out to have no world. */}
-          <div className="mt-8 flex min-h-12 flex-wrap items-center justify-end gap-x-8 gap-y-4">
-            {noWorld ? null : phase === "failed" ? (
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="cut-corner px-5 py-3 text-body font-medium text-paper transition-transform duration-(--duration-fast) ease-out-expo hover:[--cut-line:var(--color-muted)] active:scale-[0.97]"
-              >
-                Reload
-              </button>
-            ) : (
-              <button
-                ref={drawButton}
-                type="button"
-                onClick={draw}
-                disabled={!ready}
-                // Holds its place while loading, so nothing shifts when it appears.
-                className={cn(
-                  "cut-corner px-5 py-3 text-body font-medium text-paper transition-transform duration-(--duration-fast) ease-out-expo hover:[--cut-line:var(--color-muted)] active:scale-[0.97]",
-                  !ready && "invisible",
-                )}
-              >
-                Click to draw
-              </button>
-            )}
-            <a
-              href={quickViewHref}
-              className="link-underline text-body text-paper"
+      <div className="relative mx-auto flex h-full max-w-content flex-col items-center px-page pt-[max(4rem,12cqh)] text-center sm:pt-[max(4.5rem,18cqh)]">
+        {title}
+        <div className="mt-[max(0.75rem,2.5cqh)]">{lede}</div>
+        {/* As tall as the buttons with or without the first, so nothing
+            moves when the device turns out to have no world. */}
+        <div className="mt-[max(1.5rem,5cqh)] flex min-h-12 items-center justify-center gap-3 sm:gap-4">
+          {noWorld ? null : phase === "failed" ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className={primary}
             >
-              Quick view
-            </a>
-          </div>
-
-          <p
-            aria-live="polite"
-            className="mt-4 min-h-[1lh] max-w-[46ch] text-meta text-muted"
-          >
-            {status}
-            {ready ? (
-              <span className="sr-only">The world is ready.</span>
-            ) : null}
-          </p>
+              Reload
+            </button>
+          ) : (
+            <button
+              ref={drawButton}
+              type="button"
+              onClick={draw}
+              disabled={!ready}
+              // Holds its place while loading, so nothing shifts when it appears.
+              className={cn(primary, !ready && "invisible")}
+            >
+              Click to draw
+            </button>
+          )}
+          <a href={quickViewHref} className={secondary}>
+            Quick view
+          </a>
         </div>
+
+        <p
+          aria-live="polite"
+          className="mt-4 min-h-[1lh] max-w-[46ch] text-meta text-paper/80"
+        >
+          {status}
+          {ready ? <span className="sr-only">The world is ready.</span> : null}
+        </p>
       </div>
     </section>
   );

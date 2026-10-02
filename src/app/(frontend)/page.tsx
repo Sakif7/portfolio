@@ -24,17 +24,19 @@ export default async function HomePage() {
         quickViewHref="#work"
         title={
           <h1
-            className="font-display text-display font-stretch-125%"
-            // Never taller than the panel allows, on short landscape screens.
-            style={{ fontSize: "min(var(--text-display), 16cqh)" }}
+            className="font-display font-light tracking-[0.16em] uppercase font-stretch-125%"
+            // Wide and light, set in the painting's sky; never taller than a
+            // short landscape screen allows.
+            style={{
+              fontSize: "min(clamp(2.25rem, 1rem + 4.6vw, 6rem), 11cqh)",
+              lineHeight: 1,
+            }}
           >
             {profile.name}
           </h1>
         }
         lede={
-          // Body size on phones: the diagonal is steep there, and the
-          // narrower line stays inside the corner it leaves.
-          <p className="text-body sm:text-lead">
+          <p className="text-body text-paper/85 sm:text-lead">
             {profile.tagline.split(/(?<=\.)\s+/).map((sentence, i) => (
               <span key={sentence} className="block">
                 {i > 0 ? " " : null}
