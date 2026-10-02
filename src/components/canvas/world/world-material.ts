@@ -20,6 +20,16 @@ const SEE_INNER = 0.14;
 const SEE_OUTER = 0.3;
 /** Only what's at least this much nearer the camera than him (metres). */
 const SEE_MARGIN = 0.8;
+/**
+ * At the top of the screen (from TOP_START to TOP_END in clip space), what's
+ * this close to the camera thins out too: cut off by the edge, a beam or a
+ * crown overhead reads as a bar across the view. The torii's tie beam does,
+ * on a phone, while he's just past the gate.
+ */
+const TOP_START = 0.7;
+const TOP_END = 0.95;
+const TOP_NEAR = 5.0;
+const TOP_FAR = 7.0;
 
 export interface WorldMaterials {
   /** The palette material, flat shaded, for the ground, plaza and water. */
@@ -103,6 +113,8 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
             vec2 offset = (vClip.xy / vClip.w - uFocus.xy) * vec2(uAspect, 1.0) * 0.5;
             fade = min(fade, smoothstep(${SEE_INNER.toFixed(2)}, ${SEE_OUTER.toFixed(2)}, length(offset)));
           }
+          float top = smoothstep(${TOP_START.toFixed(2)}, ${TOP_END.toFixed(2)}, vClip.y / vClip.w);
+          fade = min(fade, 1.0 - top * (1.0 - smoothstep(${TOP_NEAR.toFixed(2)}, ${TOP_FAR.toFixed(2)}, depth)));
           ${ditherDiscard("fade")}
         }`,
       );
