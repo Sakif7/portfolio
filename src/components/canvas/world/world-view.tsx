@@ -116,13 +116,19 @@ function ReadySignal() {
 
   useEffect(() => {
     let cancelled = false;
-    void gl.compileAsync(scene, camera).then(() => {
-      if (cancelled) return;
-      compiled.current = true;
-      invalidate();
+    // On the next task: in development, Strict Mode runs the world's effects
+    // twice, and the first run's cleanups dispose materials whose programs
+    // this would already be compiling.
+    const start = setTimeout(() => {
+      void gl.compileAsync(scene, camera).then(() => {
+        if (cancelled) return;
+        compiled.current = true;
+        invalidate();
+      });
     });
     return () => {
       cancelled = true;
+      clearTimeout(start);
     };
   }, [gl, scene, camera, invalidate]);
 
