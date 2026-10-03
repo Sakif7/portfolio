@@ -3,6 +3,8 @@ import { useId, type ReactNode } from "react";
 
 import type { Model } from "@/components/hud/content";
 
+import { RENDER_QUALITY } from "./model-list";
+
 /**
  * Sakif's 3D work, each model by his own render, shown large under its name
  * and what it is. In the world, the swords stand outside the armory, and
@@ -50,6 +52,7 @@ export function ModelGallery({
               height={model.render.height}
               // The first render is the page's largest image.
               priority={level === 1 && index === 0}
+              quality={RENDER_QUALITY}
               sizes="(min-width: 1600px) 1500px, 100vw"
               className="h-auto w-full"
             />

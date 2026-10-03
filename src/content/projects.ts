@@ -529,6 +529,25 @@ export const projects: Project[] = [
     status: "live",
   },
   {
+    slug: "telimedo-buddy",
+    title: "Telimedo buddy",
+    category: "3d",
+    summary: "Telimedo's mascot, built in Blender with 14 animation clips.",
+    description: "Telimedo's mascot, with 14 animation clips.",
+    stack: ["Blender"],
+    // Rendered from his file in its own studio and Wave pose (2026-10-03,
+    // approved by Sakif).
+    cover: {
+      src: "/images/projects/telimedo-buddy.webp",
+      alt: "Render of Telimedo's mascot waving: a rounded white head with a smiling screen for a face, a white coat over teal scrubs, and coral shoes",
+      width: 1920,
+      height: 1080,
+    },
+    links: [],
+    featured: false,
+    status: "live",
+  },
+  {
     slug: "zenhousing",
     title: "Zenhousing",
     category: "web",

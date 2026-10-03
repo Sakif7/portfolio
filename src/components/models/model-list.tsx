@@ -4,10 +4,16 @@ import type { Model } from "@/components/hud/content";
 import { cn } from "@/lib/utils";
 
 /**
+ * The renders' image quality: their studio skies and backdrops are smooth
+ * gradients, which band in blocks at the default 75 (allowed in next.config).
+ */
+export const RENDER_QUALITY = 90;
+
+/**
  * The 3D models in brief: each one's render with its name and line. In rows
  * (the menu, a list like its other tabs) the render is small and framed; in
- * columns (the quick view) the renders sit side by side, large. The 3D page
- * shows them full size.
+ * columns (the quick view, three across like its work) the renders sit side
+ * by side. The 3D page shows them full size.
  */
 export function ModelList({
   models,
@@ -24,7 +30,7 @@ export function ModelList({
     <ul
       className={cn(
         "grid",
-        rows ? "gap-6" : "gap-10 md:grid-cols-2 md:gap-x-gutter",
+        rows ? "gap-6" : "gap-10 md:grid-cols-3 md:gap-x-gutter",
       )}
     >
       {models.map((model) => (
@@ -47,8 +53,9 @@ export function ModelList({
             sizes={
               rows
                 ? "(min-width: 640px) 9rem, 7rem"
-                : "(min-width: 768px) 50vw, 100vw"
+                : "(min-width: 768px) 33vw, 100vw"
             }
+            quality={RENDER_QUALITY}
             className={cn("h-auto w-full", rows && "border border-edge")}
           />
           <div className="grid gap-1">
