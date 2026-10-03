@@ -38,10 +38,10 @@ import { worldMaterials } from "./world-material";
 
 /** The water at dusk. */
 const COLOURS = {
-  deep: "#1c2552",
-  shallow: "#2c6f7c",
+  deep: "#22508f",
+  shallow: "#3a9fa6",
   // Over the sand at the very edge, where the water is barely there.
-  edge: "#86a99b",
+  edge: "#a6d2c3",
   foam: "#e9e2d2",
   glint: "#ffcf9a",
 };
@@ -141,7 +141,10 @@ function waterMaterial(scene: Object3D, map: GroundMap) {
     uEdge: { value: new Color(COLOURS.edge) },
     uFoam: { value: new Color(COLOURS.foam) },
     uSkyLow: { value: new Color(SKY.horizon) },
-    uSkyHigh: { value: new Color(SKY.middle) },
+    // The sky high above mirrors bluer than the lavender band, or the sea goes pink.
+    uSkyHigh: {
+      value: new Color(SKY.middle).lerp(new Color(SKY.zenith), 0.55),
+    },
     uGlint: { value: new Color(COLOURS.glint).multiplyScalar(GLINT) },
   };
   material.onBeforeCompile = (shader) => {

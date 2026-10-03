@@ -134,10 +134,11 @@ export function ViewRenderer({
       effects.unshift(
         new BloomEffect({
           mipmapBlur: true,
-          intensity: 0.35,
-          // Low enough for emission at strength 1 (lanterns, energy lines) to glow.
-          luminanceThreshold: 0.5,
-          luminanceSmoothing: 0.15,
+          intensity: 0.55,
+          // Over the brighter world's lit surfaces, under emission at strength
+          // 1 (lanterns, energy lines) and the sun's highlights, which glow.
+          luminanceThreshold: 0.72,
+          luminanceSmoothing: 0.25,
         }),
       );
     }

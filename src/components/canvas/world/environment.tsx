@@ -20,20 +20,22 @@ import { useViewport } from "@/stores/viewport";
 import { TIERS } from "../quality";
 import { rig } from "./rig";
 
-// Dusk, in the interface's colour family so panels sit in the world.
-export const FOG = "#4a3560";
-/** Where the fog starts and where it's whole, in metres from the camera. */
-export const FOG_RANGE = [18, 70] as const;
+// Golden hour: a warm, light haze far off, as distance turns pale in clear
+// evening air (not a dark fog, which made the world gloomy).
+export const FOG = "#d8bfc4";
+/** Where the haze starts and where it's whole, in metres from the camera. */
+export const FOG_RANGE = [34, 120] as const;
 export const SKY = {
-  zenith: "#15172e",
-  middle: "#3a2c62",
-  horizon: "#c27a6c",
+  zenith: "#4d72c6",
+  middle: "#a19ad6",
+  horizon: "#ffc49a",
   below: FOG,
 };
 
 /**
- * Dusk: a low warm sun from the west-southwest, a violet sky fill and a cool
- * rim from the north-east, fog in the panels' colour family. On tiers with
+ * Golden hour: a strong, warm sun low in the west-south-west, a bright fill
+ * from the blue sky so shadows stay coloured and light, a soft second fill
+ * from the north-east, and a pale warm haze in the distance. On tiers with
  * shadow maps the sun's shadows follow the player; tier 1 gets a blob.
  */
 export function Environment() {
@@ -44,12 +46,12 @@ export function Environment() {
   return (
     <>
       <fog attach="fog" args={[FOG, ...FOG_RANGE]} />
-      <hemisphereLight args={["#7d7fc8", "#2f2f26", 1.3]} />
+      <hemisphereLight args={["#c2d3ff", "#86704e", 1.75]} />
       <Sun shadowSize={shadowSize} />
       <directionalLight
         position={[8, 6, -10]}
-        intensity={0.9}
-        color="#9aa4ff"
+        intensity={0.55}
+        color="#b6c8ff"
       />
       <Sky />
       {shadowSize === 0 ? <BlobShadow /> : null}
@@ -84,8 +86,8 @@ function Sun({ shadowSize }: { shadowSize: number }) {
   return (
     <directionalLight
       ref={light}
-      intensity={2.1}
-      color="#ffb27a"
+      intensity={3.0}
+      color="#ffcd94"
       castShadow={shadowSize > 0}
       shadow-mapSize={[shadowSize || 512, shadowSize || 512]}
       shadow-camera-left={-16}
@@ -115,8 +117,8 @@ function Sky() {
           uHorizon: { value: new Color(SKY.horizon) },
           uBelow: { value: new Color(SKY.below) },
           uSunDir: { value: SUN_DISC },
-          uSunCore: { value: new Color("#ffb067") },
-          uSunRim: { value: new Color("#f0542f") },
+          uSunCore: { value: new Color("#fff0c8") },
+          uSunRim: { value: new Color("#ffa060") },
           // Radians: about twice the real sun, as painted suns are.
           uSunSize: { value: 0.022 },
         },

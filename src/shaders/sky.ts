@@ -1,5 +1,6 @@
-// The dusk sky: indigo overhead, violet through the middle, a warm band at the
-// horizon, and the setting sun low in the west-south-west with its glow.
+// The golden-hour sky: clear blue overhead, lavender through the middle, a warm
+// band at the horizon, and the setting sun low in the west-south-west with its
+// glow.
 // Drawn on the inside of a sphere around the world, without fog.
 
 export const skyVertex = /* glsl */ `
@@ -27,9 +28,9 @@ export const skyFragment = /* glsl */ `
 
   void main() {
     float h = vDirection.y;
-    // The warm band hugs the horizon; violet takes over within a few degrees.
-    vec3 color = mix(uHorizon, uMiddle, smoothstep(0.0, 0.1, h));
-    color = mix(color, uZenith, smoothstep(0.1, 0.75, h));
+    // The warm band rises a little from the horizon into lavender, then blue.
+    vec3 color = mix(uHorizon, uMiddle, smoothstep(0.0, 0.16, h));
+    color = mix(color, uZenith, smoothstep(0.14, 0.8, h));
 
     // The sun, seen from the camera: a disc, hotter at its heart, in a wide
     // warm glow along the horizon. Its lower edge sinks into the haze.
