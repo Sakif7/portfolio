@@ -115,15 +115,39 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
 }
 
 /**
+ * A house's material: the fading one, with the whole house dissolving as far
+ * as `shown` says (1 whole, 0 gone) while it stands between the camera and
+ * the player (see house-fade).
+ */
+export function houseMaterial(
+  materials: WorldMaterials,
+  shown: { value: number },
+  sway: boolean,
+) {
+  const material = materials.base.clone();
+  material.onBeforeCompile = (shader) => {
+    fadeAway(shader, material, shown);
+    // A house's noren bend in the wind too.
+    if (sway) bendInWind(shader);
+  };
+  material.customProgramCacheKey = () =>
+    sway ? "world-fade-house-sway" : "world-fade-house";
+  return material;
+}
+
+/**
  * Dissolves a surface near the camera, in front of the player and close
- * overhead at the top of the screen (see `fading`).
+ * overhead at the top of the screen (see `fading`), and all over as far as
+ * `shown` says, when it's given.
  */
 function fadeAway(
   shader: WebGLProgramParametersWithUniforms,
   material: Material,
+  shown?: { value: number },
 ) {
   shader.uniforms.uFocus = focus;
   shader.uniforms.uAspect = aspect;
+  shader.uniforms.uShown = shown ?? { value: 1 };
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -141,7 +165,8 @@ function fadeAway(
       /* glsl */ `#include <common>
         varying vec4 vClip;
         uniform vec3 uFocus;
-        uniform float uAspect;`,
+        uniform float uAspect;
+        uniform float uShown;`,
     )
     .replace(
       "#include <clipping_planes_fragment>",
@@ -155,6 +180,7 @@ function fadeAway(
           }
           float top = smoothstep(${TOP_START.toFixed(2)}, ${TOP_END.toFixed(2)}, vClip.y / vClip.w);
           fade = min(fade, 1.0 - top * (1.0 - smoothstep(${TOP_NEAR.toFixed(2)}, ${TOP_FAR.toFixed(2)}, depth)));
+          fade = min(fade, uShown);
           ${ditherDiscard("fade")}
         }`,
     );

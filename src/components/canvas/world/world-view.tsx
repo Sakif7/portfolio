@@ -18,6 +18,7 @@ import { Environment } from "./environment";
 import { FollowCamera } from "./follow-camera";
 import { GatePlaza } from "./gate-plaza";
 import { Grass } from "./grass";
+import { HouseFades } from "./house-fade";
 import { Koi } from "./koi";
 import { Landmarks } from "./landmarks";
 import { Player } from "./player";
@@ -50,6 +51,7 @@ export function WorldView() {
           <Terrain />
           <Grass />
           <Water />
+          <HouseFades />
           <Koi />
           <Atmosphere />
           <Landmarks />

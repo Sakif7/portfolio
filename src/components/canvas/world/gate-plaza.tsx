@@ -12,14 +12,16 @@ import {
   MeshBasicMaterial,
   Quaternion,
   Vector3,
+  type Material,
   type Object3D,
 } from "three";
 
 import { loadGLTF } from "../gltf";
 import { setGround } from "./ground";
+import { houseFade, setHouseBoxes } from "./house-fade";
 import type { Place } from "./places";
 import { setCameraBlockers, setWalkAreas, type WalkArea } from "./rig";
-import { worldMaterials } from "./world-material";
+import { houseMaterial, worldMaterials } from "./world-material";
 
 export const GATE_URL = "/models/gate.glb";
 
@@ -40,6 +42,10 @@ const GROUND = [
   "arrival",
   "plaza",
   "town",
+  "house_teahouse",
+  "house_shop",
+  "house_storehouse",
+  "house_armory",
   "gate",
   "road",
 ];
@@ -47,11 +53,14 @@ const GROUND = [
 const BLOCKERS = /^col_(shrine_|board$)/;
 /**
  * The houses' colliders. Each holds the walls, which people walk up to
- * under the eaves; the camera keeps out of the roof as well: up past the
- * ridge's end tiles and out over the eaves, in metres.
+ * under the eaves; a house fades while it's in the camera's way, and its
+ * box for that takes in the roof as well: up past the ridge's end tiles and
+ * out over the eaves, in metres.
  */
 const HOUSES = /^col_house_/;
 const ROOF = { rise: 2.1, eaves: 0.45 };
+/** The houses' own meshes (house_<name>), each with its own fade. */
+const HOUSE_MESH = /^house_/;
 /** Writes depth and nothing else (see boat_mask). */
 const waterMask = new MeshBasicMaterial({ colorWrite: false });
 
@@ -87,6 +96,7 @@ export function GatePlaza() {
 
   useLayoutEffect(() => {
     const materials = worldMaterials(gltf.scene);
+    const made: Material[] = [];
     gltf.scene.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       if (object.name.startsWith("col_")) {
@@ -107,9 +117,21 @@ export function GatePlaza() {
       // which reads vertex normals: without them flat surfaces stripe with
       // acne. The shading itself is flat (see world-material).
       object.geometry.computeVertexNormals();
-      // The camera can pass through trees and the gate; they dissolve. The
-      // plants (the meshes with sway weights) also bend in the wind.
-      if (materials && object.geometry.hasAttribute("_sway")) {
+      // Houses fade whole while they're in the camera's way (their noren
+      // still bend in the wind). The plants (the meshes with sway weights)
+      // bend in the wind; the camera can pass through trees and the gate,
+      // which dissolve.
+      const sway = object.geometry.hasAttribute("_sway");
+      if (materials && HOUSE_MESH.test(object.name)) {
+        const material = houseMaterial(
+          materials,
+          houseFade(object.name).shown,
+          sway,
+        );
+        made.push(material);
+        object.material = material;
+        if (sway) object.customDepthMaterial = materials.swayingDepth;
+      } else if (materials && sway) {
         object.material = materials.swaying;
         object.customDepthMaterial = materials.swayingDepth;
       } else if (materials && FADES.has(object.name)) {
@@ -123,13 +145,21 @@ export function GatePlaza() {
     );
     setCameraBlockers(
       boxes.filter((box) => BLOCKERS.test(box.name)).map(boundsOf),
-      boxes.filter((box) => HOUSES.test(box.name)).map(roofOf),
+    );
+    setHouseBoxes(
+      new Map(
+        boxes
+          .filter((box) => HOUSES.test(box.name))
+          .map((box) => [box.name.replace(/^col_/, ""), roofOf(box)]),
+      ),
     );
     setWalkAreas(walkAreasOf(gltf.scene));
     return () => {
       setGround([]);
       setCameraBlockers([]);
+      setHouseBoxes(null);
       setWalkAreas([]);
+      for (const material of made) material.dispose();
     };
   }, [gltf, boxes]);
 

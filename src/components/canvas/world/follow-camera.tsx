@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
-import { Ray, Vector3, type Box3, type PerspectiveCamera } from "three";
+import { Ray, Vector3, type PerspectiveCamera } from "three";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { takeCameraInput } from "@/lib/game/input";
@@ -59,8 +59,6 @@ export function FollowCamera() {
     framed: { position: new Vector3(), target: new Vector3() },
     /** How far out the camera may stand, short of a building in the way. */
     room: { distance: FOLLOW.maxDistance },
-    /** How steeply it looks down to see over a building in the way. */
-    lift: FOLLOW.pitch,
     /** The world view's own field of view, read from the camera. */
     baseFov: 0,
     /** 0 is the close shot, 1 the follow camera. */
@@ -147,16 +145,10 @@ export function FollowCamera() {
       }
     }
     v.target.lerp(v.goal, 1 - Math.exp(-FOLLOW.damping * delta));
-    // With a building at his back the camera climbs to look over it, rather
-    // than closing in on him; it settles back once the view is clear.
-    const need = clearPitch(v.target, v.pitch, v.distance);
-    const rate = need > v.lift ? 6 : 1.5;
-    v.lift += (need - v.lift) * (1 - Math.exp(-rate * delta));
-    const pitch = Math.max(v.pitch, v.lift);
-    const across = Math.cos(pitch) * v.distance;
+    const across = Math.cos(v.pitch) * v.distance;
     v.desired.set(
       v.target.x + Math.sin(rig.yaw) * across,
-      v.target.y + Math.sin(pitch) * v.distance,
+      v.target.y + Math.sin(v.pitch) * v.distance,
       v.target.z + Math.cos(rig.yaw) * across,
     );
     keepOut(v.target, v.desired, v.room, delta);
@@ -212,73 +204,11 @@ const crossing = new Vector3();
 /** Room left between the camera and a building it comes in front of. */
 const CLEARANCE = 0.4;
 const NEAREST = 1.2;
-/**
- * How far it climbs, radians above the horizon: to see over a house, then
- * at most to see round a building it can't see through.
- */
-const OVER_ROOF = 0.95;
-const RISE = 1.3;
-const spot = new Vector3();
 
 /**
- * How steeply the camera looks down at him, at least `from`: the least pitch
- * that sees over every building, unless that's steeper than OVER_ROOF; then
- * the least from there that sees past the buildings it can't look through
- * (rig.blockers) from outside every house (rig.roofs), which dissolve round
- * him. (From there, not from `from`: walking up to a house, the camera
- * climbs as he nears it and stays up.)
- */
-function clearPitch(target: Vector3, from: number, distance: number) {
-  for (let pitch = from; pitch < OVER_ROOF; pitch += 0.05) {
-    aim(target, pitch);
-    if (
-      freeOf(rig.blockers, target, distance) >= distance * 0.85 &&
-      freeOf(rig.roofs, target, distance) >= distance * 0.85
-    ) {
-      return pitch;
-    }
-  }
-  for (let pitch = Math.max(from, OVER_ROOF); pitch < RISE; pitch += 0.05) {
-    aim(target, pitch);
-    spot.copy(target).addScaledVector(sight.direction, distance);
-    if (
-      freeOf(rig.blockers, target, distance) >= distance * 0.85 &&
-      !rig.roofs.some((box) => box.containsPoint(spot))
-    ) {
-      return pitch;
-    }
-  }
-  return RISE;
-}
-
-/** Points the sight line from the player up at `pitch`, on the camera's yaw. */
-function aim(target: Vector3, pitch: number) {
-  const across = Math.cos(pitch);
-  sight.origin.copy(target);
-  sight.direction.set(
-    Math.sin(rig.yaw) * across,
-    Math.sin(pitch),
-    Math.cos(rig.yaw) * across,
-  );
-}
-
-/** How far the sight line runs from the player before one of `boxes`. */
-function freeOf(boxes: Box3[], target: Vector3, distance: number) {
-  let free = distance;
-  for (const box of boxes) {
-    if (box.containsPoint(target) || !sight.intersectBox(box, crossing)) {
-      continue;
-    }
-    free = Math.min(free, target.distanceTo(crossing));
-  }
-  return free;
-}
-
-/**
- * Brings the camera in front of any building it can't see through
- * (rig.blockers) between the player and where it would stand, or of a house
- * it would stand in: at once, so it never shows the inside of one, then back
- * out gently as the view clears.
+ * Brings the camera in front of any building (rig.blockers) between the
+ * player and where it would stand: at once, so it never shows the inside of
+ * one, then back out gently as the view clears.
  */
 function keepOut(
   target: Vector3,
@@ -293,17 +223,6 @@ function keepOut(
   let free = length;
   for (const box of rig.blockers) {
     if (box.containsPoint(target) || !sight.intersectBox(box, crossing)) {
-      continue;
-    }
-    const reach = target.distanceTo(crossing) - CLEARANCE;
-    free = Math.min(free, Math.max(NEAREST, reach));
-  }
-  for (const box of rig.roofs) {
-    if (
-      box.containsPoint(target) ||
-      !box.containsPoint(desired) ||
-      !sight.intersectBox(box, crossing)
-    ) {
       continue;
     }
     const reach = target.distanceTo(crossing) - CLEARANCE;
