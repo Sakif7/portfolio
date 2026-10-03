@@ -43,15 +43,26 @@ import { windUniforms } from "./wind";
 
 /** Tufts are drawn in square chunks this many metres across. */
 const CHUNK = 8;
-/** Tufts in a texel of the densest grass, on average. */
-const PER_TEXEL = 1.6;
-const BLADES = 7;
+/**
+ * Each texel of the ground map is split into this many cells a side, and a
+ * tuft roots in each (as the texel's density says), jittered in its cell:
+ * an even cover, never clumps with bare ground between.
+ */
+const CELLS = 2;
+const BLADES = 4;
 /** A tuft's height, shortest to tallest, in metres. */
-const HEIGHT = [0.16, 0.5] as const;
-/** From the camera, where tufts start thinning out and where the last goes. */
-const THIN = [24, 44] as const;
-/** The share of tufts each quality tier draws. */
-const KEEP: Record<QualityTier, number> = { 0: 0, 1: 0.45, 2: 0.75, 3: 1 };
+const HEIGHT = [0.18, 0.46] as const;
+/**
+ * From the camera, where tufts start thinning out and where the last goes,
+ * by quality tier: near the player the cover is always full; lower tiers
+ * draw less of the distance, where the ground's own texture carries on.
+ */
+const THIN: Record<QualityTier, readonly [number, number]> = {
+  0: [0, 0],
+  1: [11, 19],
+  2: [16, 28],
+  3: [22, 38],
+};
 /** Base and tip colours for each ground swatch the map names (0: other). */
 const SWATCHES: [string, string][] = [
   ["#4e6c33", "#6c9247"],
@@ -59,8 +70,11 @@ const SWATCHES: [string, string][] = [
   ["#315027", "#4e6c33"],
   ["#56843f", "#639748"],
 ];
-/** How much darker a tuft is at its root than the ground's colour. */
-const ROOT_SHADE = 0.82;
+/**
+ * A tuft's colour at its root against the ground's: the same, so the cover
+ * melts into the ground instead of each tuft standing out.
+ */
+const ROOT_SHADE = 1;
 
 /**
  * Grass over the open ground, from the ground map the world build exports:
@@ -81,7 +95,7 @@ export function Grass() {
   useEffect(() => () => field.dispose(), [field]);
 
   useFrame((state) => {
-    field.update(state.camera.position, rig.player, KEEP[quality]);
+    field.update(state.camera.position, rig.player, THIN[quality]);
   });
 
   return <primitive object={field.root} />;
@@ -103,7 +117,7 @@ class GrassField {
   private readonly uniforms = {
     uView: { value: new Vector3() },
     uPlayer: { value: new Vector3() },
-    uThin: { value: new Vector2(...THIN) },
+    uThin: { value: new Vector2(...THIN[3]) },
     uKeep: { value: 1 },
     uBase: {
       value: SWATCHES.map(([base]) =>
@@ -155,27 +169,40 @@ class GrassField {
       const [ci, cj] = key.split(",").map(Number);
       const x0 = map.x0 + ci * CHUNK;
       const z0 = map.z0 + cj * CHUNK;
-      const chunk = this.chunkOf(tufts, [x0, z0, x0 + CHUNK, z0 + CHUNK]);
+      const rect: Chunk["rect"] = [x0, z0, x0 + CHUNK, z0 + CHUNK];
+      const chunk = this.chunkOf(tufts, rect, ci * 131 + cj);
       this.chunks.push(chunk);
       this.root.add(chunk.mesh);
     }
   }
 
-  private chunkOf(tufts: Tuft[], rect: Chunk["rect"]): Chunk {
-    // Lowest ranks first: drawing the first n instances draws the n kept.
-    tufts.sort((a, b) => a.rank - b.rank);
-    const roots = new Float32Array(tufts.length * 4);
-    const shapes = new Float32Array(tufts.length * 4);
-    const tilts = new Float32Array(tufts.length * 2);
+  /**
+   * A chunk's instances from its tufts' numbers (TUFT of them each). Each
+   * tuft takes a random slot, and its rank is its slot's place in the order:
+   * drawing the first n instances draws an even sample of n, the ones kept.
+   */
+  private chunkOf(tufts: number[], rect: Chunk["rect"], seed: number): Chunk {
+    const count = tufts.length / TUFT;
+    const slots = shuffled(count, seeded(seed));
+    const roots = new Float32Array(count * 4);
+    const shapes = new Float32Array(count * 4);
+    const tilts = new Float32Array(count * 2);
     let low = Infinity;
     let high = -Infinity;
-    tufts.forEach((tuft, k) => {
-      roots.set([tuft.x, tuft.y, tuft.z, tuft.turn], k * 4);
-      shapes.set([tuft.height, tuft.width, tuft.swatch, tuft.rank], k * 4);
-      tilts.set([tuft.tiltX, tuft.tiltZ], k * 2);
-      low = Math.min(low, tuft.y);
-      high = Math.max(high, tuft.y + tuft.height);
-    });
+    for (let k = 0; k < count; k++) {
+      const at = k * TUFT;
+      const slot = slots[k];
+      const y = tufts[at + 1];
+      const height = tufts[at + 4];
+      roots.set([tufts[at], y, tufts[at + 2], tufts[at + 3]], slot * 4);
+      shapes.set(
+        [height, tufts[at + 5], tufts[at + 6], (slot + 0.5) / count],
+        slot * 4,
+      );
+      tilts.set([tufts[at + 7], tufts[at + 8]], slot * 2);
+      low = Math.min(low, y);
+      high = Math.max(high, y + height);
+    }
 
     const geometry = new InstancedBufferGeometry();
     geometry.setIndex(this.tuft.index);
@@ -185,7 +212,7 @@ class GrassField {
     geometry.setAttribute("aRoot", new InstancedBufferAttribute(roots, 4));
     geometry.setAttribute("aShape", new InstancedBufferAttribute(shapes, 4));
     geometry.setAttribute("aTilt", new InstancedBufferAttribute(tilts, 2));
-    geometry.instanceCount = tufts.length;
+    geometry.instanceCount = count;
     // The shader places every blade, so three.js can't measure the chunk:
     // its bounds are given, with room for the wind.
     const [x0, z0, x1, z1] = rect;
@@ -199,23 +226,25 @@ class GrassField {
     mesh.matrixAutoUpdate = false;
     // Clicks and taps go to the ground beneath.
     mesh.raycast = () => {};
-    return { mesh, count: tufts.length, rect };
+    return { mesh, count, rect };
   }
 
   /**
    * Follows the camera and the player, and draws in each chunk only the
-   * tufts its nearest point keeps.
+   * tufts its nearest point keeps, thinning over `thin` (from the camera).
    */
-  update(camera: Vector3, player: Vector3, keep: number) {
+  update(camera: Vector3, player: Vector3, thin: readonly [number, number]) {
     this.uniforms.uView.value.copy(camera);
     this.uniforms.uPlayer.value.copy(player);
+    this.uniforms.uThin.value.set(thin[0], thin[1]);
+    const keep = thin[1] > 0 ? 1 : 0;
     this.uniforms.uKeep.value = keep;
     for (const chunk of this.chunks) {
       const [x0, z0, x1, z1] = chunk.rect;
       const dx = Math.max(x0 - camera.x, 0, camera.x - x1);
       const dz = Math.max(z0 - camera.z, 0, camera.z - z1);
       const share =
-        keep * (1 - smoothstep(THIN[0], THIN[1], Math.hypot(dx, dz)));
+        keep * (1 - smoothstep(thin[0], thin[1], Math.hypot(dx, dz)));
       chunk.mesh.visible = share > 0;
       chunk.mesh.geometry.instanceCount = Math.min(
         chunk.count,
@@ -230,62 +259,72 @@ class GrassField {
   }
 }
 
-interface Tuft {
-  x: number;
-  y: number;
-  z: number;
-  turn: number;
-  height: number;
-  width: number;
-  swatch: number;
-  rank: number;
-  tiltX: number;
-  tiltZ: number;
-}
+/** Numbers per tuft: x, y, z, turn, height, width, swatch, tilt x, tilt z. */
+const TUFT = 9;
 
 /**
- * Where tufts grow: in each texel, as many as its density says (on
- * average), scattered a little past its edges so no grid shows, at the
- * terrain's height. Grouped by chunk.
+ * Where tufts grow: each texel split into CELLS by CELLS cells, a tuft in
+ * each as often as the texel's density says, jittered within its cell (a
+ * little past it, so no grid shows), its root just under the terrain so it
+ * never floats. Grouped by chunk, as flat lists of TUFT numbers each.
  */
 function plant(map: GroundMap) {
-  const chunks = new Map<string, Tuft[]>();
+  const chunks = new Map<string, number[]>();
   const e = map.step;
+  const cell = e / CELLS;
   for (let j = 0; j < map.height; j++) {
     for (let i = 0; i < map.width; i++) {
       const { density, tall, swatch } = texel(map, i, j);
       if (density === 0) continue;
       const random = seeded(i * 7919 + j * 104729);
-      const count = Math.floor(density * PER_TEXEL + random());
-      for (let k = 0; k < count; k++) {
-        const x = map.x0 + (i + 0.5 + (random() - 0.5) * 1.6) * e;
-        const z = map.z0 + (j + 0.5 + (random() - 0.5) * 1.6) * e;
-        const height =
-          (HEIGHT[0] + (HEIGHT[1] - HEIGHT[0]) * tall) * (0.8 + 0.4 * random());
-        const nx =
-          (heightAt(map, x - e, z) - heightAt(map, x + e, z)) / (2 * e);
-        const nz =
-          (heightAt(map, x, z - e) - heightAt(map, x, z + e)) / (2 * e);
-        const length = Math.hypot(nx, 1, nz);
-        const key = `${Math.floor((x - map.x0) / CHUNK)},${Math.floor((z - map.z0) / CHUNK)}`;
-        let tufts = chunks.get(key);
-        if (!tufts) chunks.set(key, (tufts = []));
-        tufts.push({
-          x,
-          y: heightAt(map, x, z),
-          z,
-          turn: random() * Math.PI * 2,
-          height,
-          width: height * 0.6 + 0.06,
-          swatch,
-          rank: random(),
-          tiltX: nx / length,
-          tiltZ: nz / length,
-        });
+      // The ground's slope, once a texel: the tufts are lit by it.
+      const cx = map.x0 + (i + 0.5) * e;
+      const cz = map.z0 + (j + 0.5) * e;
+      const nx =
+        (heightAt(map, cx - e, cz) - heightAt(map, cx + e, cz)) / (2 * e);
+      const nz =
+        (heightAt(map, cx, cz - e) - heightAt(map, cx, cz + e)) / (2 * e);
+      const length = Math.hypot(nx, 1, nz);
+      for (let a = 0; a < CELLS; a++) {
+        for (let b = 0; b < CELLS; b++) {
+          if (random() >= density) continue;
+          const x = map.x0 + i * e + (a + 0.5 + (random() - 0.5) * 1.3) * cell;
+          const z = map.z0 + j * e + (b + 0.5 + (random() - 0.5) * 1.3) * cell;
+          const height =
+            (HEIGHT[0] + (HEIGHT[1] - HEIGHT[0]) * tall) *
+            (0.8 + 0.4 * random());
+          const key = `${Math.floor((x - map.x0) / CHUNK)},${Math.floor((z - map.z0) / CHUNK)}`;
+          let tufts = chunks.get(key);
+          if (!tufts) chunks.set(key, (tufts = []));
+          tufts.push(
+            x,
+            heightAt(map, x, z) - 0.02,
+            z,
+            random() * Math.PI * 2,
+            height,
+            height * 0.42 + 0.05,
+            swatch,
+            nx / length,
+            nz / length,
+          );
+        }
       }
     }
   }
   return chunks;
+}
+
+/** The numbers 0 to n - 1 in a random order (Fisher-Yates). */
+function shuffled(n: number, random: () => number) {
+  const order = new Uint32Array(n);
+  for (let k = 0; k < n; k++) order[k] = k;
+  for (let k = n - 1; k > 0; k--) {
+    const pick = Math.floor(random() * (k + 1));
+    const held = order[k];
+    order[k] = order[pick];
+    order[pick] = held;
+  }
+  return order;
 }
 
 /**
@@ -302,10 +341,10 @@ function tuftGeometry() {
     const angle = (b / BLADES) * Math.PI * 2 + random() * 0.9;
     const ox = Math.cos(angle);
     const oz = Math.sin(angle);
-    const tall = b === 0 ? 1 : 0.6 + random() * 0.4;
-    const lean = b === 0 ? 0.05 : 0.12 + random() * 0.28;
-    const width = 0.22 + random() * 0.08;
-    const root = 0.12 * random();
+    const tall = b === 0 ? 1 : 0.7 + random() * 0.3;
+    const lean = b === 0 ? 0.05 : 0.1 + random() * 0.2;
+    const width = 0.24 + random() * 0.08;
+    const root = 0.18 * random();
     const first = positions.length / 3;
     for (const t of [0, 0.5, 1]) {
       const reach = root + lean * t * t;

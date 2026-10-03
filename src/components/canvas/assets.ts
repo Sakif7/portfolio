@@ -4,7 +4,7 @@
 export const FIRST_SCENE = [
   { url: "/models/sakif.glb", bytes: 3_130_000 },
   { url: "/models/gate.glb", bytes: 840_000 },
-  { url: "/textures/ground-map.png", bytes: 55_000 },
+  { url: "/textures/ground-map.png", bytes: 51_000 },
   { url: "/textures/ground-splat.png", bytes: 17_000 },
   { url: "/textures/grass.webp", bytes: 40_000 },
   { url: "/textures/moss.webp", bytes: 40_000 },
