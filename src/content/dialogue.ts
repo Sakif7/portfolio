@@ -23,4 +23,26 @@ export const dialogues: Record<DialogueId, Dialogue> = {
       "Across the plaza, the steps climb to the shrine. Ring its bell to get in touch.",
     ],
   },
+  // From his approved About text.
+  teahouse: {
+    speaker: "Sakif",
+    portrait: true,
+    pages: [
+      "Right now I'm working on Telimedo's mobile app, and on applied AI, which I've kept up since my MSc in Artificial Intelligence and Data Science at Keele.",
+      "People usually come to me for the architecture and the hard technical calls, for turning a loose idea into a product, and for keeping releases going out with tests and CI behind them.",
+      "I'm available for freelance projects and full-time roles. Ring the shrine's bell, up the steps, to get in touch.",
+    ],
+  },
+  zangetsu: {
+    speaker: "Sakif",
+    portrait: true,
+    pages: ["Zangetsu, Ichigo's sword from Bleach. I modelled it in Blender."],
+  },
+  "dragon-slayer": {
+    speaker: "Sakif",
+    portrait: true,
+    pages: [
+      "The Dragon Slayer, Guts's sword from Berserk. I modelled it in Blender.",
+    ],
+  },
 };

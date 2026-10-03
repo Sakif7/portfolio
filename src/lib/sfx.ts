@@ -137,6 +137,56 @@ export function whoosh() {
   source.start(now, Math.random() * 0.5, 0.25);
 }
 
+/**
+ * Washing at the fountain: a ladle's water poured over the hands, a soft rush
+ * of filtered noise that bubbles as it falls, then drips into the basin.
+ */
+export function splash() {
+  const context = getAudioContext();
+  const output = getOutput();
+  if (!context || !output) return;
+  const now = context.currentTime;
+  const source = context.createBufferSource();
+  source.buffer = whiteNoise(context);
+  const filter = context.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = 2.2;
+  filter.frequency.setValueAtTime(1500, now);
+  // The bubbling: the band wobbles quickly as the water breaks up.
+  const wobble = context.createOscillator();
+  wobble.frequency.value = 23;
+  const depth = context.createGain();
+  depth.gain.value = 500;
+  wobble.connect(depth).connect(filter.frequency);
+  const amp = context.createGain();
+  amp.gain.setValueAtTime(0.0001, now);
+  amp.gain.exponentialRampToValueAtTime(0.16, now + 0.08);
+  amp.gain.setValueAtTime(0.16, now + 0.5);
+  amp.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+  source.connect(filter).connect(amp).connect(output);
+  source.start(now, Math.random() * 0.5, 1.3);
+  wobble.start(now);
+  wobble.stop(now + 1.3);
+  // Drips after the pour.
+  for (const [at, pitch] of [
+    [1.15, 1250],
+    [1.4, 980],
+    [1.75, 1150],
+  ] as const) {
+    const drop = context.createOscillator();
+    drop.type = "sine";
+    drop.frequency.setValueAtTime(pitch, now + at);
+    drop.frequency.exponentialRampToValueAtTime(pitch * 1.8, now + at + 0.06);
+    const level = context.createGain();
+    level.gain.setValueAtTime(0.0001, now + at);
+    level.gain.exponentialRampToValueAtTime(0.05, now + at + 0.005);
+    level.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.09);
+    drop.connect(level).connect(output);
+    drop.start(now + at);
+    drop.stop(now + at + 0.1);
+  }
+}
+
 /** A cut: the blade's slice, and a hollow knock for bamboo or a thud for straw. */
 export function chop(material: "bamboo" | "straw") {
   if (material === "bamboo") {

@@ -4,11 +4,13 @@ import { useFrame } from "@react-three/fiber";
 import { use, useEffect, useMemo, useRef } from "react";
 import { Quaternion, Vector3, type Object3D } from "three";
 
+import type { DialogueId } from "@/lib/content";
 import { registerInteraction } from "@/lib/game/interactions";
 import * as sfx from "@/lib/sfx";
 import { isBusy, useGame, type Board, type Panel } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
+import { BasinRipple, rippleBasin } from "./basin-ripple";
 import { BoardNotices, type NoticeLayout } from "./board-notices";
 import { boxOf, GATE_URL } from "./gate-plaza";
 import { MilestoneYears, type StoneFace } from "./milestone-years";
@@ -40,6 +42,12 @@ const BOARDS: Record<
   },
 };
 
+/** What the prompt says at each great sword's stand, by its dialogue. */
+const SWORDS: Partial<Record<DialogueId, string>> = {
+  zangetsu: "Look at Zangetsu",
+  "dragon-slayer": "Look at the Dragon Slayer",
+};
+
 /**
  * The world's markers made usable. The quest board opens its panel with the
  * camera on it (its notices say what's in it), and the signpost speaks. Up the
@@ -68,7 +76,7 @@ export function Landmarks() {
 
   useEffect(() => {
     const off: (() => void)[] = [];
-    const { boards, sign, shrine } = marks;
+    const { boards, sign, shrine, teahouse, fountain, swords } = marks;
     for (const [id, board] of Object.entries(boards) as [Board, Read][]) {
       off.push(
         registerInteraction({
@@ -103,6 +111,56 @@ export function Landmarks() {
           label: "Read the signpost",
           ...sign,
           onInteract: () => useGame.getState().say("signpost"),
+        }),
+      );
+    }
+    if (teahouse) {
+      // At the door he turns to the camera and talks, as at the gate.
+      off.push(
+        registerInteraction({
+          id: "teahouse",
+          label: "Visit the teahouse",
+          ...teahouse,
+          onInteract: () => {
+            talk.current.facing.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw));
+            talk.current.centre.set(
+              rig.player.x,
+              rig.player.y + 1.2,
+              rig.player.z,
+            );
+            speaking.current = talk.current;
+            focusCamera(talk.current);
+            useGame.getState().say("teahouse");
+          },
+        }),
+      );
+    }
+    if (fountain) {
+      off.push(
+        registerInteraction({
+          id: "fountain",
+          label: "Wash your hands",
+          ...fountain,
+          onInteract: () => {
+            sfx.splash();
+            rippleBasin();
+          },
+        }),
+      );
+    }
+    for (const sword of swords) {
+      const label = SWORDS[sword.dialogue];
+      if (!label) continue;
+      off.push(
+        registerInteraction({
+          id: `sword-${sword.dialogue}`,
+          label,
+          ...sword.point,
+          onInteract: () => {
+            speaking.current = sword.focus;
+            focusCamera(sword.focus);
+            useGame.getState().say(sword.dialogue);
+          },
         }),
       );
     }
@@ -197,6 +255,7 @@ export function Landmarks() {
       ))}
       <MilestoneYears faces={faces} />
       <ShrineBell />
+      <BasinRipple />
     </>
   );
 }
@@ -319,7 +378,38 @@ function readMarks(scene: Object3D) {
         }
       : null;
 
-  return { boards, sign: point("interact_signpost"), milestones, shrine };
+  // Each great sword: where to stand, and the sword on its stand for the
+  // camera; its marker names the dialogue.
+  const swords: (Read & { dialogue: DialogueId })[] = [];
+  for (let k = 0; ; k++) {
+    const at = point(`interact_sword_${k}`);
+    const blade = face(`focus_sword_${k}`);
+    const marker = scene.getObjectByName(`interact_sword_${k}`);
+    if (!at || !blade || !marker) break;
+    swords.push({
+      point: at,
+      focus: {
+        centre: blade.centre,
+        facing: blade.facing,
+        width: blade.width,
+        height: blade.height,
+        margin: { across: 0.35, up: 0.45 },
+        panel: "dialogue",
+        hidesPlayer: true,
+      },
+      dialogue: String(marker.userData.dialogue) as DialogueId,
+    });
+  }
+
+  return {
+    boards,
+    sign: point("interact_signpost"),
+    milestones,
+    shrine,
+    teahouse: point("interact_teahouse"),
+    fountain: point("interact_fountain"),
+    swords,
+  };
 }
 
 // The intro plays once a browser session; storage can be off or full.

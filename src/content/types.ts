@@ -81,8 +81,12 @@ export interface Project {
   caseStudy?: CaseStudy;
 }
 
-/** Who speaks in the world: Sakif at the gate, the signpost. */
-export type DialogueId = "intro" | "signpost";
+/**
+ * Who speaks in the world: Sakif at the gate and in the teahouse, the
+ * signpost, and Sakif at the armory's sword stands.
+ */
+export type DialogueId =
+  "intro" | "signpost" | "teahouse" | "zangetsu" | "dragon-slayer";
 
 export interface Dialogue {
   speaker: string;

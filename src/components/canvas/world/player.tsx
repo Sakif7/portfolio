@@ -187,8 +187,9 @@ interface Combat {
   /** The swing's root offset last frame, in his frame (x right, y forward). */
   root: Vector2;
   /**
-   * Introducing himself at the gate: turning to the camera, then waving if
-   * the sword is away. Once a visit (the intro is once a session anyway).
+   * Talking to the camera (introducing himself at the gate, at the teahouse's
+   * door): turning to it, then waving if the sword is away. Once a
+   * conversation: `greeted` is set while one goes on.
    */
   greeting: "turning" | "waving" | null;
   greeted: boolean;
@@ -748,10 +749,14 @@ function greetingAim() {
   return rig.yaw + Math.max(-GREET_TILT, Math.min(GREET_TILT, toSun));
 }
 
+/** The dialogues in which he talks to the camera. */
+const TALKS = new Set(["intro", "teahouse"]);
+
 /**
- * The gate's introduction: when Sakif starts talking there, he stops, turns
- * to the camera and, with the sword away, waves. Moving off, a cut or a jump
- * ends it; with the sword out he only turns, for as long as he talks.
+ * Talking to the camera: when Sakif starts (the gate's introduction, the
+ * teahouse), he stops, turns to the camera and, with the sword away, waves.
+ * Moving off, a cut or a jump ends it; with the sword out he only turns, for
+ * as long as he talks.
  */
 function greet(
   anim: Animation,
@@ -760,8 +765,11 @@ function greet(
   speed: number,
   steering: boolean,
 ) {
-  const talking = useGame.getState().dialogue === "intro";
+  const dialogue = useGame.getState().dialogue;
+  const talking = dialogue !== null && TALKS.has(dialogue);
   const free = combat.stance === "sheathed" || combat.stance === "drawn";
+  // Ready to greet again once a conversation is over.
+  if (dialogue === null) combat.greeted = false;
   if (combat.greeting === null) {
     if (talking && !combat.greeted && free && motion.grounded) {
       combat.greeted = true;
