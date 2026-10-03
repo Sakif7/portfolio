@@ -34,7 +34,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { input, pollGamepads, takeTap } from "@/lib/game/input";
 import { nearestInteraction } from "@/lib/game/interactions";
 import * as sfx from "@/lib/sfx";
-import { isWorldOpen, PANEL_PLACE, useGame } from "@/stores/game";
+import { isWorldOpen, PANEL_PLACE, SPEECH_PLACE, useGame } from "@/stores/game";
 
 import { loadGLTF } from "../gltf";
 import { findBlade, trackBlade, type Blade } from "./blade";
@@ -132,6 +132,8 @@ const GRAVITY = 22;
 const JUMP_SPEED = (GRAVITY * (JUMP.land - JUMP.takeoff)) / 2;
 /** A step this short (metres) is no step: he's standing still. */
 const STILL_STEP = 1e-4;
+/** Walking to a spot (a board's, a door's), he's there this close (metres). */
+const ARRIVED = 0.15;
 const CAPSULE = { halfHeight: 0.55, radius: 0.3 }; // 1.7 m tall
 const FEET = -(CAPSULE.halfHeight + CAPSULE.radius);
 const FADE = 0.2;
@@ -398,18 +400,20 @@ function step(
   motion.wish.set(0, 0, 0);
   let gait: Gait = "run";
   // Reading a board (or ringing the bell), he steps up to its spot and
-  // turns to face it.
+  // turns to face it. Talking at a door, he steps up to it, and the greeting
+  // turns him to the camera.
   const panel = useGame.getState().panel;
   const reading = panel ? getPlace(PANEL_PLACE[panel]) : undefined;
-  if (reading && !motion.locked) {
-    const dx = reading.x - position.x;
-    const dz = reading.z - position.z;
+  const spot = reading ?? speechSpot();
+  if (spot && !motion.locked) {
+    const dx = spot.x - position.x;
+    const dz = spot.z - position.z;
     const distance = Math.hypot(dx, dz);
-    if (distance > 0.15) {
+    if (distance > ARRIVED) {
       motion.wish.set(dx, 0, dz);
       gait = "walk";
     }
-    if (distance < 0.5) motion.aim = reading.facing;
+    if (reading && distance < 0.5) motion.aim = reading.facing;
   } else if (playing && !motion.locked) {
     const { x, y } = input.move;
     if (x !== 0 || y !== 0) {
@@ -742,15 +746,35 @@ function animate(
  * turned a little toward the sun.
  */
 function greetingAim() {
+  // Toward the camera: the talk shot's, when one is framing him.
+  const toward = rig.focus
+    ? Math.atan2(rig.focus.facing.x, rig.focus.facing.z)
+    : rig.yaw;
   const toSun = Math.atan2(
-    Math.sin(SUN_HEADING - rig.yaw),
-    Math.cos(SUN_HEADING - rig.yaw),
+    Math.sin(SUN_HEADING - toward),
+    Math.cos(SUN_HEADING - toward),
   );
-  return rig.yaw + Math.max(-GREET_TILT, Math.min(GREET_TILT, toSun));
+  return toward + Math.max(-GREET_TILT, Math.min(GREET_TILT, toSun));
 }
 
 /** The dialogues in which he talks to the camera. */
 const TALKS = new Set(["intro", "teahouse"]);
+
+/** Where he steps to before talking, when the dialogue up has a spot. */
+function speechSpot() {
+  const dialogue = useGame.getState().dialogue;
+  const name = dialogue ? SPEECH_PLACE[dialogue] : undefined;
+  return name ? getPlace(name) : undefined;
+}
+
+/** Whether he's still on his way to the spot he talks from. */
+function onTheWay() {
+  const spot = speechSpot();
+  return (
+    spot !== undefined &&
+    Math.hypot(spot.x - rig.player.x, spot.z - rig.player.z) > ARRIVED + 0.1
+  );
+}
 
 /**
  * Talking to the camera: when Sakif starts (the gate's introduction, the
@@ -771,7 +795,8 @@ function greet(
   // Ready to greet again once a conversation is over.
   if (dialogue === null) combat.greeted = false;
   if (combat.greeting === null) {
-    if (talking && !combat.greeted && free && motion.grounded) {
+    // At a door, once he's stepped up to it.
+    if (talking && !combat.greeted && free && motion.grounded && !onTheWay()) {
       combat.greeted = true;
       combat.greeting = "turning";
     }

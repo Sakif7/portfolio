@@ -115,19 +115,25 @@ export function Landmarks() {
       );
     }
     if (teahouse) {
-      // At the door he turns to the camera and talks, as at the gate.
+      // He steps up to the door, turns to the camera and talks, as at the
+      // gate: the camera out on the square, the teahouse behind him.
+      const { point, facing } = teahouse;
+      setPlace("teahouse", {
+        x: point.x,
+        y: point.y,
+        z: point.z,
+        facing: Math.atan2(facing.x, facing.z),
+      });
       off.push(
         registerInteraction({
           id: "teahouse",
           label: "Visit the teahouse",
-          ...teahouse,
+          ...point,
           onInteract: () => {
-            talk.current.facing.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw));
-            talk.current.centre.set(
-              rig.player.x,
-              rig.player.y + 1.2,
-              rig.player.z,
-            );
+            talk.current.facing.copy(facing);
+            // At the spot, at the height he stands (the paving, over the
+            // ground the marker was set on).
+            talk.current.centre.set(point.x, rig.player.y + 1.2, point.z);
             speaking.current = talk.current;
             focusCamera(talk.current);
             useGame.getState().say("teahouse");
@@ -406,7 +412,11 @@ function readMarks(scene: Object3D) {
     sign: point("interact_signpost"),
     milestones,
     shrine,
-    teahouse: point("interact_teahouse"),
+    teahouse: ((at, door) =>
+      at && door ? { point: at, facing: door.facing } : null)(
+      point("interact_teahouse"),
+      face("interact_teahouse"),
+    ),
     fountain: point("interact_fountain"),
     swords,
   };

@@ -68,19 +68,23 @@ export interface WorldMaterials {
 // Shared by every program built from the fading material.
 const focus = { value: new Vector3(0, 0, -1) };
 const aspect = { value: 1 };
+const overhead = { value: 1 };
 const point = new Vector3();
 
 /**
  * Where the player is on screen: x and y in clip space, z his distance from
- * the camera. Call once a frame, after the camera has moved.
+ * the camera; and how much of the thinning at the top of the screen applies
+ * (1 in play, 0 in a shot framed on purpose, where an eave across the top is
+ * part of the picture). Call once a frame, after the camera has moved.
  */
-export function focusOn(target: Vector3, camera: Camera) {
+export function focusOn(target: Vector3, camera: Camera, overheadFade = 1) {
   camera.updateMatrixWorld();
   focus.value.z = point.copy(target).distanceTo(camera.position);
   point.project(camera);
   focus.value.x = point.x;
   focus.value.y = point.y;
   aspect.value = (camera as PerspectiveCamera).aspect ?? 1;
+  overhead.value = overheadFade;
 }
 
 const prepared = new WeakMap<Object3D, WorldMaterials>();
@@ -162,6 +166,7 @@ function fadeAway(
   const [swayNear, swayFar] = swaying ?? range;
   shader.uniforms.uFocus = focus;
   shader.uniforms.uAspect = aspect;
+  shader.uniforms.uOverhead = overhead;
   shader.uniforms.uShown = shown ?? { value: 1 };
   shader.vertexShader = shader.vertexShader
     .replace(
@@ -184,6 +189,7 @@ function fadeAway(
         varying float vSways;
         uniform vec3 uFocus;
         uniform float uAspect;
+        uniform float uOverhead;
         uniform float uShown;`,
     )
     .replace(
@@ -200,7 +206,7 @@ function fadeAway(
             vec2 offset = (vClip.xy / vClip.w - uFocus.xy) * vec2(uAspect, 1.0) * 0.5;
             fade = min(fade, smoothstep(${SEE_INNER.toFixed(2)}, ${SEE_OUTER.toFixed(2)}, length(offset)));
           }
-          float top = smoothstep(${TOP_START.toFixed(2)}, ${TOP_END.toFixed(2)}, vClip.y / vClip.w);
+          float top = uOverhead * smoothstep(${TOP_START.toFixed(2)}, ${TOP_END.toFixed(2)}, vClip.y / vClip.w);
           fade = min(fade, 1.0 - top * (1.0 - smoothstep(${TOP_NEAR.toFixed(2)}, ${TOP_FAR.toFixed(2)}, depth)));
           fade = min(fade, uShown);
           ${ditherDiscard("fade")}

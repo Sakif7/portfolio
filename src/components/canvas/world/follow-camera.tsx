@@ -192,8 +192,14 @@ export function FollowCamera() {
         lens.updateProjectionMatrix();
       }
     }
-    // His chest, for the see-through around him in the world's material.
-    focusOn(v.chest.set(rig.player.x, rig.player.y + 1, rig.player.z), camera);
+    // His chest, for the see-through around him in the world's material; and
+    // eaves across the top of the frame stay whole as a shot settles on a
+    // subject, since it's framed with them.
+    focusOn(
+      v.chest.set(rig.player.x, rig.player.y + 1, rig.player.z),
+      camera,
+      1 - blend,
+    );
   });
 
   return null;

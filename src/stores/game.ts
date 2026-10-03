@@ -42,6 +42,14 @@ export const PANEL_PLACE: Record<Panel, string> = {
  */
 export type SpeechId = DialogueId | `milestone-${number}`;
 
+/**
+ * Where the player steps to before he talks, for what he says at a door
+ * (see places): the camera frames the spot, wherever he stood.
+ */
+export const SPEECH_PLACE: Partial<Record<SpeechId, string>> = {
+  teahouse: "teahouse",
+};
+
 /** Where the player starts, when not on the pier. */
 export type SpawnPoint = "quest-board" | "shrine";
 
