@@ -49,7 +49,7 @@ const CHUNK = 8;
  * an even cover, never clumps with bare ground between.
  */
 const CELLS = 2;
-const BLADES = 4;
+const BLADES = 8;
 /** A tuft's height, shortest to tallest, in metres. */
 const HEIGHT = [0.18, 0.46] as const;
 /**
@@ -65,10 +65,10 @@ const THIN: Record<QualityTier, readonly [number, number]> = {
 };
 /** Base and tip colours for each ground swatch the map names (0: other). */
 const SWATCHES: [string, string][] = [
-  ["#4e6c33", "#6c9247"],
-  ["#4e6c33", "#6c9247"],
-  ["#315027", "#4e6c33"],
-  ["#56843f", "#639748"],
+  ["#4e6c33", "#638841"],
+  ["#4e6c33", "#638841"],
+  ["#315027", "#436634"],
+  ["#56843f", "#68984b"],
 ];
 /**
  * A tuft's colour at its root against the ground's: the same, so the cover
@@ -292,7 +292,7 @@ function plant(map: GroundMap) {
           const z = map.z0 + j * e + (b + 0.5 + (random() - 0.5) * 1.3) * cell;
           const height =
             (HEIGHT[0] + (HEIGHT[1] - HEIGHT[0]) * tall) *
-            (0.8 + 0.4 * random());
+            (0.88 + 0.24 * random());
           const key = `${Math.floor((x - map.x0) / CHUNK)},${Math.floor((z - map.z0) / CHUNK)}`;
           let tufts = chunks.get(key);
           if (!tufts) chunks.set(key, (tufts = []));
@@ -302,7 +302,7 @@ function plant(map: GroundMap) {
             z,
             random() * Math.PI * 2,
             height,
-            height * 0.42 + 0.05,
+            height * 0.5 + 0.08,
             swatch,
             nx / length,
             nz / length,
@@ -328,9 +328,10 @@ function shuffled(n: number, random: () => number) {
 }
 
 /**
- * One tuft at unit size (1 m tall, 1 m across): blades fanning out from the
- * root, each a tapering strip curving outward, the first standing tallest.
- * `aT` is each vertex's height as a share of the tuft's.
+ * One patch of grass at unit size (1 m tall, 1 m across): straight blades,
+ * each a tapering triangle, rooted all over the patch rather than fanning
+ * from one point, so neighbouring patches interleave and no tuft stands out
+ * on its own. `aT` is each vertex's height as a share of the patch's.
  */
 function tuftGeometry() {
   const random = seeded(7);
@@ -338,31 +339,26 @@ function tuftGeometry() {
   const along: number[] = [];
   const index: number[] = [];
   for (let b = 0; b < BLADES; b++) {
-    const angle = (b / BLADES) * Math.PI * 2 + random() * 0.9;
-    const ox = Math.cos(angle);
-    const oz = Math.sin(angle);
-    const tall = b === 0 ? 1 : 0.7 + random() * 0.3;
-    const lean = b === 0 ? 0.05 : 0.1 + random() * 0.2;
-    const width = 0.24 + random() * 0.08;
-    const root = 0.18 * random();
+    // Rooted anywhere in a disc across the patch.
+    const r = 0.5 * Math.sqrt(random());
+    const a = random() * Math.PI * 2;
+    const rx = Math.cos(a) * r;
+    const rz = Math.sin(a) * r;
+    // Each blade faces its own way and leans a little, outward more often.
+    const face = random() * Math.PI;
+    const px = Math.cos(face);
+    const pz = Math.sin(face);
+    const lean = 0.08 + random() * 0.16;
+    const lx = (Math.cos(a) * 0.7 + (random() - 0.5)) * lean;
+    const lz = (Math.sin(a) * 0.7 + (random() - 0.5)) * lean;
+    const tall = 0.62 + random() * 0.38;
+    const half = 0.1 + random() * 0.05;
     const first = positions.length / 3;
-    for (const t of [0, 0.5, 1]) {
-      const reach = root + lean * t * t;
-      const cx = ox * reach;
-      const cz = oz * reach;
-      const y = tall * t;
-      const half = (width / 2) * (1 - t);
-      if (t < 1) {
-        positions.push(cx + oz * half, y, cz - ox * half);
-        positions.push(cx - oz * half, y, cz + ox * half);
-        along.push(y, y);
-      } else {
-        positions.push(cx, y, cz);
-        along.push(y);
-      }
-    }
-    index.push(first, first + 1, first + 3, first, first + 3, first + 2);
-    index.push(first + 2, first + 3, first + 4);
+    positions.push(rx + px * half, 0, rz + pz * half);
+    positions.push(rx - px * half, 0, rz - pz * half);
+    positions.push(rx + lx, tall, rz + lz);
+    along.push(0, 0, tall);
+    index.push(first, first + 1, first + 2);
   }
   // Never read (the ground's normal lights the tufts), but without normals
   // three.js would compile the material flat shaded.

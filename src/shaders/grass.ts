@@ -52,8 +52,10 @@ transformed.y -= min(length(bend), aShape.x) * t2 * 0.5;
 transformed += aRoot.xyz;
 
 int swatch = int(aShape.z + 0.5);
-// Each tuft a shade lighter or darker than the next, from its rank.
-vGrass = mix(uBase[swatch], uTip[swatch], aT) * (0.9 + 0.2 * fract(aShape.w * 31.0));
+// The field's colour drifts slowly across the ground (a few metres to a
+// swing), never patch by patch, which would show each one on its own.
+float drift = sin(aRoot.x * 0.31 + sin(aRoot.z * 0.23) * 1.9) * sin(aRoot.z * 0.27 + sin(aRoot.x * 0.19) * 1.6);
+vGrass = mix(uBase[swatch], uTip[swatch], aT) * (1.0 + 0.06 * drift);
 `;
 
 export const grassFragmentHead = /* glsl */ `
