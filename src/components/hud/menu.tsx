@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { ContactDetails } from "@/components/contact/contact-details";
+import { ModelList } from "@/components/models/model-list";
 import { InkStroke } from "@/components/ui/ink-stroke";
 import { Keycap } from "@/components/ui/keycap";
 import { SakuraMark } from "@/components/ui/sakura-mark";
@@ -25,7 +26,7 @@ import * as sfx from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { useGame } from "@/stores/game";
 
-import type { Quest, SideQuest } from "./content";
+import type { Model, Quest, SideQuest } from "./content";
 import { WorkList } from "./work-list";
 
 /** An action, and the keys for it (any one of them) or what to do. */
@@ -43,6 +44,7 @@ const KEYBOARD_CONTROLS: Control[] = [
   { action: "Cut", keys: ["F"] },
   { action: "Interact", keys: ["E"] },
   { action: "Character sheet", keys: ["C"] },
+  { action: "3D work", keys: ["I"] },
   { action: "Turn the camera", then: "Drag with the right mouse button" },
   { action: "Zoom", then: "Scroll" },
   { action: "Sound on or off", keys: ["L"] },
@@ -58,14 +60,15 @@ const TOUCH_CONTROLS: Control[] = [
   { action: "Zoom", then: "Pinch" },
 ];
 
-const TABS = ["Work", "About", "Contact", "Controls"] as const;
+const TABS = ["Work", "About", "3D", "Contact", "Controls"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * The pause menu, which holds the whole site: the work, the bio, the ways to
- * get in touch and the controls, plus Resume, Sound and the quick view. A
- * tall sheet of washi over the world, which blurs behind it; an ink-wash
- * landscape fades in under the tabs' content, above the buttons.
+ * The pause menu, which holds the whole site: the work, the bio, the 3D
+ * models, the ways to get in touch and the controls, plus Resume, Sound and
+ * the quick view. A tall sheet of washi over the world, which blurs behind
+ * it; an ink-wash landscape fades in under the tabs' content, above the
+ * buttons.
  */
 export function Menu({
   open,
@@ -73,6 +76,7 @@ export function Menu({
   profile,
   quests,
   sideQuests,
+  models,
   onClose,
 }: {
   open: boolean;
@@ -80,6 +84,7 @@ export function Menu({
   profile: Profile;
   quests: Quest[];
   sideQuests: SideQuest[];
+  models: Model[];
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -164,7 +169,7 @@ export function Menu({
       <div
         ref={sheet}
         style={{ clipPath: WIPE_CLIP }}
-        className="washi flex h-[min(48rem,calc(100dvh-2rem))] flex-col px-6 pt-6 pb-6 [--cut:18px] md:px-9 md:pt-8"
+        className="washi flex h-[min(48rem,calc(100dvh-2rem))] flex-col px-5 pt-6 pb-6 [--cut:18px] sm:px-6 md:px-9 md:pt-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
           <h2
@@ -185,11 +190,12 @@ export function Menu({
 
         <div className="mt-5 shrink-0 border-b border-raised">
           {/* Pulled out by the tabs' padding, so their words line up with
-              the content and their focus rings have room. */}
+              the content and their focus rings have room. On a phone the
+              five tabs sit closer, to fit across a 360 px screen. */}
           <div
             role="tablist"
             aria-label="Sections"
-            className="-mx-2 flex [scrollbar-width:none] gap-x-1 overflow-x-auto overflow-y-hidden sm:gap-x-5"
+            className="-mx-1 flex [scrollbar-width:none] overflow-x-auto overflow-y-hidden sm:-mx-2 sm:gap-x-5"
           >
             {TABS.map((name) => (
               <button
@@ -207,7 +213,7 @@ export function Menu({
                 onKeyDown={onTabKey}
                 className={cn(
                   // An inset focus ring: the row scrolls sideways and would clip one outside.
-                  "relative shrink-0 px-2 pt-2 pb-3.5 font-display text-body transition-colors duration-(--duration-fast) focus-visible:outline-offset-[-2px]",
+                  "relative shrink-0 px-1 pt-2 pb-3.5 font-display text-body transition-colors duration-(--duration-fast) focus-visible:outline-offset-[-2px] sm:px-2",
                   tab === name
                     ? "font-semibold"
                     : "text-muted hover:text-paper",
@@ -239,6 +245,7 @@ export function Menu({
             <WorkList quests={quests} sideQuests={sideQuests} />
           ) : null}
           {tab === "About" ? <About profile={profile} /> : null}
+          {tab === "3D" ? <Models models={models} /> : null}
           {tab === "Contact" ? <ContactDetails profile={profile} /> : null}
           {tab === "Controls" ? <Controls touch={touch} /> : null}
         </div>
@@ -246,7 +253,7 @@ export function Menu({
         <div className="relative shrink-0 pt-2">
           {/* The landscape, below the list, its misty foot under the
               buttons; left out where the screen is too short to spare it. */}
-          <div className="-mx-6 flex justify-center overflow-hidden md:-mx-9 [@media(max-height:44rem)]:hidden">
+          <div className="-mx-5 flex justify-center overflow-hidden sm:-mx-6 md:-mx-9 [@media(max-height:44rem)]:hidden">
             <Image
               src="/images/ui/landscape.webp"
               alt=""
@@ -364,6 +371,23 @@ function About({ profile }: { profile: Profile }) {
         >
           {profile.resume.label}
         </a>
+      </p>
+    </div>
+  );
+}
+
+function Models({ models }: { models: Model[] }) {
+  return (
+    <div className="grid gap-8">
+      <ModelList models={models} headingLevel={3} layout="rows" />
+      <p>
+        <Link
+          href="/3d"
+          scroll={false}
+          className="link-underline font-medium text-paper"
+        >
+          Open the 3D page
+        </Link>
       </p>
     </div>
   );

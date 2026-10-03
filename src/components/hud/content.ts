@@ -35,6 +35,17 @@ export interface SideQuest {
   links: { label: string; url: string }[];
 }
 
+/** A 3D model: its render, and what it is, as a line and in brief. */
+export interface Model {
+  slug: string;
+  title: string;
+  /** Standing alone, in the menu and the quick view. */
+  summary: string;
+  /** Under the 3D page's lead, which says the rest. */
+  description: string;
+  render: ImageAsset;
+}
+
 /** A milestone up the road: the year cut in its stone, its prompt, its words. */
 export interface Milestone {
   year: string;
@@ -49,6 +60,14 @@ export interface HudContent {
   sideQuests: SideQuest[];
   dialogues: Record<DialogueId, Dialogue>;
   milestones: Milestone[];
+  models: Model[];
+}
+
+/** The 3D models that have a render to show them by. */
+export function toModels(projects: Project[]): Model[] {
+  return projects.flatMap(({ slug, title, summary, description, cover }) =>
+    cover ? [{ slug, title, summary, description, render: cover }] : [],
+  );
 }
 
 export function toQuest(project: Project): Quest {

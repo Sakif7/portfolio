@@ -45,7 +45,7 @@ const BOARDS: Record<
 /** What the prompt says at each great sword's stand, by its dialogue. */
 const SWORDS: Partial<Record<DialogueId, string>> = {
   zangetsu: "Look at Zangetsu",
-  "dragon-slayer": "Look at the Dragon Slayer",
+  "dragon-slayer": "Look at the Dragonslayer",
 };
 
 /**
@@ -76,7 +76,7 @@ export function Landmarks() {
 
   useEffect(() => {
     const off: (() => void)[] = [];
-    const { boards, sign, shrine, teahouse, fountain, swords } = marks;
+    const { boards, sign, shrine, teahouse, fountain, swords, armory } = marks;
     for (const [id, board] of Object.entries(boards) as [Board, Read][]) {
       off.push(
         registerInteraction({
@@ -151,6 +151,25 @@ export function Landmarks() {
             sfx.splash();
             rippleBasin();
           },
+        }),
+      );
+    }
+    if (armory) {
+      // Going in at the steps opens the 3D work over the world; a link into
+      // the world from that page starts here, facing the hall.
+      const { point, facing } = armory;
+      setPlace("armory", {
+        x: point.x,
+        y: point.y,
+        z: point.z,
+        facing: Math.atan2(-facing.x, -facing.z),
+      });
+      off.push(
+        registerInteraction({
+          id: "armory",
+          label: "Enter the armory",
+          ...point,
+          onInteract: () => useGame.getState().setVisit("/3d"),
         }),
       );
     }
@@ -419,6 +438,12 @@ function readMarks(scene: Object3D) {
     ),
     fountain: point("interact_fountain"),
     swords,
+    // The armory's steps; its marker's +Z points out of the hall.
+    armory: ((at, steps) =>
+      at && steps ? { point: at, facing: steps.facing } : null)(
+      point("interact_armory"),
+      face("interact_armory"),
+    ),
   };
 }
 

@@ -51,7 +51,10 @@ export const SPEECH_PLACE: Partial<Record<SpeechId, string>> = {
 };
 
 /** Where the player starts, when not on the pier. */
-export type SpawnPoint = "quest-board" | "shrine";
+export type SpawnPoint = "quest-board" | "shrine" | "armory";
+
+/** The pages the world can open over itself; the HUD does the navigating. */
+export type WorldPage = "/3d";
 
 /** What a notice on a board says: a title, and a line or two under it. */
 export interface Notice {
@@ -81,6 +84,8 @@ interface GameState {
   panel: Panel | null;
   dialogue: SpeechId | null;
   spawnAt: SpawnPoint | null;
+  /** A page the world asked to open (going into the armory opens /3d). */
+  visit: WorldPage | null;
   /** Each board's notices, handed over by the HUD with its content. */
   notices: Record<Board, Notice[]>;
   /** The milestones up the road, oldest first, also from the HUD. */
@@ -96,6 +101,7 @@ interface GameState {
   say: (dialogue: SpeechId) => void;
   endDialogue: () => void;
   setSpawnAt: (spawnAt: SpawnPoint | null) => void;
+  setVisit: (visit: WorldPage | null) => void;
   setNotices: (notices: Record<Board, Notice[]>) => void;
   setMilestones: (milestones: MilestoneMark[]) => void;
 }
@@ -111,6 +117,7 @@ export const useGame = create<GameState>()((set) => ({
   panel: null,
   dialogue: null,
   spawnAt: null,
+  visit: null,
   notices: { quest: [] },
   milestones: [],
   setPhase: (phase) => set({ phase }),
@@ -124,6 +131,7 @@ export const useGame = create<GameState>()((set) => ({
   say: (dialogue) => set({ dialogue }),
   endDialogue: () => set({ dialogue: null }),
   setSpawnAt: (spawnAt) => set({ spawnAt }),
+  setVisit: (visit) => set({ visit }),
   setNotices: (notices) => set({ notices }),
   setMilestones: (milestones) => set({ milestones }),
 }));

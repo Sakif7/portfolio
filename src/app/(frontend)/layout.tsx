@@ -2,7 +2,12 @@ import type { Metadata, Viewport } from "next";
 
 import { SceneAnchor } from "@/components/canvas/scene-anchor";
 import { SceneLoader } from "@/components/canvas/scene-loader";
-import { toMilestones, toQuest, toSideQuest } from "@/components/hud/content";
+import {
+  toMilestones,
+  toModels,
+  toQuest,
+  toSideQuest,
+} from "@/components/hud/content";
 import { Hud } from "@/components/hud/hud";
 import { Providers } from "@/components/layout/providers";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -12,6 +17,7 @@ import { env } from "@/env";
 import {
   getDialogues,
   getFeaturedProjects,
+  getModels,
   getProfile,
   getProjectIndex,
 } from "@/lib/content";
@@ -49,11 +55,12 @@ export default async function FrontendLayout({
   children,
   overlay,
 }: LayoutProps<"/">) {
-  const [profile, work, index, dialogues] = await Promise.all([
+  const [profile, work, index, dialogues, models] = await Promise.all([
     getProfile(),
     getFeaturedProjects(),
     getProjectIndex(),
     getDialogues(),
+    getModels(),
   ]);
 
   return (
@@ -91,6 +98,7 @@ export default async function FrontendLayout({
               sideQuests: index.map(toSideQuest),
               dialogues,
               milestones: toMilestones(profile),
+              models: toModels(models),
             }}
           />
           {/* A page opened from inside the world: a case study, over it. */}

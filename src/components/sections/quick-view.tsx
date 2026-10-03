@@ -1,23 +1,25 @@
 import Link from "next/link";
 
 import { ContactDetails } from "@/components/contact/contact-details";
-import { toSideQuest } from "@/components/hud/content";
+import { toSideQuest, type Model } from "@/components/hud/content";
 import { SideQuestList } from "@/components/hud/side-quest-list";
+import { ModelList } from "@/components/models/model-list";
 import type { Profile, Project } from "@/lib/content";
 
 interface QuickViewProps {
   profile: Profile;
   work: Project[];
-  /** Everything that isn't a case study. */
+  /** Everything that isn't a case study or a 3D model. */
   index: Project[];
+  models: Model[];
 }
 
 /**
- * The site without the game: the case studies, the bio and the ways to get in
- * touch, readable straight away and by search engines. The loader's
- * "Quick view" link lands here.
+ * The site without the game: the case studies, the bio, the 3D models and
+ * the ways to get in touch, readable straight away and by search engines.
+ * The loader's "Quick view" link lands here.
  */
-export function QuickView({ profile, work, index }: QuickViewProps) {
+export function QuickView({ profile, work, index, models }: QuickViewProps) {
   return (
     <div className="bg-deep px-page">
       <div className="mx-auto grid max-w-content gap-section py-section">
@@ -66,6 +68,28 @@ export function QuickView({ profile, work, index }: QuickViewProps) {
             </Link>
           </div>
         </section>
+
+        {models.length > 0 ? (
+          <section
+            id="models"
+            aria-labelledby="models-title"
+            className="scroll-mt-8"
+          >
+            <h2 id="models-title" className="font-display text-title">
+              3D
+            </h2>
+            <div className="mt-12 grid gap-10">
+              <ModelList models={models} headingLevel={3} layout="columns" />
+              <Link
+                href="/3d"
+                scroll={false}
+                className="justify-self-start link-underline font-medium text-paper"
+              >
+                Open the 3D page
+              </Link>
+            </div>
+          </section>
+        ) : null}
 
         <section
           id="contact"

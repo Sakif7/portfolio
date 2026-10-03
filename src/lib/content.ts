@@ -69,6 +69,14 @@ export const getProjectSlugs = cache(async (): Promise<string[]> =>
   projects.map((p) => p.slug),
 );
 
+/**
+ * The 3D models, shown at /3d and through the armory in the world: those
+ * with a render of Sakif's to show them by.
+ */
+export const getModels = cache(async (): Promise<Project[]> =>
+  projects.filter((p) => p.category === "3d" && p.cover),
+);
+
 /** The projects with a full write-up; each has a page at /work/[slug]. */
 export const getCaseStudies = cache(async (): Promise<Project[]> =>
   projects.filter((p) => p.caseStudy),

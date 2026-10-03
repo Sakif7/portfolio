@@ -28,6 +28,12 @@ import { WorkList } from "./work-list";
 
 const COARSE = "(pointer: coarse)";
 
+/** Keys that open a page over the world, by their code. */
+const PAGE_KEYS: Record<string, string | undefined> = {
+  KeyC: "/about",
+  KeyI: "/3d",
+};
+
 /**
  * Everything on screen while playing: the game's input surface, a menu
  * button, the controls hint until the first move, the prompt for the
@@ -88,21 +94,32 @@ export function Hud({ content }: { content: HudContent }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [playing]);
 
-  // C opens the character sheet over the world, as RPG players will try.
+  // C opens the character sheet over the world and I the 3D work (the
+  // inventory), as RPG players will try.
   useEffect(() => {
     if (!playing || menuOpen || busy) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.code !== "KeyC" || event.repeat) return;
+      const page = PAGE_KEYS[event.code];
+      if (!page || event.repeat) return;
       if (
         event.target instanceof HTMLElement &&
         event.target.closest("input, textarea")
       )
         return;
-      router.push("/about", { scroll: false });
+      router.push(page, { scroll: false });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [playing, menuOpen, busy, router]);
+
+  // A page the world asks for (going into the armory opens the 3D work)
+  // opens over it, as those keys do.
+  const visit = useGame((s) => s.visit);
+  useEffect(() => {
+    if (!visit) return;
+    useGame.getState().setVisit(null);
+    router.push(visit, { scroll: false });
+  }, [visit, router]);
 
   // Esc or M opens the menu; inside it, Esc closes it (the dialog's own).
   // A board, the dialogue or a case study handles its own Esc.
@@ -159,6 +176,7 @@ export function Hud({ content }: { content: HudContent }) {
         profile={content.profile}
         quests={content.quests}
         sideQuests={content.sideQuests}
+        models={content.models}
         onClose={() => {
           sfx.uiClose();
           setMenuOpen(false);

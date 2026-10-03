@@ -36,13 +36,15 @@ export const dialogues: Record<DialogueId, Dialogue> = {
   zangetsu: {
     speaker: "Sakif",
     portrait: true,
-    pages: ["Zangetsu, Ichigo's sword from Bleach. I modelled it in Blender."],
+    pages: [
+      "Zangetsu, Ichigo's sword from Bleach. I modeled it in Blender, and my render of it is inside the armory.",
+    ],
   },
   "dragon-slayer": {
     speaker: "Sakif",
     portrait: true,
     pages: [
-      "The Dragon Slayer, Guts's sword from Berserk. I modelled it in Blender.",
+      "The Dragonslayer, Guts's sword from Berserk. I modeled it in Blender, and my render of it is inside the armory.",
     ],
   },
 };
