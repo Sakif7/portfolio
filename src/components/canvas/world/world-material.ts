@@ -90,9 +90,9 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
   const base = terrain.material as MeshStandardMaterial;
   // Normals are dropped at export; flat shading derives them per face.
   base.flatShading = true;
-  // At 1, with the bloom threshold at 0.5, the lanterns and the energy veins
-  // glow without washing out to white.
-  base.emissiveIntensity = 1;
+  // At 1.5, over the bloom threshold (0.72), the lanterns and the energy veins
+  // glow in the bright evening without washing out to white.
+  base.emissiveIntensity = 1.5;
   base.needsUpdate = true;
 
   const fading = base.clone();
