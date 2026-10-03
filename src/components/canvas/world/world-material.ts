@@ -15,9 +15,16 @@ import { windGlsl } from "@/shaders/wind";
 import { DISSOLVE_MARK, dissolveMarks } from "../ink-effect";
 import { windUniforms } from "./wind";
 
-/** Within these distances of the camera (metres), surfaces dissolve away. */
-const FADE_NEAR = 1.0;
-const FADE_FAR = 3.0;
+/**
+ * Within these distances of the camera (metres), surfaces dissolve away:
+ * foliage from a few metres off, as the camera pushes through a crown;
+ * buildings, the gate and props only just before the camera would cut into
+ * them (from 3 m, a whole wall dithered whenever a shot came in close).
+ */
+const NEAR = {
+  foliage: [1.0, 3.0],
+  solid: [0.35, 1.2],
+} as const;
 /**
  * Around the player on screen (in heights of the screen, centre to edge),
  * whatever stands between him and the camera dissolves, so he's never lost
@@ -96,12 +103,14 @@ export function worldMaterials(scene: Object3D): WorldMaterials | null {
   base.needsUpdate = true;
 
   const fading = base.clone();
-  fading.onBeforeCompile = (shader) => fadeAway(shader, fading);
+  fading.onBeforeCompile = (shader) => fadeAway(shader, fading, NEAR.solid);
   fading.customProgramCacheKey = () => "world-fade";
 
   const swaying = base.clone();
   swaying.onBeforeCompile = (shader) => {
-    fadeAway(shader, swaying);
+    // What sways (crowns, fronds, cloth) fades from further off than the
+    // rigid parts beside it (trunks, the town's stands and fences).
+    fadeAway(shader, swaying, NEAR.solid, undefined, NEAR.foliage);
     bendInWind(shader);
   };
   swaying.customProgramCacheKey = () => "world-sway";
@@ -126,7 +135,7 @@ export function houseMaterial(
 ) {
   const material = materials.base.clone();
   material.onBeforeCompile = (shader) => {
-    fadeAway(shader, material, shown);
+    fadeAway(shader, material, NEAR.solid, shown);
     // A house's noren bend in the wind too.
     if (sway) bendInWind(shader);
   };
@@ -136,15 +145,21 @@ export function houseMaterial(
 }
 
 /**
- * Dissolves a surface near the camera, in front of the player and close
- * overhead at the top of the screen (see `fading`), and all over as far as
- * `shown` says, when it's given.
+ * Dissolves a surface near the camera (over `range`, metres), in front of
+ * the player and close overhead at the top of the screen (see `fading`),
+ * and all over as far as `shown` says, when it's given. With `swaying`,
+ * vertices with a sway weight (the material bends in the wind) fade over
+ * that range instead.
  */
 function fadeAway(
   shader: WebGLProgramParametersWithUniforms,
   material: Material,
+  range: readonly [number, number],
   shown?: { value: number },
+  swaying?: readonly [number, number],
 ) {
+  const [near, far] = range;
+  const [swayNear, swayFar] = swaying ?? range;
   shader.uniforms.uFocus = focus;
   shader.uniforms.uAspect = aspect;
   shader.uniforms.uShown = shown ?? { value: 1 };
@@ -152,18 +167,21 @@ function fadeAway(
     .replace(
       "#include <common>",
       /* glsl */ `#include <common>
-        varying vec4 vClip;`,
+        varying vec4 vClip;
+        varying float vSways;`,
     )
     .replace(
       "#include <project_vertex>",
       /* glsl */ `#include <project_vertex>
-        vClip = gl_Position;`,
+        vClip = gl_Position;
+        vSways = ${swaying ? "step(0.0001, _sway)" : "0.0"};`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
       /* glsl */ `#include <common>
         varying vec4 vClip;
+        varying float vSways;
         uniform vec3 uFocus;
         uniform float uAspect;
         uniform float uShown;`,
@@ -173,7 +191,11 @@ function fadeAway(
       /* glsl */ `#include <clipping_planes_fragment>
         {
           float depth = length(vViewPosition);
-          float fade = smoothstep(${FADE_NEAR.toFixed(2)}, ${FADE_FAR.toFixed(2)}, depth);
+          float fade = smoothstep(
+            mix(${near.toFixed(2)}, ${swayNear.toFixed(2)}, vSways),
+            mix(${far.toFixed(2)}, ${swayFar.toFixed(2)}, vSways),
+            depth
+          );
           if (depth < uFocus.z - ${SEE_MARGIN.toFixed(2)}) {
             vec2 offset = (vClip.xy / vClip.w - uFocus.xy) * vec2(uAspect, 1.0) * 0.5;
             fade = min(fade, smoothstep(${SEE_INNER.toFixed(2)}, ${SEE_OUTER.toFixed(2)}, length(offset)));
