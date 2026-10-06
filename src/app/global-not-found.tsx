@@ -57,7 +57,7 @@ export default function GlobalNotFound() {
                   Back to the island
                 </Link>
                 <Link href="/#work" className="link-underline text-paper">
-                  Quick view
+                  View my work
                 </Link>
               </div>
             </div>

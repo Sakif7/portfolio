@@ -25,9 +25,12 @@ export const profile: Profile = {
     width: 1200,
     height: 1600,
   },
+  // Professional first person (his choice, 2026-10-03): the work first, the
+  // games and 3D last, as the hobby they are.
   bio: [
-    "I started programming by tinkering on my own. Since 2022, most of my work has been in health tech. I founded Zenhcare, where our team of 18 builds a hospital management system that covers everything from the wards and theatre to the lab, pharmacy and billing, and Telimedo, a white-label telemedicine platform. I'm also CTO at Spiber Med, and before that I spent two and a half years as a senior developer at Phoenix Occupational Health in the UK.",
-    "People usually come to me for the architecture and the hard technical calls, for turning a loose idea into a product, and for keeping releases going out with tests and CI behind them. Outside of that I make games in Unity and C# and model in Blender, and lately I've been bringing real-time 3D to the web, which is what this site runs on. Right now I'm also working on Telimedo's mobile app and on applied AI, which I've kept up since my MSc in Artificial Intelligence and Data Science at Keele.",
+    "Most of my work since 2022 has been in health tech. I founded Zenhcare, where our team of 18 builds two products: a hospital management system that covers everything from the wards and theatres to the lab, pharmacy and billing, and Telimedo, a white-label telemedicine platform. I'm also CTO at Spiber Med, and before that I spent two and a half years as a senior developer at Phoenix Occupational Health in the UK.",
+    "My part is usually the architecture and the hard technical decisions, turning a loose idea into a product, and keeping releases going out with tests and CI behind them. At the moment I'm working on Telimedo's mobile app and on applied AI, the subject of my MSc in Artificial Intelligence and Data Science at Keele.",
+    "In my spare time I make games in Unity and C# and model in Blender, and lately real-time 3D for the web, which is what this site runs on.",
   ],
   experience: [
     {

@@ -32,7 +32,7 @@ export function ModelGallery({
           3D
         </Title>
         <p className="max-w-[38ch] text-lead">
-          Models I&apos;ve made and rendered in Blender.
+          Models I&apos;ve made and rendered in Blender, in my spare time.
         </p>
       </header>
 

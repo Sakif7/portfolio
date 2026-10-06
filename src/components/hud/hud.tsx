@@ -185,7 +185,7 @@ export function Hud({ content }: { content: HudContent }) {
       {panel === "quest" ? (
         <BoardPanel
           title="Quest board"
-          description="The products I've led, then everything else I've built."
+          description="The products I've led, then my other projects."
         >
           <WorkList quests={content.quests} sideQuests={content.sideQuests} />
         </BoardPanel>

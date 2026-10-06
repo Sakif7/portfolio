@@ -184,7 +184,7 @@ export function Menu({
             onClick={toQuickView}
             className="link-underline text-meta font-medium whitespace-nowrap"
           >
-            Quick view
+            Exit to the site
           </button>
         </div>
 

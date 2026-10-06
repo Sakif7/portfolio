@@ -173,7 +173,7 @@ export const projects: Project[] = [
     summary:
       "One platform for Spiber Med's storefronts and back office, in English, Bangla and Japanese.",
     description:
-      "Spiber Med sells medical equipment, runs a multi-vendor marketplace, sells hospital software, trains medical staff and arranges treatment abroad. I built the platform behind all of it: the public storefronts, and an admin where staff run the catalogues, pricing, pages, stock, sales paperwork, HR and mail without a developer.",
+      "Spiber Med sells medical equipment, runs a multi-vendor marketplace, sells hospital software, trains medical staff and arranges treatment abroad. As CTO I designed and shipped the platform behind all of it: the public storefronts, and an admin where staff run the catalogues, pricing, pages, stock, sales paperwork, HR and mail without a developer.",
     stack: [
       "Next.js",
       "MongoDB",
@@ -635,7 +635,7 @@ export const projects: Project[] = [
     summary:
       "A wedding website you scroll through, with a sliding-door intro and a timeline of the events.",
     description:
-      "Built for my own wedding: a sliding-door intro, the events in order, and the venue and time for each.",
+      "The site for my own wedding: a sliding-door intro, the events in order, and the venue and time for each.",
     stack: ["Next.js", "Motion", "Lenis", "Tailwind CSS"],
     links: [],
     featured: false,
