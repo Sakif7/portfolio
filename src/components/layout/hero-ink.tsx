@@ -7,29 +7,30 @@ import { heroInkFragment, heroInkVertex } from "@/shaders/hero-ink";
 
 const MAX_PIXEL_RATIO = 1.5;
 /**
- * Seconds for the water's motion to fall to a third. Ink spreads as the page
- * opens and settles within about five seconds, so nothing moves on its own
- * for long; stirring it with the mouse moves it again.
+ * Seconds for the fire's motion to fall to a third. Embers rise as the page
+ * opens and settle within about five seconds, so nothing moves on its own
+ * for long; fanning it with the mouse moves it again.
  */
 const SETTLE = 1;
-/** The swirl round the pointer unwinds faster. */
+/** The brightening round the pointer fades faster. */
 const STIR_SETTLE = 0.6;
-/** How fast the current's clock runs at full motion. */
-const FLOW_SPEED = 0.55;
-/** The swirl's turn at full strength (radians). */
+/** How fast the fire's clock runs at full motion. */
+const FLOW_SPEED = 0.8;
+/** How strongly the pointer fans the fire at most. */
 const MAX_STIR = 0.9;
-/** Motion a stroke across the whole width adds, to the swirl and the water. */
+/** Motion a stroke across the whole width adds, near the pointer and overall. */
 const STIR_GAIN = 1.6;
 const FLOW_GAIN = 0.7;
-/** Below this the water counts as still, and stops drawing. */
+/** Below this the fire counts as still, and stops drawing. */
 const STILL = 0.004;
 
 /**
- * Ink on water behind the title (suminagashi; see the shader): rings spread
- * as the page opens and settle, and the mouse stirs them. A canvas, so it
- * never becomes the page's largest paint: the name stays that. Draws only
- * while the water moves, pauses off screen, holds still with reduced motion;
- * without WebGL or with data saver the panel's own indigo stays.
+ * Fire and ink behind the title (see the shader): embers rise from a glow
+ * below the frame through ink smoke as the page opens, and settle; the mouse
+ * fans them. A canvas, so it never becomes the page's largest paint: the
+ * name stays that. Draws only while the fire moves, pauses off screen, holds
+ * still with reduced motion; without WebGL or with data saver the panel's own
+ * charcoal stays.
  */
 export function HeroInk() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -100,7 +101,7 @@ function animate(
   const uFlow = gl.getUniformLocation(program, "uFlow");
   const uStir = gl.getUniformLocation(program, "uStir");
 
-  // The water's motion and the swirl's, each 0 to 1; the current's clock.
+  // The fire's motion and the pointer's fanning, each 0 to 1; the fire's clock.
   let energy = reducedMotion ? 0 : 1;
   let stir = 0;
   let flow = 0;
@@ -155,7 +156,7 @@ function animate(
     frame = 0;
   };
 
-  // A stroke over the panel stirs the water, by how far it went.
+  // A stroke over the panel fans the fire, by how far it went.
   const onPointer = (event: PointerEvent) => {
     if (reducedMotion || event.pointerType !== "mouse") return;
     const rect = element.getBoundingClientRect();

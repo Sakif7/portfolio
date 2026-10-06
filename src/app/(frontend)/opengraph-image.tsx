@@ -17,10 +17,10 @@ const fontDir = join(process.cwd(), "src/assets/og");
 const shippori = readFile(join(fontDir, "ShipporiMincho-SemiBold.ttf"));
 const monaRegular = readFile(join(fontDir, "MonaSans-Regular.ttf"));
 
-const DEEP = "#15172e";
-const PAPER = "#efeae0";
-const MUTED = "#b3b0c8";
-const ENERGY = "#ff3b3b";
+const DEEP = "#161312";
+const PAPER = "#efe7db";
+const MUTED = "#b3a99e";
+const ENERGY = "#ff4a1f";
 // One petal pointing up, as the site's emblem draws it (ui/sakura-mark).
 const PETAL =
   "M50 53C36 47 28 35 32 23C35 15 42 12 47 16L50 21L53 16C58 12 65 15 68 23C72 35 64 47 50 53Z";

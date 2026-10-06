@@ -5,19 +5,21 @@
  * radii and shadows are reset so nothing drifts off the system.
  */
 @theme {
-  /* Dusk and lantern light. The red belongs to the character, the cut and the
-     sakura mark (the site's emblem), so the interface's state never uses it.
-     Contrast is on dusk unless noted. */
+  /* Sumi and fire (Sakif, 2026-10-06: charcoal black and a flame red, with the
+     world's ink). The token names stay from the dusk palette they replaced.
+     Red is the cut, the brush and the sakura; the interface's state never
+     uses it. Contrast is on dusk unless noted. */
   --color-*: initial;
-  --color-deep: #15172e; /* the loader panel and the quick view's background */
-  --color-dusk: #1e2040; /* panels over the world: menus, dialogue, overlays */
-  --color-raised: #2a2d55; /* raised surfaces inside panels; dividers */
-  --color-edge: #6a6e9e; /* control borders (3.6:1 on deep) */
-  --color-paper: #efeae0; /* primary text (13.1:1) */
-  --color-muted: #b3b0c8; /* secondary text (7.5:1) */
-  --color-amber: #ffb347; /* selected, active and focused only (8.8:1) */
-  --color-energy: #ff3b3b; /* the cut, the energy lines, the sakura mark; never state or text */
-  --color-error: #ff8f85; /* form errors, always with text (7.1:1) */
+  --color-deep: #161312; /* charcoal: the title screen and the pages' background */
+  --color-dusk: #1f1b19; /* panels over the world: menus, dialogue, overlays */
+  --color-raised: #2c2724; /* raised surfaces inside panels; dividers */
+  --color-edge: #6f6660; /* control borders (3.3:1 on deep) */
+  --color-paper: #efe7db; /* primary text (13.9:1) */
+  --color-muted: #b3a99e; /* secondary text (7.4:1) */
+  --color-amber: #ffb347; /* selected, active and focused only (9.6:1) */
+  --color-energy: #ff4a1f; /* flame: the cut, brush strokes, the sakura mark; never state or text */
+  --color-ember: #c02716; /* red fills under paper text: the main action (4.8:1 with paper) */
+  --color-error: #ff8f85; /* form errors, always with text (7.8:1) */
   /* Washi: the paper of the panels in the world, and its ink. Contrast is on
      washi. Inside a washi sheet the dusk colours are swapped for these (see
      the washi utility), so the same components read as ink on paper. */
@@ -65,6 +67,24 @@
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+
+  /* A brush stroke painting itself round, once (ink-stroke-sweep). */
+  --animate-ink-draw: ink-draw 1.3s cubic-bezier(0.76, 0, 0.24, 1) 0.15s both;
+  @keyframes ink-draw {
+    from {
+      --draw: 0deg;
+    }
+    to {
+      --draw: 360deg;
+    }
+  }
+}
+
+/* Typed, so the sweep's angle interpolates instead of jumping. */
+@property --draw {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 360deg;
 }
 
 /* Links: the underline draws in on hover and focus. No arrows. */
@@ -199,6 +219,23 @@
 @utility ink-stroke {
   background-color: currentColor;
   mask: var(--stroke) center / 100% 100% no-repeat;
+}
+
+/*
+ * A brush stroke painting itself round: the stroke, cut by a sweep that
+ * starts at --from and has reached --draw (angles, clockwise from the top).
+ * Whole until something animates --draw.
+ */
+@utility ink-stroke-sweep {
+  background-color: currentColor;
+  mask:
+    var(--stroke) center / 100% 100% no-repeat,
+    conic-gradient(
+      from var(--from, 0deg),
+      #000 var(--draw, 360deg),
+      transparent 0
+    );
+  mask-composite: intersect;
 }
 
 /* next/font sets these variables on <html>, so reference them inline. */

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
+import { InkStroke } from "@/components/ui/ink-stroke";
 import { SakuraMark } from "@/components/ui/sakura-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { unlockAudio } from "@/lib/audio";
@@ -110,9 +111,10 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
   const action =
     // (Tighter on the narrowest phones, so the pair keeps inside the page's gutter.)
     "cut-corner px-4 py-3 text-body font-semibold whitespace-nowrap font-stretch-semi-expanded transition-transform duration-(--duration-fast) ease-out-expo active:scale-[0.97] min-[380px]:px-5 sm:px-6";
+  // The main action in the cut's red, paper on ember.
   const primary = cn(
     action,
-    "text-deep [--cut-fill:var(--color-paper)] [--cut-line:var(--color-paper)] hover:[--cut-fill:color-mix(in_oklch,var(--color-paper),var(--color-amber)_18%)]",
+    "text-paper [--cut-fill:var(--color-ember)] [--cut-line:var(--color-ember)] hover:[--cut-fill:color-mix(in_oklch,var(--color-ember),var(--color-energy)_35%)]",
   );
   const secondary = cn(
     action,
@@ -131,6 +133,15 @@ export function Loader({ title, lede, quickViewHref }: LoaderProps) {
       className="[container-type:size] relative isolate h-svh min-h-[34rem] overflow-hidden bg-deep"
     >
       <HeroInk />
+      {/* A red ensō from Sakif's brush sheet, painting itself round as the
+          page opens (in CSS, so it runs from the first paint): a brushed sun
+          behind the name. */}
+      <InkStroke
+        stroke="enso"
+        sweep
+        className="pointer-events-none absolute top-[max(4rem,8cqh)] -right-[12cqw] aspect-square w-[min(92cqw,60cqh)] animate-ink-draw text-ember opacity-90 motion-reduce:animate-none md:top-[6cqh] md:right-[4cqw] md:w-[min(46cqw,70cqh)]"
+        style={{ "--from": "125deg" } as CSSProperties}
+      />
 
       <div className="relative mx-auto flex h-full max-w-content flex-col justify-end px-page pt-24 pb-[max(2.5rem,9cqh)]">
         {/* The emblem, which fills as the world downloads. Without a world

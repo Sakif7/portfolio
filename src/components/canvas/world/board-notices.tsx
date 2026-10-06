@@ -33,8 +33,8 @@ const FRONT = 0.056 + 0.002;
 /** Texels per metre of notice: sharp from the reading camera, up close too. */
 const RESOLUTION = 900;
 const PAPER = "#ebe4d4";
-const INK = "#1e2040";
-const FADED_INK = "#4d4e6c";
+const INK = "#1c1714";
+const FADED_INK = "#5a4d44";
 const PIN = "#b3262c";
 
 interface Sheet {

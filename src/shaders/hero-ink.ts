@@ -1,17 +1,15 @@
 /**
- * The title screen's ink on water (suminagashi). WebGL 1, no three.js: it
- * runs before the 3D code arrives, behind the name.
+ * The title screen's fire and ink. WebGL 1, no three.js: it runs before the
+ * 3D code arrives, behind the name.
  *
- * Ink was dropped at a few points and spread in rings; where two drops' rings
- * meet they press flat against each other (a smooth minimum of the distances).
- * A slow current carries the whole surface (domain-warped noise), and the
- * pointer stirs a swirl round itself. The rings are faint paper on the
- * panel's indigo, each a band of its own width and density with feathered
- * edges, some left clear. They thin out toward the bottom left, where the
- * name stands.
+ * On charcoal: the glow of a fire just below the frame, flickering along the
+ * bottom edge; ink smoke curling up through it, lit red where it's low; and
+ * embers rising from it, each with its own drift and flicker, burning out as
+ * they climb. Three layers of embers at different sizes and speeds give the
+ * depth.
  *
- * `uFlow` is the current's clock: it only advances while the water moves, so
- * a still surface is truly still.
+ * `uFlow` is the fire's clock: it only advances while the fire moves, so a
+ * still frame is truly still.
  */
 export const heroInkVertex = /* glsl */ `
 attribute vec2 aPosition;
@@ -29,15 +27,10 @@ precision highp float;
 
 uniform vec2 uResolution;
 uniform float uFlow;
-// The pointer (screen coordinates, y down) and the swirl's turn in radians.
+// The pointer (screen coordinates, y down) and how hard it fans the fire.
 uniform vec3 uStir;
 
 varying vec2 vScreen;
-
-// Distance between rings, in screen heights, and how soft their edges are in
-// pixels.
-const float PERIOD = 0.034;
-const float LINE = 1.2;
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -56,71 +49,76 @@ float noise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-// The current: two broad swells and a finer ripple, drifting apart.
-vec2 current(vec2 p, float t) {
-  vec2 broad = vec2(
-    noise(p * 1.25 + vec2(t * 0.11, -t * 0.07)),
-    noise(p * 1.25 + vec2(5.2 - t * 0.09, 1.7 + t * 0.06))
-  ) - 0.5;
-  vec2 fine = vec2(
-    noise(p * 3.4 + vec2(9.1 - t * 0.17, t * 0.13)),
-    noise(p * 3.4 + vec2(2.3 + t * 0.15, 7.7 - t * 0.12))
-  ) - 0.5;
-  return broad * 0.24 + fine * 0.045;
+float fbm(vec2 p) {
+  float sum = 0.0;
+  float amplitude = 0.5;
+  for (int i = 0; i < 4; i++) {
+    sum += noise(p) * amplitude;
+    p = p * 2.03 + vec2(1.7, 9.2);
+    amplitude *= 0.5;
+  }
+  return sum;
+}
+
+// One layer of embers: a grid moving up, an ember in some of its cells.
+float embers(vec2 p, float cells, float speed, float size, float seed) {
+  // y is down, so adding the clock carries the grid, and its embers, up.
+  vec2 g = vec2(p.x * cells, (p.y + uFlow * speed) * cells);
+  vec2 cell = floor(g);
+  vec2 inside = fract(g);
+  float pick = hash(cell + seed);
+  if (pick > 0.32) return 0.0;
+  float drift = sin(uFlow * 1.3 + pick * 40.0) * 0.18;
+  vec2 at = vec2(hash(cell + seed + 3.1) * 0.6 + 0.2 + drift, hash(cell + seed + 7.7) * 0.6 + 0.2);
+  float d = length(inside - at);
+  float flicker = 0.55 + 0.45 * sin(uFlow * 9.0 + pick * 63.0);
+  float core = 1.0 - smoothstep(0.0, size, d);
+  float halo = exp(-d * d / (size * size * 6.0)) * 0.35;
+  return (core + halo) * flicker;
 }
 
 void main() {
   float aspect = uResolution.x / uResolution.y;
-  // In screen heights, so the rings stay round on any screen.
   vec2 p = vec2(vScreen.x * aspect, vScreen.y);
+  // 0 at the bottom edge, 1 at the top.
+  float height = 1.0 - vScreen.y;
 
-  // The stir: the water turns round the pointer, less with distance.
-  vec2 centre = vec2(uStir.x * aspect, uStir.y);
-  vec2 away = p - centre;
-  float turn = uStir.z * exp(-dot(away, away) / 0.03);
-  float c = cos(turn);
-  float s = sin(turn);
-  p = centre + mat2(c, s, -s, c) * away;
+  // Fanning: near the pointer the smoke turns and the embers brighten.
+  vec2 pointer = vec2(uStir.x * aspect, uStir.y);
+  float near = exp(-dot(p - pointer, p - pointer) / 0.05) * uStir.z;
 
-  p += current(p, uFlow);
+  // The fire below the frame, flickering along the edge.
+  float flame = fbm(vec2(p.x * 2.2, uFlow * 0.6));
+  float glow = exp(-height * (3.4 - flame * 1.4));
 
-  // The drops, mostly up and to the right, clear of the name; two lie off
-  // screen, so their rings cross it as long arcs.
-  float k = 0.05;
-  float sum =
-    exp(-distance(p, vec2(0.80 * aspect, 0.22)) / k) +
-    exp(-distance(p, vec2(1.06 * aspect, 0.74)) / k) +
-    exp(-distance(p, vec2(0.58 * aspect, -0.10)) / k) +
-    exp(-distance(p, vec2(0.18 * aspect, -0.32)) / k);
-  float field = -k * log(sum);
+  // Ink smoke, rising and curling.
+  vec2 q = vec2(p.x * 1.5, p.y * 1.5 + uFlow * 0.22);
+  q += near * vec2(0.3, -0.2);
+  vec2 warp = vec2(fbm(q + vec2(0.0, uFlow * 0.05)), fbm(q + vec2(5.2, 1.3)));
+  float smoke = smoothstep(0.42, 0.9, fbm(q + warp * 1.6));
+  smoke *= 0.45 + 0.55 * smoothstep(0.05, 0.6, height);
 
-  // While the water moves, the rings spread outward from their drops: about
-  // two rings' worth as the page opens. A fine wobble frays their edges, as
-  // ink feathers on water.
-  float rings = field / PERIOD - uFlow * 3.6;
-  rings += (noise(p * 90.0) - 0.5) * 0.08;
-  float ring = floor(rings);
-  float phase = fract(rings);
-  // How much of a ring one pixel spans, to keep the edges a pixel soft.
-  float pixel = 1.0 / (PERIOD * uResolution.y);
-  float soft = pixel * LINE;
+  // Embers, burning out as they climb.
+  float spark =
+    embers(p, 9.0, 0.32, 0.07, 1.0) +
+    embers(p, 15.0, 0.45, 0.06, 13.0) * 0.8 +
+    embers(p, 24.0, 0.6, 0.05, 29.0) * 0.6;
+  spark *= 1.0 - smoothstep(0.15, 0.85, height);
+  spark *= 1.0 + near * 1.5;
 
-  // Each ring is a band of ink of its own width and density, darker at its
-  // edges where the ink gathers; now and then a ring stays clear water.
-  float width = mix(0.12, 0.62, hash(vec2(ring, 3.1)));
-  float density = mix(0.02, 0.075, hash(vec2(ring, 7.7)));
-  density *= step(0.14, hash(vec2(ring, 1.9)));
-  float inside = smoothstep(0.0, soft, phase) * (1.0 - smoothstep(width - soft, width, phase));
-  float rim = 1.0 - smoothstep(soft, soft * 3.0, min(phase, abs(phase - width)));
+  vec3 charcoal = vec3(22.0, 19.0, 18.0) / 255.0;
+  vec3 ink = vec3(52.0, 45.0, 41.0) / 255.0;
+  vec3 ember = vec3(192.0, 39.0, 22.0) / 255.0;
+  vec3 flameRed = vec3(255.0, 74.0, 31.0) / 255.0;
+  vec3 hot = vec3(255.0, 176.0, 92.0) / 255.0;
 
-  // Fainter toward the bottom left, where the name and the actions sit.
-  float clear = smoothstep(0.15, 1.05, vScreen.x * 0.75 + (1.0 - vScreen.y) * 0.85);
-  float ink = (inside * density + rim * inside * density * 0.8) * mix(0.25, 1.0, clear);
-
-  vec3 deep = vec3(21.0, 23.0, 46.0) / 255.0;
-  vec3 paper = vec3(239.0, 234.0, 224.0) / 255.0;
-  vec3 colour = mix(deep, paper, ink);
-  // A grain of dither, so the faint bands don't step.
+  vec3 colour = charcoal;
+  // The smoke takes the fire's red low down.
+  vec3 smokeColour = mix(ink, ember * 0.55, glow * 0.8);
+  colour = mix(colour, smokeColour, smoke * 0.5);
+  colour += ember * glow * 0.28;
+  colour += mix(flameRed, hot, clamp(spark - 0.6, 0.0, 1.0)) * spark * 0.85;
+  // A grain of dither, so the soft glow doesn't step.
   colour += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(colour, 1.0);
 }
