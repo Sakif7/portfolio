@@ -27,26 +27,27 @@ export default async function HomePage() {
         quickViewHref="#work"
         title={
           <h1
-            className="font-display font-medium tracking-[0.14em] uppercase"
-            // Classical capitals, spaced wide in the painting's sky; never
-            // taller than a short landscape screen allows.
-            style={{
-              fontSize: "min(clamp(2.25rem, 1rem + 4.6vw, 6rem), 11cqh)",
-              lineHeight: 1,
-            }}
+            // Pulled left by the capitals' side bearing, so the name lines up
+            // with the role under it.
+            className="-ml-[0.035em] font-display font-semibold tracking-[0.02em] uppercase"
+            // The name is the picture: a word to a line, as wide as the
+            // screen allows, never taller than a short landscape screen does.
+            style={{ fontSize: "min(16.5cqw, 15rem, 23cqh)", lineHeight: 0.86 }}
           >
-            {profile.name}
+            {profile.name.split(" ").map((word, i, words) => (
+              <span key={word} className="block">
+                {word}
+                {/* A real space, so the name reads as two words. */}
+                {i < words.length - 1 ? " " : null}
+              </span>
+            ))}
           </h1>
         }
         lede={
-          <p className="text-body text-paper/85 sm:text-lead">
-            {profile.tagline.split(/(?<=\.)\s+/).map((sentence, i) => (
-              <span key={sentence} className="block">
-                {i > 0 ? " " : null}
-                {sentence}
-              </span>
-            ))}
-          </p>
+          <div className="grid gap-2">
+            <p className="font-display text-heading">{profile.role}</p>
+            <p className="max-w-[44ch] text-muted">{profile.tagline}</p>
+          </div>
         }
       />
       <QuickView
