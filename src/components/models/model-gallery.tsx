@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useId, type ReactNode } from "react";
 
 import type { Model } from "@/components/hud/content";
+import { InkStroke } from "@/components/ui/ink-stroke";
 
 import { RENDER_QUALITY } from "./model-list";
 
@@ -31,6 +32,10 @@ export function ModelGallery({
         <Title id={titleId} className="font-display text-title">
           3D
         </Title>
+        <InkStroke
+          stroke="sweep"
+          className="h-3 w-40 text-energy md:h-4 md:w-56"
+        />
         <p className="max-w-[38ch] text-lead">
           Models I&apos;ve made and rendered in Blender, in my spare time.
         </p>

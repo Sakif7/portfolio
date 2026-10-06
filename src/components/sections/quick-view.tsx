@@ -7,6 +7,7 @@ import { toSideQuest, type Model } from "@/components/hud/content";
 import { SideQuestList } from "@/components/hud/side-quest-list";
 import { ModelList } from "@/components/models/model-list";
 import { CutReveal } from "@/components/ui/cut-reveal";
+import { InkStroke } from "@/components/ui/ink-stroke";
 import type { Profile, Project } from "@/lib/content";
 
 interface QuickViewProps {
@@ -40,13 +41,14 @@ export function QuickView({ profile, work, index, models }: QuickViewProps) {
       </Chapter>
 
       <Chapter id="services" title="What I do">
-        {/* The titles share a row across the columns, so however they wrap,
-            the paragraphs under them start level. */}
-        <ul className="grid gap-x-gutter gap-y-12 md:grid-cols-3 md:grid-rows-[auto_auto] md:gap-y-4">
+        {/* Sheets of washi with ink on them, as the world's panels are. The
+            titles share a row across the sheets, so however they wrap, the
+            paragraphs under them start level. */}
+        <ul className="grid gap-x-gutter gap-y-6 md:grid-cols-3 md:grid-rows-[auto_auto] md:gap-y-0">
           {profile.services.map((service) => (
             <li
               key={service.title}
-              className="grid content-start gap-4 border-t border-raised pt-6 md:row-span-2 md:grid-rows-subgrid"
+              className="washi grid content-start gap-4 px-7 pt-8 pb-10 md:row-span-2 md:grid-rows-subgrid"
             >
               <h3 className="font-display text-heading">{service.title}</h3>
               <p className="max-w-[46ch] text-muted">{service.body}</p>
@@ -128,7 +130,8 @@ export function QuickView({ profile, work, index, models }: QuickViewProps) {
       ) : null}
 
       <Chapter id="contact" title="Contact" last>
-        <div className="grid gap-8">
+        {/* On a sheet of washi, as the shrine's bell shows it in the world. */}
+        <div className="washi grid max-w-[56rem] gap-8 px-8 pt-10 pb-12 [--cut:18px] md:px-12">
           <p className="max-w-[40ch] text-lead text-muted">
             {profile.availability}
           </p>
@@ -168,6 +171,11 @@ function Chapter({
         <h2 id={titleId} className="font-display text-title">
           {title}
         </h2>
+        {/* A sweep of red ink under the title, from Sakif's brush sheet. */}
+        <InkStroke
+          stroke="sweep"
+          className="mt-3 h-3 w-44 text-energy md:mt-4 md:h-4 md:w-64"
+        />
         <div className="mt-10 md:mt-14">{children}</div>
       </div>
       {wide}

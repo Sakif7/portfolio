@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import { InkStroke } from "@/components/ui/ink-stroke";
 import type { Profile } from "@/lib/content";
 
 import { ContactDetails } from "./contact-details";
@@ -29,6 +30,10 @@ export function ContactSheet({
         <Title id={titleId} className="font-display text-title">
           Contact
         </Title>
+        <InkStroke
+          stroke="sweep"
+          className="h-3 w-40 text-energy md:h-4 md:w-56"
+        />
         <p className="max-w-prose text-lead">{profile.availability}</p>
       </header>
       <div className="mt-12">

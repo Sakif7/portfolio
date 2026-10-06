@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { useId, type ReactNode } from "react";
 
+import { InkStroke } from "@/components/ui/ink-stroke";
 import { Section } from "@/components/ui/section";
 import type { Profile } from "@/lib/content";
 import { span } from "@/lib/dates";
@@ -42,6 +43,10 @@ export function CharacterSheet({
             <Title id={titleId} className="font-display text-title">
               {profile.name}
             </Title>
+            <InkStroke
+              stroke="sweep"
+              className="h-3 w-40 text-energy md:h-4 md:w-56"
+            />
             <p className="text-lead">{profile.role}</p>
           </div>
           <dl className="grid gap-x-10 gap-y-3 sm:grid-cols-[auto_1fr]">

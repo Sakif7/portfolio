@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { useId, type ReactNode } from "react";
 
+import { InkStroke } from "@/components/ui/ink-stroke";
 import type { CaseStudyBlock, GraphStep, Project } from "@/lib/content";
 import { Section } from "@/components/ui/section";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,10 @@ export function CaseStudyArticle({
           <Title id={titleId} className="font-display text-title">
             {project.title}
           </Title>
+          <InkStroke
+            stroke="sweep"
+            className="h-3 w-40 text-energy md:h-4 md:w-56"
+          />
           <p className="max-w-[38ch] text-lead">{project.summary}</p>
         </div>
         <dl className="grid grid-cols-2 gap-x-gutter gap-y-6 border-t border-raised pt-6 md:grid-cols-[repeat(3,auto)_minmax(0,1fr)]">
