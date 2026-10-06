@@ -100,6 +100,12 @@ export interface Capability {
   skills: string[];
 }
 
+/** Something Sakif is brought in to do, as the quick view's "What I do". */
+export interface Service {
+  title: string;
+  body: string;
+}
+
 export interface PhoneNumber {
   /** The country, shown next to the number. */
   label: string;
@@ -155,6 +161,7 @@ export interface Profile {
   education: EducationEntry[];
   awards: Award[];
   resume: FileAsset;
+  services: Service[];
   capabilities: Capability[];
   socials: Link[];
 }

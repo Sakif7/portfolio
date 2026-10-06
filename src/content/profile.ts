@@ -92,6 +92,21 @@ export const profile: Profile = {
     },
   ],
   resume: { src: "/Saadman_Sakif_CV.pdf", label: "CV (PDF)" },
+  // From his bio and his CV, nothing more.
+  services: [
+    {
+      title: "Architecture and the hard calls",
+      body: "I set the architecture and make the hard technical decisions, as I did for Zenhcare's multi-tenant hospital system and the platform behind Spiber Med's five business lines.",
+    },
+    {
+      title: "From idea to product",
+      body: "I take a loose idea to a working product: storefronts and the admin behind them, a white-label telemedicine platform and its mobile app.",
+    },
+    {
+      title: "Steady releases",
+      body: "I keep releases going out with tests and CI behind them, and I led the migration off the legacy systems at Phoenix Occupational Health.",
+    },
+  ],
   capabilities: [
     {
       name: "Software",

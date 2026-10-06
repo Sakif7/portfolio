@@ -160,6 +160,14 @@ export const projects: Project[] = [
     description:
       "Each clinic or employer gets its own branded telehealth service on its own subdomain, from a single codebase and database. Branding is applied at runtime, every query is scoped to its tenant, and a cross-tenant test suite has to pass before release. Video consultations run on LiveKit's headless client, so patients only ever see the clinic's brand. The marketing site tells the story in 3D with Telimedo's mascot, built in Blender with 14 animation clips.",
     stack: ["React", "Express", "MongoDB", "LiveKit", "Next.js", "three.js"],
+    // Until there are product screens to show: the mascot, as the marketing
+    // site has him (the render Sakif approved for the 3D page).
+    cover: {
+      src: "/images/projects/telimedo-buddy.webp",
+      alt: "Telimedo's mascot waving: a rounded white head with a smiling screen for a face, a white coat over teal scrubs, and coral shoes",
+      width: 1920,
+      height: 1080,
+    },
     links: [],
     featured: true,
     status: "in-progress",

@@ -36,6 +36,7 @@ export type {
   ProjectCategory,
   ProjectLink,
   ProjectStatus,
+  Service,
 } from "@/content/types";
 
 export const getProfile = cache(async (): Promise<Profile> => profile);
