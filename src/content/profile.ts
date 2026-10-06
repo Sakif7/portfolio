@@ -5,8 +5,11 @@ export const profile: Profile = {
   name: "Saadman Sakif",
   shortName: "Sakif",
   handle: "Soundreaver",
-  role: "Software and game developer",
-  tagline: "Software and game developer. I also make the 3D.",
+  // A software developer by profession; games and 3D are his hobby (his
+  // words, 2026-10-03).
+  role: "Software developer",
+  tagline:
+    "Founder of Zenhcare and CTO at Spiber Med. In my spare time I make games and model in Blender.",
   availability: "Available for freelance projects and full-time roles.",
   location: "Chattogram, Bangladesh",
   email: "saadmansakif7@gmail.com",
@@ -15,7 +18,7 @@ export const profile: Profile = {
     { label: "UK", display: "+44 7342 135842", tel: "+447342135842" },
   ],
   description:
-    "Saadman Sakif is a software and game developer in Chattogram, Bangladesh. He builds web apps and games, and models the 3D for them in Blender.",
+    "Saadman Sakif is a software developer in Chattogram, Bangladesh, the founder of Zenhcare and CTO at Spiber Med. In his spare time he makes games and models in Blender.",
   portrait: {
     src: "/images/about/portrait.webp",
     alt: "Sakif sitting on a wooden bench by a lake, looking at his phone",
