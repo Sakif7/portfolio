@@ -5,26 +5,28 @@ import { ImageResponse } from "next/og";
 
 import { getProfile } from "@/lib/content";
 
-// The default link preview for every page: a still of the loader panel. The
-// diagonal runs corner to corner through the name, and the hero line sits in
-// the lower-right corner, clear of it.
+// The default link preview for every page: a still of the title screen. The
+// sakura, the name a word to a line in Shippori Mincho capitals, then the
+// role and the line under it.
 
-export const alt = "Saadman Sakif, software and game developer";
+export const alt = "Saadman Sakif, software developer";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const fontDir = join(process.cwd(), "src/assets/og");
-const hubot = readFile(join(fontDir, "HubotSans-ExtraBoldExpanded.ttf"));
+const shippori = readFile(join(fontDir, "ShipporiMincho-SemiBold.ttf"));
 const monaRegular = readFile(join(fontDir, "MonaSans-Regular.ttf"));
-const monaMedium = readFile(join(fontDir, "MonaSans-Medium.ttf"));
 
 const DEEP = "#15172e";
 const PAPER = "#efeae0";
 const MUTED = "#b3b0c8";
+const ENERGY = "#ff3b3b";
+// One petal pointing up, as the site's emblem draws it (ui/sakura-mark).
+const PETAL =
+  "M50 53C36 47 28 35 32 23C35 15 42 12 47 16L50 21L53 16C58 12 65 15 68 23C72 35 64 47 50 53Z";
 
 export default async function OpenGraphImage() {
   const profile = await getProfile();
-  const sentences = profile.tagline.split(/(?<=\.)\s+/);
 
   return new ImageResponse(
     <div
@@ -32,84 +34,74 @@ export default async function OpenGraphImage() {
         width: "100%",
         height: "100%",
         display: "flex",
-        position: "relative",
+        flexDirection: "column",
+        padding: "56px 72px",
         backgroundColor: DEEP,
         color: PAPER,
       }}
     >
-      <svg
-        width={size.width}
-        height={size.height}
-        style={{ position: "absolute", top: 0, left: 0 }}
-      >
-        <line
-          x1={0}
-          y1={size.height}
-          x2={size.width}
-          y2={0}
-          stroke={PAPER}
-          strokeOpacity={0.55}
-          strokeWidth={1.5}
-        />
+      <svg width={56} height={56} viewBox="0 0 100 100">
+        {[0, 72, 144, 216, 288].map((turn) => (
+          <path
+            key={turn}
+            d={PETAL}
+            fill={ENERGY}
+            transform={`rotate(${turn} 50 50)`}
+          />
+        ))}
+        <circle cx="50" cy="50" r="5" fill={PAPER} />
       </svg>
       <div
         style={{
-          position: "absolute",
-          left: 72,
-          right: 72,
-          top: 262,
           display: "flex",
-          fontFamily: "Hubot Sans",
-          fontSize: 108,
-          lineHeight: 1,
-          letterSpacing: "-0.03em",
+          flexDirection: "column",
+          marginTop: 20,
+          marginLeft: -5,
+          fontFamily: "Shippori Mincho",
+          fontSize: 156,
+          lineHeight: 0.86,
+          letterSpacing: "0.02em",
         }}
       >
-        {profile.name}
+        {profile.name
+          .toUpperCase()
+          .split(" ")
+          .map((word) => (
+            <span key={word}>{word}</span>
+          ))}
       </div>
       <div
         style={{
-          position: "absolute",
-          right: 72,
-          bottom: 56,
           display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-end",
-          textAlign: "right",
+          marginTop: 28,
+          fontFamily: "Shippori Mincho",
+          fontSize: 44,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-end",
-            fontFamily: "Mona Sans",
-            fontSize: 34,
-            lineHeight: 1.35,
-          }}
-        >
-          {sentences.map((sentence) => (
-            <span key={sentence}>{sentence}</span>
-          ))}
-        </div>
-        <div
-          style={{
-            marginTop: 16,
-            fontFamily: "Mona Sans Medium",
-            fontSize: 24,
-            color: MUTED,
-          }}
-        >
-          {profile.location}
-        </div>
+        {profile.role}
+      </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          marginTop: 10,
+          fontFamily: "Mona Sans",
+          fontSize: 27,
+          lineHeight: 1.4,
+          color: MUTED,
+        }}
+      >
+        {/* A sentence to a line, so no word is left hanging at a break. */}
+        {profile.tagline.split(/(?<=\.)\s+/).map((sentence) => (
+          <span key={sentence}>{sentence}</span>
+        ))}
       </div>
     </div>,
     {
       ...size,
       fonts: [
-        { name: "Hubot Sans", data: await hubot, weight: 800 },
+        { name: "Shippori Mincho", data: await shippori, weight: 600 },
         { name: "Mona Sans", data: await monaRegular, weight: 400 },
-        { name: "Mona Sans Medium", data: await monaMedium, weight: 500 },
       ],
     },
   );
