@@ -147,7 +147,7 @@ export function CutStage({
       /** The front's own: the grip, and the light that falls on him. */
       const drawFront = (x: number, own: number) => {
         // The day side's light reaches him across the cut, and goes with it.
-        const near = Math.min(1, Math.max(0, x / (screen.width * 0.6)));
+        const near = Math.min(1, Math.max(0, x / (screen.picture * 0.6)));
         if (daylight) daylight.style.opacity = (near * 0.85).toFixed(3);
         if (glow) glow.style.opacity = (1 - near * 0.3).toFixed(3);
         if (!handle) return;

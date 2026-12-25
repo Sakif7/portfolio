@@ -62,8 +62,9 @@
 
   /* The 2D site's own sizes. */
   /* A name is the picture: as wide as the screen allows, but never so tall
-     that a short window loses what stands under it. */
-  --text-front: clamp(4.25rem, min(8.7vw, 16svh), 11rem);
+     that a short window loses what stands under it. The front's goes by its
+     8:5 picture, so it never runs into him. */
+  --text-front: clamp(4.25rem, min(8.7vw, 13.92svh), 11rem);
   --text-front--line-height: 0.92;
   --text-front--letter-spacing: -0.055em;
   --text-front--font-weight: 550;

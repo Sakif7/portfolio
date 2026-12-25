@@ -5,14 +5,22 @@
 /** Fractions of the width where the cut rests: on the front, and beside a project. */
 export const REST = { front: 0.58, project: 0.76 } as const;
 
-/** Off the screen to either side, or resting at a fraction of the width. */
-export type Place = "left" | "right" | number;
+/**
+ * Off the screen to either side, resting at a fraction of the width, or at
+ * rest on the front, where it goes by the picture.
+ */
+export type Place = "left" | "right" | "front" | number;
 
 /** A screen the cut moves over. */
 export interface Screen {
   width: number;
   height: number;
   slant: number;
+  /**
+   * How wide the front's picture stands on it: less than the screen when
+   * that is wider than the picture (.front-picture in site.css).
+   */
+  picture: number;
 }
 
 const CLEAR = 6; // px past the edge, so not even the red shows
@@ -21,13 +29,19 @@ export function measure(element: Element): Screen {
   const slant = parseFloat(
     getComputedStyle(element).getPropertyValue("--slant") || "0.445",
   );
-  return { width: element.clientWidth, height: element.clientHeight, slant };
+  const width = element.clientWidth;
+  const picture = element.querySelector(".front-picture")?.clientWidth || width;
+  return { width, height: element.clientHeight, slant, picture };
 }
 
-export function toX(place: Place, { width, height, slant }: Screen): number {
+export function toX(
+  place: Place,
+  { width, height, slant, picture }: Screen,
+): number {
   const reach = (slant * height) / 2 + CLEAR;
   if (place === "left") return -reach;
   if (place === "right") return width + reach;
+  if (place === "front") return REST.front * picture;
   return place * width;
 }
 
@@ -47,12 +61,12 @@ export interface Key {
  * settles beside the next project. A side only changes while it's covered.
  */
 export function strokes(scenes: number): Key[] {
-  const keys: Key[] = [{ at: 0, x: REST.front, day: 0, night: 0 }];
+  const keys: Key[] = [{ at: 0, x: "front", day: 0, night: 0 }];
   let at = 0;
   const add = (screens: number, x: Place, day: number, night: number) =>
     keys.push({ at: (at += screens), x, day, night });
   for (let i = 0; i < scenes; i++) {
-    const rest = i === 0 ? REST.front : REST.project;
+    const rest = i === 0 ? "front" : REST.project;
     const last = i === scenes - 1;
     add(i === 0 ? 0.08 : 0.32, rest, i, i);
     add(0.72, "left", last ? i : i + 1, i);

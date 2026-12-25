@@ -15,24 +15,26 @@ export function FrontDay({ profile }: { profile: Profile }) {
   const [first, last] = profile.name.split(" ");
   return (
     <>
-      <Image
-        src="/images/site/front-day.webp"
-        alt={profile.portrait.alt}
-        fill
-        priority
-        quality={90}
-        sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
-        className="object-cover object-[50%_40%] tall:hidden"
-      />
-      <Image
-        src="/images/site/front-day-tall.webp"
-        alt={profile.portrait.alt}
-        fill
-        priority
-        quality={90}
-        sizes="(max-aspect-ratio: 1/1) 100vw, 1px"
-        className="not-tall:hidden object-cover"
-      />
+      <div className="front-picture">
+        <Image
+          src="/images/site/front-day.webp"
+          alt={profile.portrait.alt}
+          fill
+          priority
+          quality={90}
+          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
+          className="object-cover object-[50%_40%] tall:hidden"
+        />
+        <Image
+          src="/images/site/front-day-tall.webp"
+          alt={profile.portrait.alt}
+          fill
+          priority
+          quality={90}
+          sizes="(max-aspect-ratio: 1/1) 100vw, 1px"
+          className="hidden object-cover tall:block"
+        />
+      </div>
       <FrontCopy
         // One heading for the page, though each word stands at its own side.
         name={
@@ -81,7 +83,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
     "object-cover object-[50%_40%] mix-blend-plus-lighter tall:hidden";
   return (
     <>
-      <div className="absolute inset-0 isolate">
+      <div className="front-picture isolate">
         <Image
           src="/images/site/front-night.webp"
           alt="The same pose as a game character: spiked hair, glasses, a red and black coat and a metal arm, with a sword across his palm"
@@ -120,7 +122,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
           priority
           quality={90}
           sizes="(max-aspect-ratio: 1/1) 100vw, 1px"
-          className="not-tall:hidden object-cover"
+          className="hidden object-cover tall:block"
         />
       </div>
       <FrontCopy
