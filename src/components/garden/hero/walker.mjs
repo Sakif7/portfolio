@@ -28,7 +28,7 @@ const GAITS = [
 // Moves that play through once. bite: when the edge cuts. chain: from when the
 // next cut may follow. free: from when he may walk off. swap: when the sword
 // changes between scabbard and hand. fade: how long he takes to get into it.
-export const ONCE = {
+const ONCE = {
   draw: { swap: 0.19, free: 0.72, fade: 0.16 },
   sheathe: { swap: 1.955, free: 2.3, fade: 0.3 },
   cut_1: { bite: [0.345, 0.455], chain: 0.56, free: 0.7, fade: 0.12 },
@@ -74,6 +74,7 @@ export class Walker {
   constructor(P, life, dress, clips, parts, tell = () => {}) {
     Object.assign(this, { P, life, dress, parts, tell });
     life.dress = dress;
+    this.once = { ...ONCE };
     this.names = Object.keys(P.b);
     this.nq = this.names.length * 4;
     const size = this.nq + 3 + HOLD.length * 3;
@@ -140,6 +141,12 @@ export class Walker {
     return { sec: clip.duration, curves, shown, step };
   }
 
+  /** More moves, from another file. once: which of them play a single time. */
+  learn(clips, once = {}) {
+    for (const c of clips) this.clips[c.name] = this.table(c);
+    Object.assign(this.once, once);
+  }
+
   has(name) {
     return name in this.clips;
   }
@@ -151,7 +158,7 @@ export class Walker {
 
   read(name, t, buf) {
     const c = this.clips[name];
-    const u = ONCE[name] ? clamp(t, 0, c.sec - 1e-4) : t % c.sec;
+    const u = this.once[name] ? clamp(t, 0, c.sec - 1e-4) : t % c.sec;
     for (const [curve, at, w] of c.curves) {
       const r = curve.evaluate(u);
       for (let x = 0; x < w; x++) buf[at + x] = r[x];
@@ -163,7 +170,7 @@ export class Walker {
   /** Busy with something that walking may not interrupt yet. */
   get busy() {
     const a = this.act;
-    return !!a && !!ONCE[a.name] && a.t < ONCE[a.name].free;
+    return !!a && !!this.once[a.name] && a.t < this.once[a.name].free;
   }
 
   get cutting() {
@@ -172,13 +179,17 @@ export class Walker {
 
   /** True while the edge of his sword cuts. */
   get biting() {
-    const b = this.act && ONCE[this.act.name]?.bite;
+    const b = this.act && this.once[this.act.name]?.bite;
     return !!b && this.act.t >= b[0] && this.act.t <= b[1];
   }
 
   get airborne() {
     const a = this.act;
-    return a?.name === "jump" && a.t > ONCE.jump.leave && a.t < ONCE.jump.land;
+    return (
+      a?.name === "jump" &&
+      a.t > this.once.jump.leave &&
+      a.t < this.once.jump.land
+    );
   }
 
   begin(name, sec, t = 0) {
@@ -199,9 +210,9 @@ export class Walker {
       this.want = NEXT_CUT[a.name];
       return;
     }
-    if (this.out) this.begin("cut_1", ONCE.cut_1.fade);
+    if (this.out) this.begin("cut_1", this.once.cut_1.fade);
     else {
-      this.begin("draw", ONCE.draw.fade);
+      this.begin("draw", this.once.draw.fade);
       this.want = "cut_1";
     }
   }
@@ -211,12 +222,12 @@ export class Walker {
     if (out === this.out || this.arms || this.busy) return;
     const name = out ? "draw" : "sheathe";
     if (this.speed > 0.35) this.arms = { name, t: 0, k: 0, told: {} };
-    else this.begin(name, ONCE[name].fade);
+    else this.begin(name, this.once[name].fade);
   }
 
   jump() {
     if (this.busy || this.arms) return false;
-    this.begin("jump", ONCE.jump.fade, ONCE.jump.from);
+    this.begin("jump", this.once.jump.fade, this.once.jump.from);
     return true;
   }
 
@@ -227,7 +238,7 @@ export class Walker {
       if (this.act) this.begin(null, POSE[this.act.name]?.low ? 1.1 : 0.55);
       return;
     }
-    if (this.act?.name === name && !ONCE[name]) return;
+    if (this.act?.name === name && !this.once[name]) return;
     const need = this.needsSword(name);
     if (need !== this.out) {
       this.begin(
@@ -238,7 +249,7 @@ export class Walker {
       return;
     }
     const low = POSE[name]?.low || POSE[this.act?.name]?.low;
-    this.begin(name, ONCE[name]?.fade ?? (low ? 1.2 : 0.7));
+    this.begin(name, this.once[name]?.fade ?? (low ? 1.2 : 0.7));
   }
 
   show(out) {
@@ -474,7 +485,7 @@ export class Walker {
   }
 
   advance(a, dt, speed) {
-    const o = ONCE[a.name];
+    const o = this.once[a.name];
     const c = this.clips[a.name];
     const was = a.t;
     a.t += dt;
@@ -513,7 +524,7 @@ export class Walker {
     ) {
       const next = this.want;
       this.want = null;
-      this.begin(next, ONCE[next].fade);
+      this.begin(next, this.once[next].fade);
     } else if (a.t >= c.sec - 0.02 || (a.t >= o.free && speed > 0.05)) {
       this.want = this.then = null;
       this.begin(null, a.name === "jump" ? 0.16 : speed > 0.05 ? 0.28 : 0.4);
@@ -524,7 +535,7 @@ export class Walker {
   // draw or put away with the arms while the legs walk on
   overlay(dt) {
     const u = this.arms;
-    const o = ONCE[u.name];
+    const o = this.once[u.name];
     const c = this.clips[u.name];
     u.t += dt;
     if (!u.told.swap && u.t >= o.swap) {
@@ -547,7 +558,7 @@ export class Walker {
 
   // his head turns to what he looks at, within what a neck can do
   watch(look, dt) {
-    const free = !this.act || !!POSE[this.act.name];
+    const free = !this.once[this.act?.name];
     const k = look && free ? look.k : 0;
     const rate = 1 - Math.exp(-dt * 5);
     this.look.yaw +=

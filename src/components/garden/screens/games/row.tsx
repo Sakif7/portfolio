@@ -9,12 +9,13 @@ const seconds = (t: number) => t.toFixed(2);
 /** A key on every stalk, and the line his blade will take. */
 export function Row({
   state,
-  best,
+  before,
   onSlots,
   onKey,
 }: {
   state: RowState;
-  best: number | null;
+  /** The best time until now. */
+  before: number | null;
   onSlots: (element: HTMLElement | null) => void;
   onKey: (key: string) => void;
 }) {
@@ -81,8 +82,8 @@ export function Row({
         <div className={css.score} role="status">
           <span className={css.time}>{seconds(state.time)} seconds</span>
           <span>
-            {best !== null && state.time > best
-              ? `Your best is ${seconds(best)}`
+            {before !== null && state.time > before
+              ? `Your best is ${seconds(before)}`
               : "Your best so far"}
             {state.slips
               ? `, with ${state.slips} ${state.slips === 1 ? "slip" : "slips"}`

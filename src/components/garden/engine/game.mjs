@@ -12,12 +12,13 @@ import { Lanterns, loadEvening } from "./evening.mjs";
 import { Follow, within } from "./follow.mjs";
 import { Ground } from "./ground.mjs";
 import { Light, WEAR, loadHim } from "./him.mjs";
-import { loadGarden, texture } from "./load.mjs";
+import { loadGarden, read, texture } from "./load.mjs";
 import { Mover, wrap } from "./mover.mjs";
 import { Picture } from "./picture.mjs";
 import { PLACE, PLACES, START, Ways, heading } from "./places.mjs";
 import { Props } from "./props.mjs";
 import { Sound } from "./sound.mjs";
+import { things } from "./things.mjs";
 import { World } from "./world.mjs";
 
 export { FACES, PLACES, POSES };
@@ -29,9 +30,13 @@ const soft = (x) => {
   return x * x * x * (x * (6 * x - 15) + 10);
 };
 const at = (x, y, z) => new V(x, z, -y);
-/** What can be played, by the thing he does it with. Each comes when it's first wanted. */
+/**
+ * What can be played, by the thing he does it with. Each comes when it's first
+ * wanted, and with it the moves only it needs (`moves` in the module).
+ */
 const GAMES = {
   ring: () => import("./games/row.mjs"),
+  pond: () => import("./games/fish.mjs"),
 };
 /** The opening picture: from the lawn, over the pond, to the house. */
 const TITLE = { from: at(-0.9, -11.8, 1.5), to: at(0.6, 4.6, 3.2), fov: 44 };
@@ -246,10 +251,22 @@ export async function startGame(canvas, o) {
     top: at(yx, yy, ground.height(yx, -yy) + 1.95),
     reach: 0.95,
   });
+  const toys = things(world, light, ground);
+  spots.push(...toys);
   const stones = meta.places.stones.map((s) =>
     at(s.at[0], s.at[1], s.at[2] + 0.5),
   );
 
+  /** How far his head turns to a point. */
+  function toward(to) {
+    const { p } = mover;
+    const dx = to.x - p.x;
+    const dz = to.z - p.z;
+    const yaw = (wrap(Math.atan2(dx, dz) - mover.yaw) * 180) / Math.PI;
+    const pitch =
+      (Math.atan2(p.y + 1.6 - to.y, Math.hypot(dx, dz)) * 180) / Math.PI;
+    return { yaw, pitch, k: Math.abs(yaw) < 110 ? 0.9 : 0 };
+  }
   function lookFor() {
     const p = mover.p;
     let best = null;
@@ -284,14 +301,7 @@ export async function startGame(canvas, o) {
     }
     // his head: to what he can use, else a little to where one looks
     const to = best?.at ?? (stone ? stones[stone.k] : null);
-    if (to) {
-      const dx = to.x - p.x;
-      const dz = to.z - p.z;
-      const yaw = (wrap(Math.atan2(dx, dz) - mover.yaw) * 180) / Math.PI;
-      const pitch =
-        (Math.atan2(p.y + 1.6 - to.y, Math.hypot(dx, dz)) * 180) / Math.PI;
-      return { yaw, pitch, k: Math.abs(yaw) < 110 ? 0.9 : 0 };
-    }
+    if (to) return toward(to);
     if (mover.speed > 0.3 && mover.speed < 5) {
       const yaw = (wrap(follow.yaw - mover.yaw) * 180) / Math.PI;
       return {
@@ -494,6 +504,7 @@ export async function startGame(canvas, o) {
     state.mode = mode;
     controls.on = mode === "play" || mode === "photo";
     controls.hold = mode === "play";
+    controls.playing = mode === "game";
     controls.keys.clear();
     if (mode !== "play") controls.release();
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
@@ -609,11 +620,24 @@ export async function startGame(canvas, o) {
     tell: (news) => tell("game", news),
     shake: (k) => (follow.shake = Math.max(follow.shake, k)),
   };
+  async function fetchGame(id) {
+    const { default: Game, moves, once } = await GAMES[id]();
+    if (moves)
+      await him.learn(
+        await read(
+          `${o.base ?? "/garden/"}moves/${moves}.glb`,
+          undefined,
+          o.signal,
+        ),
+        once,
+      );
+    return new Game({ ...tools, thing: toys.find((x) => x.id === id) });
+  }
   async function play(id) {
     if (state.game || state.wait || state.veil) return;
     state.wait = true;
     try {
-      games[id] ??= new (await GAMES[id]()).default(tools);
+      games[id] ??= await fetchGame(id);
     } finally {
       state.wait = false;
     }
@@ -894,7 +918,8 @@ export async function startGame(canvas, o) {
     const { t } = state;
     const go = wishes ?? controls.read(real);
     const free = mode === "play" && !state.seq && !state.veil && !state.jump;
-    const head = lookFor();
+    const seen = lookFor();
+    const head = game?.gaze ? toward(game.gaze) : seen;
     mover.update(
       t,
       dt,
@@ -904,7 +929,11 @@ export async function startGame(canvas, o) {
     );
     mover.pose(hero);
     moods(dt);
-    him.show(dt, head, mode === "photo" ? camera.position : null);
+    him.show(
+      dt,
+      head,
+      mode === "photo" || game?.meets ? camera.position : null,
+    );
     turn(dt);
     light.update(dt, mover.p);
     him.follow();
@@ -949,7 +978,9 @@ export async function startGame(canvas, o) {
             : 0;
     lens.wide += (wide - lens.wide) * k;
     if (lens.wide < 0.05) lens.wide = 0;
-    ahead.set(mover.p.x, mover.p.y + 1.25, mover.p.z).sub(camera.position);
+    if (game?.focus) ahead.copy(game.focus);
+    else ahead.set(mover.p.x, mover.p.y + 1.25, mover.p.z);
+    ahead.sub(camera.position);
     lens.focus = state.seq
       ? 0.62
       : Math.max(

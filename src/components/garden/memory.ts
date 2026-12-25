@@ -11,6 +11,8 @@ export interface Memory {
   stamps: PlaceId[];
   /** Seconds for the three rows and the straw man. */
   row: number | null;
+  /** What came out of the pond, by kind, and how long it was. */
+  fish: Partial<Record<string, number>>;
   sound: boolean;
   /** The film for the full book has been shown. */
   ended: boolean;
@@ -24,6 +26,7 @@ const KEY = "sakif-garden";
 const NOTHING: Memory = {
   stamps: [],
   row: null,
+  fish: {},
   sound: true,
   ended: false,
   evening: false,

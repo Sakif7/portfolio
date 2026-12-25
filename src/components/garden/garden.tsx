@@ -13,6 +13,7 @@ import {
 
 import type {
   Game,
+  GameNews,
   GameState,
   Mode,
   News,
@@ -23,6 +24,7 @@ import css from "./garden.module.css";
 import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
 import { Book } from "./screens/book";
 import { Film } from "./screens/film";
+import { Fish } from "./screens/games/fish";
 import { Row } from "./screens/games/row";
 import { Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
@@ -36,6 +38,7 @@ const SMALL = "(pointer: coarse) and (max-width: 900px)";
 const THINGS: Record<string, string> = {
   bell: "Ring the bell",
   ring: "Cut the bamboo",
+  pond: "Fish in the pond",
 };
 
 function onSmallChange(notify: () => void) {
@@ -84,6 +87,7 @@ export function Garden({
   const [page, setPage] = useState<PlaceId>("garden");
   const [fresh, setFresh] = useState(false);
   const [playing, setPlaying] = useState<GameState | null>(null);
+  const [before, setBefore] = useState<number | null>(null);
   const [line, setLine] = useState<string | null>(null);
   const [hints, setHints] = useState(false);
   const [him, setHim] = useState({ x: 0, y: 0, deg: 0 });
@@ -92,7 +96,7 @@ export function Garden({
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [film, setFilm] = useState(-1);
-  const { stamps, row, sound, ended, evening, wear } = useMemory();
+  const { stamps, fish, sound, ended, evening, wear } = useMemory();
 
   const show = (next: Mode) => {
     if (next === "map" && game.current) setHim(game.current.where());
@@ -170,11 +174,20 @@ export function Garden({
       show("play");
   };
 
-  /** A game is over: only the best score stays. */
-  const score = (news: Partial<GameState>) => {
-    const was = recall();
-    if (news.id === "row" && news.time !== undefined)
-      if (was.row === null || news.time < was.row) remember({ row: news.time });
+  /** Something to remember came out of a game: only the best of it stays. */
+  const score = (news: GameNews) => {
+    if (news.id === "row" && news.time !== undefined) {
+      const { row } = recall();
+      setBefore(row);
+      if (row === null || news.time < row) remember({ row: news.time });
+    }
+    if (news.id === "fish" && news.kind && news.cm) {
+      const all = recall().fish;
+      const cm = all[news.kind] ?? null;
+      setBefore(cm);
+      if (cm === null || news.cm > cm)
+        remember({ fish: { ...all, [news.kind]: news.cm } });
+    }
   };
   const onSlots = useCallback(
     (element: HTMLElement | null) => game.current?.slots(element),
@@ -217,7 +230,7 @@ export function Garden({
       case "arrived":
         return setLine(name(detail));
       case "game":
-        if (detail.phase === "done") score(detail);
+        if (detail.phase === "done" || detail.phase === "caught") score(detail);
         return setPlaying(
           (was) =>
             ({
@@ -379,11 +392,19 @@ export function Garden({
           {playing.id === "row" ? (
             <Row
               state={playing}
-              best={row}
+              before={before}
               onSlots={onSlots}
               onKey={(key) => game.current?.press(key)}
             />
-          ) : null}
+          ) : (
+            <Fish
+              state={playing}
+              before={before}
+              found={Object.keys(fish).length}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          )}
         </>
       ) : null}
       {walking ? (

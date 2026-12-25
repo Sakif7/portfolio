@@ -371,6 +371,91 @@
   }
 }
 
+/* fishing: where the float would land, that it went under, and the pull */
+.castMark,
+.biteMark,
+.pullMark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.castMark::before,
+.biteMark > span,
+.pullMark > span {
+  --size: clamp(3.4rem, 8.5vh, 7rem);
+
+  position: absolute;
+  top: calc(var(--size) / -2);
+  left: calc(var(--size) / -2);
+  box-sizing: border-box;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+}
+
+.castMark::before {
+  content: "";
+  border: 3px solid var(--cream);
+  box-shadow: 0 0 18px rgb(255 240 210 / 0.6);
+  opacity: 0.9;
+  transform: scaleY(0.42);
+}
+
+.biteMark > span {
+  border: 3px solid var(--amber);
+  box-shadow: 0 0 40px 6px rgb(233 174 102 / 0.55);
+  animation: bite 0.5s ease-out infinite;
+}
+
+.pullMark > span {
+  --now: color-mix(
+    in oklab,
+    var(--amber),
+    var(--wrong) calc(var(--pull, 0) * 100%)
+  );
+
+  background: conic-gradient(
+    var(--now) calc(var(--way, 0) * 360deg),
+    rgb(251 240 218 / 0.28) 0
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 3px - var(--pull, 0) * 6px),
+    #000 0
+  );
+  transition: scale 0.15s ease-out;
+}
+
+.pullMark[data-runs] > span {
+  scale: 1.18;
+}
+
+.now[data-runs] {
+  color: #ffb39b;
+}
+
+@keyframes bite {
+  from {
+    scale: 1.5;
+    opacity: 0.2;
+  }
+}
+
+.score.aside {
+  right: auto;
+  left: var(--edge);
+  justify-items: start;
+  max-width: 24rem;
+  text-align: left;
+}
+
+.quietly {
+  opacity: 0.8;
+}
+
 /* how it went */
 .score {
   position: absolute;

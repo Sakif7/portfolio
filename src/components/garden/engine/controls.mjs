@@ -68,11 +68,27 @@ export class Controls {
     this.stick = null; // a thumb on the left half of a touch screen
     this.fingers = new Map();
     this.pads = new Set();
+    this.playing = false; // in a game: space, a click or a finger is its hand
+    this.grip = false;
     this.off = new AbortController();
     const o = { signal: this.off.signal };
     addEventListener("keydown", (e) => this.down(e), o);
-    addEventListener("keyup", (e) => this.keys.delete(e.code), o);
-    addEventListener("blur", () => this.keys.clear(), o);
+    addEventListener(
+      "keyup",
+      (e) => {
+        this.keys.delete(e.code);
+        if (e.code === "Space") this.squeeze(false);
+      },
+      o,
+    );
+    addEventListener(
+      "blur",
+      () => {
+        this.keys.clear();
+        this.squeeze(false);
+      },
+      o,
+    );
     canvas.addEventListener("pointerdown", (e) => this.touch(e), o);
     addEventListener("pointermove", (e) => this.move(e), o);
     for (const n of ["pointerup", "pointercancel"])
@@ -125,6 +141,13 @@ export class Controls {
     document.exitPointerLock?.();
   }
 
+  /** The hand closes and opens; a game hears it as " " and "up". */
+  squeeze(on) {
+    if (this.grip === on) return;
+    this.grip = on;
+    this.letter(on ? " " : "up");
+  }
+
   down(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
@@ -136,6 +159,11 @@ export class Controls {
     const plain = /^(?:Key|Digit)(.)$/.exec(e.code) ?? ARROWS[e.code];
     if (plain && !e.repeat && this.letter(plain[1].toLowerCase())) {
       e.preventDefault();
+      return;
+    }
+    if (this.playing && e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) this.squeeze(true);
       return;
     }
     this.keys.add(e.code);
@@ -160,6 +188,10 @@ export class Controls {
   }
 
   touch(e) {
+    if (this.playing) {
+      if (e.button === 0) this.squeeze(true);
+      return;
+    }
     if (e.pointerType === "touch") {
       if (!this.on) return;
       const left = e.clientX < innerWidth * 0.42;
@@ -232,6 +264,7 @@ export class Controls {
   }
 
   lift(e) {
+    this.squeeze(false);
     if (this.stick?.id === e.pointerId) this.stick = null;
     const drag = this.drag?.id === e.pointerId ? this.drag : null;
     if (drag) this.drag = null;
@@ -290,6 +323,12 @@ export class Controls {
     if (!p) return null;
     for (const [i, name] of Object.entries(PAD)) {
       const on = p.buttons[i]?.pressed;
+      if (this.playing && i === "0") {
+        if (on !== this.pads.has(i)) this.squeeze(on);
+        if (on) this.pads.add(i);
+        else this.pads.delete(i);
+        continue;
+      }
       if (on && !this.pads.has(i) && !this.letter(LETTERS[i] ?? ""))
         this.press(name === "use" && !this.on ? "enter" : name);
       if (on) this.pads.add(i);

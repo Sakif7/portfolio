@@ -65,7 +65,9 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
 - **`engine/game.mjs`** starts everything and runs once a frame. It knows nothing about projects or panels; it reports what happens through `tell`, and `garden.tsx` draws the words.
 - **Light** was worked out once in Blender and lies in the pictures in `public/garden`. What is live: water, haze, plants, his shadow, him. For the evening, `evening/` holds how much brighter or darker every spot gets, so the change runs as one movement.
 - **Places and paths** are in `engine/places.mjs`, the camera in `engine/follow.mjs`, all sound (made in code, no files) in `engine/sound.mjs`, the film's shots in `engine/ending.mjs`.
-- **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. The first is the bamboo: rows to cut by pressing keys in order, then a man of straw.
+- **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. Moves only one game needs are in `public/garden/moves/`. What stands about to be played with is in `engine/things.mjs`.
+  - Bamboo yard: rows to cut by pressing keys in order, then a man of straw.
+  - Pond: fishing, with nine kinds of koi and one thing that is no fish.
 - **What a visitor found** stays in their browser (`memory.ts`). To start over: `localStorage.removeItem("sakif-garden")`.
 
 Phones get a picture and the way to the site.

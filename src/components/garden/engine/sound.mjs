@@ -503,6 +503,81 @@ export class Sound {
     this.tone({ freq: 155, to: 114, gain: 0.2, sec: 0.3, type: "triangle" });
   }
 
+  /** Something small goes into the water, or out of it. k: how big. */
+  plop(k = 1) {
+    if (!this.ready) return;
+    this.tone({
+      freq: 190 + 60 * k,
+      to: 620 + 240 * k,
+      gain: 0.2 * k,
+      attack: 0.012,
+      sec: 0.11,
+      air: 0.3,
+    });
+    this.tone({ freq: 420, to: 900, gain: 0.05 * k, at: 0.07, sec: 0.07 });
+    this.hiss({ from: 1500, to: 700, q: 0.9, gain: 0.05 * k, sec: 0.12 });
+  }
+
+  /** Something big does, with its tail. */
+  splash(k = 1) {
+    if (!this.ready) return;
+    this.hiss({
+      from: 2400,
+      to: 500,
+      q: 0.45,
+      gain: 0.34 * k,
+      attack: 0.018,
+      sec: 0.5,
+      air: 0.35,
+    });
+    this.hiss({ from: 700, to: 260, q: 0.6, gain: 0.22 * k, sec: 0.28 });
+    for (let i = 0; i < 6; i++)
+      this.tone({
+        freq: rnd(900, 380),
+        to: rnd(1500, 900),
+        gain: 0.03 * k,
+        at: 0.12 + i * rnd(0.09, 0.05),
+        attack: 0.008,
+        sec: 0.06,
+        air: 0.3,
+      });
+  }
+
+  /** The rod under load. k: how much of it is left, 0 to 1. */
+  creak(k) {
+    if (!this.ready) return;
+    const f = 130 + 260 * k + rnd(12);
+    this.tone({
+      freq: f,
+      to: f * 1.12,
+      gain: 0.07,
+      sec: 0.05,
+      type: "sawtooth",
+    });
+    this.hiss({
+      from: 2600 + 1800 * k,
+      to: 1900,
+      q: 3,
+      gain: 0.05 + 0.06 * k,
+      sec: 0.05,
+    });
+  }
+
+  /** The line breaks. */
+  snap() {
+    if (!this.ready) return;
+    this.tone({ freq: 1500, to: 260, gain: 0.2, sec: 0.09, type: "triangle" });
+    this.hiss({
+      from: 6000,
+      to: 1800,
+      q: 0.6,
+      gain: 0.22,
+      sec: 0.06,
+      air: 0.3,
+    });
+    this.pluck(98, 0.25, 0.03, this.out);
+  }
+
   /** Straw, or paper, in a hurry. */
   rustle() {
     if (!this.ready) return;

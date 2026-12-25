@@ -34,7 +34,22 @@ export interface RowState {
   slips: number;
 }
 
-export type GameState = RowState;
+/** Fishing: how far a cast is, why the last one failed, and what was caught. */
+export interface FishState {
+  id: "fish";
+  phase: "ready" | "back" | "fly" | "wait" | "bite" | "fight" | "caught";
+  why: "early" | "gone" | "snap" | null;
+  /** The fish runs: let go. */
+  runs: boolean;
+  kind: string;
+  name: string;
+  says: string;
+  cm: number;
+  /** How many kinds there are. */
+  of: number;
+}
+
+export type GameState = RowState | FishState;
 
 /** What changed in a game; the rest stays as it was. */
 export type GameNews = {

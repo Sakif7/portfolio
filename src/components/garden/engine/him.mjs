@@ -36,6 +36,7 @@ export class Light {
     /** How bright he stands in the light around him: a little more at night. */
     this.gain = { value: 0.8 };
     this.extra = 0;
+    this.less = 0;
     this.first = true;
     this.eve = 0;
     this.fixed = [];
@@ -50,13 +51,17 @@ export class Light {
   turn(eve) {
     if (eve === this.eve) return;
     this.eve = eve;
-    this.more(this.extra);
+    this.more(this.extra, this.less);
     for (const f of this.fixed) this.set(f);
   }
 
-  /** A little extra light on him, where he stands with his back to the sun. */
-  more(extra) {
+  /**
+   * For a scene of its own: a little extra light on him where he stands with
+   * his back to the sun, and less of the sun where it's in his face.
+   */
+  more(extra, less = 0) {
     this.extra = extra;
+    this.less = less;
     this.gain.value = 0.8 + 0.45 * this.eve + extra;
   }
 
@@ -145,7 +150,7 @@ export class Light {
     let sun = 0;
     for (const h of [0.35, 0.85, 1.3, 1.7])
       sun += this.sunAt(p.x + SUN.x * 0.15, p.y + h, p.z + SUN.z * 0.15) / 4;
-    sun = clamp((sun - 0.06) / 0.72, 0, 1) * (1 - this.eve);
+    sun = clamp((sun - 0.06) / 0.72, 0, 1) * (1 - this.eve) * (1 - this.less);
     const k = this.first ? 1 : 1 - Math.exp(-dt * 6);
     this.u.amb.value.forEach((v, i) => v.lerp(this.now[i], k));
     this.u.sunK.value += (sun - this.u.sunK.value) * k;
@@ -250,9 +255,9 @@ export const WEAR = ["off", "cloak", "hood"];
 
 /** Loads his model into the scene. */
 export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
-  const gltf = await new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .parseAsync(buffer, "");
+  const unpack = (file) =>
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file, "");
+  const gltf = await unpack(buffer);
   const hero = gltf.scene;
   const own = {
     amb: light.u.amb,
@@ -496,6 +501,9 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     follow,
     cast,
     dispose,
+    /** The moves of one game: a file with nothing else in it. */
+    learn: async (file, once) =>
+      walker.learn((await unpack(file)).animations, once),
     clips: gltf.animations.map((a) => a.name),
   };
 }
