@@ -380,14 +380,27 @@
    * The front's pictures, the photograph and the render. They're 8:5, and on
    * a screen wider than that they keep its height, so all of him shows, and
    * stand at the left. The cut rests at the same place on them, whatever the
-   * screen. What is left over at the right is plain night on the one side; on
-   * the other the photograph runs out into the ice.
+   * screen. What is left over at the right: the photograph runs out into the
+   * ice, and the render goes on, for it's 35% wider.
    */
   .front-picture {
     position: absolute;
     inset-block: 0;
     left: 0;
     width: 100%;
+  }
+
+  .front-beyond {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 135%;
+
+    & > img {
+      object-fit: cover;
+      /* Cropped, both pictures lose the same strip at the left. */
+      object-position: 37.04% 40%;
+    }
   }
 
   @media (min-width: 48rem) and (min-aspect-ratio: 8/5) {
@@ -411,6 +424,16 @@
         rgb(0 0 0 / 0.8) calc(100% - var(--fade) * 0.76),
         rgb(0 0 0 / 0.42) calc(100% - var(--fade) * 0.48),
         rgb(0 0 0 / 0.11) calc(100% - var(--fade) * 0.2),
+        transparent
+      );
+    }
+
+    .front-beyond {
+      --fade: clamp(0px, 100cqw - var(--picture) * 1.35, 34cqh);
+      mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - var(--fade)),
+        rgb(0 0 0 / 0.42) calc(100% - var(--fade) * 0.48),
         transparent
       );
     }

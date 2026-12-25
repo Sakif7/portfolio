@@ -71,52 +71,55 @@ export function FrontDay({ profile }: { profile: Profile }) {
 }
 
 /**
- * The front's night side: the one he plays as, sitting the way he sits in the
- * photograph, reading a blade where he reads his phone. Three pictures of the
- * same moment, one for each light, added together: his own, the daylight that
- * falls on him across the cut, and the red. The stage dims the last two as
- * the cut moves.
+ * The front's night side: the same bench by the same lake, drawn as a game,
+ * and on it the one he plays as, reading a blade where he reads his phone.
+ * Everything lies where it lies in the photograph, so the cut runs from the
+ * one into the other. Three pictures of the same moment, one for each light,
+ * added together: the moon's, the daylight that falls on him across the cut,
+ * and the red. The stage dims the last two as the cut moves.
  */
 export function FrontNight({ profile }: { profile: Profile }) {
   const [first, last] = profile.name.split(" ");
-  const light =
-    "object-cover object-[50%_40%] mix-blend-plus-lighter tall:hidden";
+  const sizes = "(max-aspect-ratio: 1/1) 1px, 135vw";
+  const light = "mix-blend-plus-lighter tall:hidden";
   return (
     <>
-      <div className="front-picture isolate">
+      <div className="front-picture">
+        <div className="front-beyond isolate">
+          <Image
+            src="/images/site/lake-night.webp"
+            alt="The same bench by the same lake at night, drawn low poly. On it a game character in the same pose: spiked hair, glasses, a red and black coat and a metal arm, with a crimson blade across his palm and the moon behind him"
+            fill
+            priority
+            quality={90}
+            sizes={sizes}
+            className="tall:hidden"
+          />
+          <Image
+            data-light="day"
+            src="/images/site/lake-night-day.webp"
+            alt=""
+            fill
+            priority
+            quality={90}
+            sizes={sizes}
+            className={light}
+            style={{ opacity: 0.82 }}
+          />
+          <Image
+            data-light="red"
+            src="/images/site/lake-night-red.webp"
+            alt=""
+            fill
+            priority
+            quality={90}
+            sizes={sizes}
+            className={light}
+            style={{ opacity: 0.71 }}
+          />
+        </div>
         <Image
-          src="/images/site/front-night.webp"
-          alt="The same pose as a game character: spiked hair, glasses, a red and black coat and a metal arm, with a sword across his palm"
-          fill
-          priority
-          quality={90}
-          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
-          className="object-cover object-[50%_40%] tall:hidden"
-        />
-        <Image
-          data-light="day"
-          src="/images/site/front-night-day.webp"
-          alt=""
-          fill
-          priority
-          quality={90}
-          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
-          className={light}
-          style={{ opacity: 0.82 }}
-        />
-        <Image
-          data-light="red"
-          src="/images/site/front-night-red.webp"
-          alt=""
-          fill
-          priority
-          quality={90}
-          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
-          className={light}
-          style={{ opacity: 0.71 }}
-        />
-        <Image
-          src="/images/site/front-night-tall.webp"
+          src="/images/site/lake-night-tall.webp"
           alt=""
           fill
           priority
