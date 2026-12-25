@@ -13,6 +13,9 @@ export interface Pose {
   label: string;
 }
 
+/** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
+export type Wear = "off" | "cloak" | "hood";
+
 export type Mode =
   "title" | "play" | "book" | "map" | "menu" | "photo" | "film";
 
@@ -43,6 +46,7 @@ export interface Happenings {
   film: number;
   /** Evening comes, or goes. */
   evening: boolean;
+  wear: Wear;
   /** A key that belongs to a panel: enter, back, menu, map, book, photo. */
   key: string;
   fps: { fps: number; scale: number; tris: number; calls: number };
@@ -69,6 +73,11 @@ export interface Game {
   go(id: string): void;
   wind(id?: string): boolean;
   pose(name: string | null): void;
+  /** His emotions, for photos. */
+  faces: Pose[];
+  face(name: string | null): void;
+  /** Without a word: the cloak on, then its hood up, then both off. */
+  wear(what?: Wear): void;
   lens(blur: number): void;
   photo(): Promise<Blob | null>;
   press(name: string): boolean;
@@ -96,6 +105,7 @@ export interface GameOptions {
   resume?: { x: number; y: number; deg: number } | null;
   /** Opens in the evening. */
   evening?: boolean;
+  wear?: Wear;
   signal?: AbortSignal;
   progress?: (share: number) => void;
   tell?: (...news: News) => void;
@@ -103,6 +113,7 @@ export interface GameOptions {
 
 export const PLACES: Place[];
 export const POSES: Pose[];
+export const FACES: Pose[];
 export function startGame(
   canvas: HTMLCanvasElement,
   options: GameOptions,

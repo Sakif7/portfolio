@@ -1,40 +1,91 @@
-import type { Pose } from "../engine/game.mjs";
+import type { Pose, Wear } from "../engine/game.mjs";
 import css from "../garden.module.css";
 import { Key } from "./parts";
 
-/** Photo mode: a pose, how soft the background is, and the picture. */
-export function Photo({
-  poses,
-  pose,
-  blur,
-  onPose,
-  onBlur,
-  onTake,
-  onClose,
+const CLOAK: { name: Wear; label: string }[] = [
+  { name: "off", label: "Off" },
+  { name: "cloak", label: "On" },
+  { name: "hood", label: "Hood up" },
+];
+
+/** One row to pick from, with its name in front. */
+function Pick<Name extends string>({
+  title,
+  from,
+  now,
+  onPick,
 }: {
-  poses: Pose[];
-  pose: string | null;
-  blur: number;
-  onPose: (name: string | null) => void;
-  onBlur: (blur: number) => void;
-  onTake: () => void;
-  onClose: () => void;
+  title: string;
+  from: { name: Name; label: string }[];
+  now: Name;
+  onPick: (name: Name) => void;
 }) {
+  const id = `photo-${title.toLowerCase()}`;
   return (
-    <div className={css.photo} role="group" aria-label="Photo mode">
-      <ul className={css.poses}>
-        {[{ name: "", label: "Standing" }, ...poses].map((p) => (
+    <>
+      <span id={id} className={css.pick}>
+        {title}
+      </span>
+      <ul className={css.poses} aria-labelledby={id}>
+        {from.map((p) => (
           <li key={p.name}>
             <button
               type="button"
-              aria-pressed={(pose ?? "") === p.name}
-              onClick={() => onPose(p.name || null)}
+              aria-pressed={now === p.name}
+              onClick={() => onPick(p.name)}
             >
               {p.label}
             </button>
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+/**
+ * Photo mode: a pose, his face, the cloak, how soft the background is, and the
+ * picture.
+ */
+export function Photo({
+  poses,
+  pose,
+  faces,
+  face,
+  wear,
+  blur,
+  onPose,
+  onFace,
+  onWear,
+  onBlur,
+  onTake,
+  onClose,
+}: {
+  poses: Pose[];
+  pose: string | null;
+  faces: Pose[];
+  face: string;
+  wear: Wear;
+  blur: number;
+  onPose: (name: string | null) => void;
+  onFace: (name: string) => void;
+  onWear: (what: Wear) => void;
+  onBlur: (blur: number) => void;
+  onTake: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className={css.photo} role="group" aria-label="Photo mode">
+      <div className={css.picks}>
+        <Pick
+          title="Pose"
+          from={[{ name: "", label: "Standing" }, ...poses]}
+          now={pose ?? ""}
+          onPick={(name) => onPose(name || null)}
+        />
+        <Pick title="Face" from={faces} now={face} onPick={onFace} />
+        <Pick title="Cloak" from={CLOAK} now={wear} onPick={onWear} />
+      </div>
       <div className={css.tools}>
         <button type="button" data-enter onClick={onTake}>
           <Key>Enter</Key>

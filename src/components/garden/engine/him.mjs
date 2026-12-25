@@ -3,7 +3,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+import { Dress } from "../hero/dress.mjs";
+import { Face } from "../hero/face.mjs";
 import { Life } from "../hero/life.mjs";
 import { Poser } from "../hero/rig.mjs";
 import { Walker } from "../hero/walker.mjs";
@@ -32,8 +33,8 @@ export class Light {
       },
       sunK: { value: 0 },
     };
-    /** How bright he stands in the light around him. */
-    this.gain = { value: 0.74 };
+    /** How bright he stands in the light around him: a little more at night. */
+    this.gain = { value: 0.8 };
     this.first = true;
     this.eve = 0;
     this.fixed = [];
@@ -48,6 +49,7 @@ export class Light {
   turn(eve) {
     if (eve === this.eve) return;
     this.eve = eve;
+    this.gain.value = 0.8 + 0.45 * eve;
     for (const f of this.fixed) this.set(f);
   }
 
@@ -153,8 +155,91 @@ function halves(buffer) {
 }
 
 const CUBE = /* glsl */ `
-uniform vec3 amb[6]; uniform float ambK, ambS, grain;
+uniform vec3 amb[6]; uniform float ambK, ambS, grain, rim;
 vec3 cube(vec3 n) { vec3 q = n * n; ivec3 s = ivec3(n.x < 0. ? 1 : 0, n.y < 0. ? 1 : 0, n.z < 0. ? 1 : 0); return q.x * amb[s.x] + q.y * amb[s.y + 2] + q.z * amb[s.z + 4]; }`;
+
+// The light round him in his materials. Colours of the points are not colours
+// but how much light his own folds leave there.
+const lit = (own) => (shader) => {
+  Object.assign(shader.uniforms, own);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", `#include <common>\n${CUBE}`)
+    .replace(
+      "#include <color_fragment>",
+      `float open = vColor.r;
+      diffuseColor.rgb *= mix(1., open, .3);`,
+    )
+    .replace(
+      "#include <lights_fragment_maps>",
+      `#include <lights_fragment_maps>
+      iblIrradiance = cube(inverseTransformDirection(geometryNormal, viewMatrix)) * PI * ambK * open;
+      radiance *= ambS * mix(open, 1., .25);
+      // the sky catches his edges, so that he stands out from the dark
+      float edge = 1. - saturate(dot(geometryNormal, geometryViewDir));
+      reflectedLight.indirectDiffuse += edge * edge * edge * open * ambK * rim * amb[2] * mix(diffuseColor.rgb, vec3(.3), .6);`,
+    )
+    .replace(
+      "#include <clipping_planes_fragment>",
+      `#include <clipping_planes_fragment>
+      float near = length(vViewPosition);
+      if (near < .95 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))) > smoothstep(.4, .95, near)) discard;`,
+    );
+};
+
+// a cloth as it lies in the file: its cut and how it behaves
+function cut(mesh) {
+  const { attributes: a, index } = mesh.geometry;
+  const list = (x) => Float64Array.from(x.array);
+  return {
+    d: {
+      rest: list(a.position),
+      uv: list(a.uv),
+      pin: list(a._pin),
+      share: list(a._share),
+      bone: Uint16Array.from(a._bone.array),
+      tri: Uint16Array.from(index.array),
+    },
+    o: mesh.userData.o,
+    bones: mesh.userData.bones.map((b) => ({
+      ...b,
+      name: THREE.PropertyBinding.sanitizeNodeName(b.name),
+    })),
+  };
+}
+
+// what is drawn of a cloth; its places change with every picture
+function drape(cloth, material) {
+  const g = new THREE.BufferGeometry();
+  const live = (array, size, norm = false) => {
+    const a = new THREE.BufferAttribute(array, size, norm);
+    a.setUsage(THREE.DynamicDrawUsage);
+    return a;
+  };
+  g.setAttribute("position", live(cloth.place, 3));
+  g.setAttribute("normal", live(cloth.facing, 3));
+  g.setAttribute("color", live(cloth.shade, 4, true));
+  g.setAttribute("uv", new THREE.BufferAttribute(cloth.uvs, 2));
+  g.setIndex(new THREE.BufferAttribute(cloth.index, 1));
+  // the outside in its pattern, the inside in one deep red
+  g.addGroup(0, cloth.outside, 0);
+  g.addGroup(cloth.outside, cloth.inside, 1);
+  g.addGroup(
+    cloth.outside + cloth.inside,
+    cloth.index.length - cloth.outside - cloth.inside,
+    0,
+  );
+  const mesh = new THREE.Mesh(g, material);
+  mesh.show = () => {
+    cloth.draw();
+    for (const n of ["position", "normal", "color"])
+      g.attributes[n].needsUpdate = true;
+  };
+  return mesh;
+}
+
+const LINING = [0.125, 0.007, 0.0095];
+/** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
+export const WEAR = ["off", "cloak", "hood"];
 
 /** Loads his model into the scene. */
 export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
@@ -166,51 +251,120 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     amb: light.u.amb,
     ambK: light.gain,
     ambS: world.u.envK,
+    rim: { value: 1.35 },
     grain: world.u.grain,
   };
+  const ready = (m) => {
+    if (m.userData.ready) return m;
+    m.userData.ready = true;
+    m.side = THREE.FrontSide;
+    m.shadowSide = THREE.DoubleSide;
+    m.flatShading = m.vertexColors = true;
+    m.emissiveIntensity = 1.35;
+    if (m.map && m.map.image.width > 200) m.map.anisotropy = aniso;
+    m.onBeforeCompile = lit(own);
+    m.customProgramCacheKey = () => "sakif";
+    m.needsUpdate = true;
+    return m;
+  };
+  const cuts = {};
+  const part = {};
+  hero.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.name.startsWith("cloth_")) cuts[o.name.slice(6)] = o;
+    else {
+      part[o.name] = o;
+      ready(o.material);
+    }
+  });
+  const poser = new Poser(hero, rig);
+  const dress = new Dress(
+    poser,
+    Object.fromEntries(Object.entries(cuts).map(([n, o]) => [n, cut(o)])),
+  );
+  const lining = ready(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color().setRGB(...LINING),
+      roughness: 0.85,
+      metalness: 0,
+    }),
+  );
+  for (const [n, o] of Object.entries(cuts)) {
+    o.removeFromParent();
+    o.geometry.dispose();
+    part[n] = drape(dress[n], [ready(o.material), lining]);
+    part[n].name = n;
+    hero.add(part[n]);
+  }
   hero.traverse((o) => {
     o.layers.set(1);
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
     o.frustumCulled = false;
-    const m = o.material;
-    if (o.name.startsWith("sakif") || /^sakif/.test(m.name)) {
-      o.geometry = toCreasedNormals(o.geometry, (38 * Math.PI) / 180);
-      m.flatShading = false;
-    }
-    m.side = THREE.FrontSide;
-    m.shadowSide = THREE.DoubleSide;
-    if (m.emissive) m.emissiveIntensity = 1.2;
-    for (const t of [m.map, m.roughnessMap]) if (t) t.anisotropy = aniso;
-    m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, own);
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", `#include <common>\n${CUBE}`)
-        .replace(
-          "#include <lights_fragment_maps>",
-          `#include <lights_fragment_maps>
-          iblIrradiance = cube(inverseTransformDirection(geometryNormal, viewMatrix)) * PI * ambK;
-          radiance *= ambS;`,
-        )
-        .replace(
-          "#include <clipping_planes_fragment>",
-          `#include <clipping_planes_fragment>
-          float near = length(vViewPosition);
-          if (near < .95 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))) > smoothstep(.4, .95, near)) discard;`,
-        );
-    };
-    m.customProgramCacheKey = () => "sakif";
-    m.needsUpdate = true;
   });
+  // glass throws no shadow worth drawing
+  part.glass.castShadow = false;
   world.scene.add(hero);
-  const parts = {
-    hand: hero.getObjectByName("katana_hand"),
-    sheathed: hero.getObjectByName("katana_sheathed"),
-  };
-  const poser = new Poser(hero, rig);
+  const face = new Face(part.face);
   const life = new Life(poser, { tilt: 55, out: 24 });
-  const walker = new Walker(poser, life, gltf.animations, parts, tell);
+  const walker = new Walker(
+    poser,
+    life,
+    dress,
+    gltf.animations,
+    {
+      hand: [part.katana_hand, part.katana_hand_blade],
+      sheathed: [part.katana_sheathed, part.katana_sheathed_blade],
+    },
+    tell,
+  );
   walker.show(false);
+
+  let worn = "off";
+  /** Puts the cloak on, draws the hood up, or takes both off. */
+  const wear = (what) => {
+    worn = WEAR.includes(what) ? what : "off";
+    const on = worn !== "off";
+    dress.wear(on);
+    part.cape.visible = part.mantle.visible = part.clasp.visible = on;
+    part.hood_down.visible = worn === "cloak";
+    part.hood_up.visible = part.hair_under.visible = worn === "hood";
+    part.hair.visible = worn !== "hood";
+  };
+  wear("off");
+  /**
+   * Once a frame, after he has moved: his clothes and his face.
+   * @param look what his head turns to, { yaw, pitch, k } in degrees, or null
+   * @param lens where someone takes a photo of him: he looks at it if he can
+   */
+  const eye0 = new THREE.Vector3();
+  const turn0 = new THREE.Quaternion();
+  const straight = poser.B.headx.q.clone().invert();
+  const show = (dt, look, lens = null) => {
+    part.coat.show();
+    if (worn !== "off") {
+      part.cape.show();
+      part.mantle.show();
+    }
+    let to = null;
+    if (lens) {
+      const { headx } = poser.b;
+      headx.getWorldQuaternion(turn0).multiply(straight).invert();
+      headx.getWorldPosition(eye0);
+      eye0.y += 0.09;
+      eye0.subVectors(lens, eye0).applyQuaternion(turn0);
+      const yaw = (Math.atan2(eye0.x, eye0.z) * 180) / Math.PI;
+      const pitch =
+        (-Math.atan2(eye0.y, Math.hypot(eye0.x, eye0.z)) * 180) / Math.PI;
+      if (Math.abs(yaw) < 42 && Math.abs(pitch) < 30) to = { yaw, pitch };
+    } else if (look?.k > 0)
+      // his eyes are there before his head
+      to = {
+        yaw: look.yaw - walker.look.yaw,
+        pitch: look.pitch - walker.look.pitch,
+      };
+    face.update(dt, to);
+  };
 
   // the sun on him, with his own shadow on himself
   const sun = new THREE.DirectionalLight(
@@ -314,8 +468,10 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     hero.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
-      for (const t of Object.values(o.material)) if (t?.isTexture) t.dispose();
-      o.material.dispose();
+      for (const m of [o.material].flat()) {
+        for (const t of Object.values(m)) if (t?.isTexture) t.dispose();
+        m.dispose();
+      }
     });
   };
   return {
@@ -323,6 +479,12 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     poser,
     life,
     walker,
+    face,
+    wear,
+    get worn() {
+      return worn;
+    },
+    show,
     sun,
     follow,
     cast,

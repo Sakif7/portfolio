@@ -417,6 +417,46 @@ export class Sound {
   }
 
   /** The blade goes through bamboo. */
+  /** Heavy cloth swung round his shoulders. small: only the hood. */
+  cloth(small = false) {
+    if (!this.ready) return;
+    const k = small ? 0.55 : 1;
+    this.hiss({
+      from: 420,
+      to: 1500,
+      q: 0.6,
+      gain: 0.16 * k,
+      attack: 0.07,
+      sec: small ? 0.24 : 0.42,
+      air: 0.12,
+    });
+    this.hiss({
+      from: 2400,
+      to: 700,
+      q: 0.5,
+      gain: 0.05 * k,
+      at: 0.05,
+      attack: 0.05,
+      sec: 0.3,
+    });
+    for (const [at, gain] of small
+      ? [[0.1, 0.08]]
+      : [
+          [0.16, 0.12],
+          [0.27, 0.09],
+          [0.41, 0.05],
+        ])
+      this.hiss({
+        from: 300,
+        to: 160,
+        q: 0.9,
+        gain,
+        at,
+        attack: 0.012,
+        sec: 0.09,
+      });
+  }
+
   chop() {
     if (!this.ready) return;
     this.hiss({

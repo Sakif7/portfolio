@@ -71,10 +71,11 @@ export function Garden({
   const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
   const [share, setShare] = useState(0);
   const [mode, setMode] = useState<Mode>("title");
-  const [lists, setLists] = useState<{ poses: Pose[]; places: Place[] }>({
-    poses: [],
-    places: [],
-  });
+  const [lists, setLists] = useState<{
+    poses: Pose[];
+    faces: Pose[];
+    places: Place[];
+  }>({ poses: [], faces: [], places: [] });
   const [near, setNear] = useState<string | null>(null);
   const [stone, setStone] = useState<number | null>(null);
   const [page, setPage] = useState<PlaceId>("garden");
@@ -84,14 +85,18 @@ export function Garden({
   const [hints, setHints] = useState(false);
   const [him, setHim] = useState({ x: 0, y: 0, deg: 0 });
   const [pose, setPose] = useState<string | null>(null);
+  const [face, setFace] = useState("serious");
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [film, setFilm] = useState(-1);
-  const { stamps, best, sound, ended, evening } = useMemory();
+  const { stamps, best, sound, ended, evening, wear } = useMemory();
 
   const show = (next: Mode) => {
     if (next === "map" && game.current) setHim(game.current.where());
-    if (next === "photo") setPose(null);
+    if (next === "photo") {
+      setPose(null);
+      setFace("serious");
+    }
     if (next === "play") setFresh(false);
     const g = game.current;
     g?.sound.page();
@@ -174,6 +179,8 @@ export function Garden({
         return setFilm(detail);
       case "evening":
         return remember({ evening: detail });
+      case "wear":
+        return remember({ wear: detail });
       case "near":
         return setNear(detail);
       case "stone":
@@ -242,6 +249,7 @@ export function Garden({
         stamps: recall().stamps,
         resume: takeSpot(),
         evening: recall().evening,
+        wear: recall().wear,
         tell: (...news) => onNews(...news),
       });
     };
@@ -250,7 +258,7 @@ export function Garden({
         if (abort.signal.aborted) return g.stop();
         running = game.current = g;
         g.anchor(anchor.current);
-        setLists({ poses: g.poses, places: g.places });
+        setLists({ poses: g.poses, faces: g.faces, places: g.places });
         setPhase("ready");
       },
       (error: unknown) => {
@@ -447,11 +455,19 @@ export function Garden({
         <Photo
           poses={lists.poses}
           pose={pose}
+          faces={lists.faces}
+          face={face}
+          wear={wear}
           blur={blur}
           onPose={(next) => {
             setPose(next);
             game.current?.pose(next);
           }}
+          onFace={(next) => {
+            setFace(next);
+            game.current?.face(next);
+          }}
+          onWear={(next) => game.current?.wear(next)}
           onBlur={(next) => {
             setBlur(next);
             game.current?.lens(next);

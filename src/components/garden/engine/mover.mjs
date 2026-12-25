@@ -75,8 +75,11 @@ export class Mover {
     const cos = Math.cos(this.yaw);
     ground.slide(p, sin * far, cos * far, WIDTH);
     const went = Math.hypot(p.x - x0, p.z - z0);
+    /** At full speed into something that does not give way. */
+    this.bumped = false;
     if (far > 1e-5 && this.speed > 0.3) {
       const real = went / Math.max(1e-5, dt);
+      this.bumped = this.speed > 5.5 && real < this.speed * 0.35;
       if (real < this.speed * 0.7)
         this.speed = Math.max(real, this.speed - 22 * dt);
     }

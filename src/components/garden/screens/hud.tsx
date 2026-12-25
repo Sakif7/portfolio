@@ -25,6 +25,10 @@ export function Hints() {
         the wind shows the way
       </span>
       <span>
+        <Key>H</Key>
+        his cloak
+      </span>
+      <span>
         <Key>Esc</Key>
         menu
       </span>

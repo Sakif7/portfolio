@@ -13,6 +13,7 @@ const PRESS = {
   KeyP: "photo",
   Escape: "back",
   KeyJ: "cut",
+  KeyH: "cloak",
 };
 const GO = {
   KeyW: [0, 1],
@@ -34,6 +35,7 @@ const PAD = {
   8: "map",
   9: "menu",
   12: "wind",
+  13: "cloak",
 };
 
 export class Controls {

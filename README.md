@@ -50,8 +50,7 @@ src/
   env.ts              Validated environment variables
 public/images/site/   The front's pictures, day and night
 public/garden/        The garden's shapes and baked light; evening/ is fetched late
-scripts/moves/        Makes his moves and poses
-backup/               His model with the old moves
+backup/               His earlier models: old moves, and before he was refined
 ```
 
 ## The 2D site
@@ -70,15 +69,12 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
 
 Phones get a picture and the way to the site.
 
-## His moves
+## Him
 
-`public/models/sakif.glb` holds 28 moves and poses. They are written as numbers over time in `scripts/moves/moveset.mjs`; its first lines say what each number means. After a change:
+`public/models/sakif.glb` holds his body, 28 moves and poses, 16 movements of his face, and the cut of his coat and cloak. It's made with Blender and scripts that aren't in this repository.
 
-```bash
-node scripts/moves/bake.mjs cut_1                     # only that one (no name: all)
-node scripts/moves/bake.mjs --raw sakif-blender.glb   # also a copy for Blender
-```
-
-It prints how far each wrist bends, leans and turns, and whether an arm falls short or a foot slides. The timings (when a cut lands, when the blade leaves the scabbard) are in `components/garden/hero/walker.mjs`, next to the names of the clips.
+- **Moves**: `hero/walker.mjs` picks and blends them. The timings are there too: when a cut lands, when the blade leaves the scabbard.
+- **Face**: `hero/face.mjs` mixes the 16 movements into ten emotions, blinks, and turns his eyes. `engine/game.mjs` says when he feels what; photo mode lets the visitor choose.
+- **Coat and cloak** are real cloth: `hero/cloth.mjs` works out every point of it live, `hero/dress.mjs` tells it where his body, arms and scabbard are. <kbd>H</kbd> puts the cloak on, then the hood up, then takes both off.
 
 Walking and running come from recordings of real people: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

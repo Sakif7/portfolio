@@ -3,6 +3,7 @@
 // drawn by that page; nothing here knows what the projects are.
 import * as THREE from "three";
 import rig from "../hero/rig.json";
+import { FACES } from "../hero/face.mjs";
 import { POSES } from "../hero/walker.mjs";
 import { Controls } from "./controls.mjs";
 import { Cutting } from "./cutting.mjs";
@@ -10,7 +11,7 @@ import { CUES, PIER, SHOTS } from "./ending.mjs";
 import { Lanterns, loadEvening } from "./evening.mjs";
 import { Follow, within } from "./follow.mjs";
 import { Ground } from "./ground.mjs";
-import { Light, loadHim } from "./him.mjs";
+import { Light, WEAR, loadHim } from "./him.mjs";
 import { loadGarden, texture } from "./load.mjs";
 import { Mover, wrap } from "./mover.mjs";
 import { Picture } from "./picture.mjs";
@@ -19,7 +20,7 @@ import { Props } from "./props.mjs";
 import { Sound } from "./sound.mjs";
 import { World } from "./world.mjs";
 
-export { PLACES, POSES };
+export { FACES, PLACES, POSES };
 
 const { Vector3: V, Quaternion: Q } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -55,6 +56,7 @@ function picture(url) {
  * @param o.tell      (what, detail) for everything that happens
  * @param o.resume    { x, y, deg }: where he was when the visitor left
  * @param o.evening   opens in the evening
+ * @param o.wear      "off", "cloak" or "hood": what he wears over his coat
  * @param o.signal    stops loading
  * @param o.manual    no loop of its own: call step(dt) for each picture
  */
@@ -143,7 +145,8 @@ export async function startGame(canvas, o) {
     },
   });
   o.signal?.throwIfAborted();
-  const { walker, hero } = him;
+  const { walker, hero, face } = him;
+  him.wear(o.wear);
   mover = new Mover(ground, walker);
   const follow = new Follow(camera, ground);
   world.u.cuts.value = follow.cuts;
@@ -174,8 +177,10 @@ export async function startGame(canvas, o) {
       if (what === "cut") {
         sound.chop();
         follow.shake = 0.35;
+        if (!cutting.round) soon("smirk", 1.7, 0.45);
       } else if (what === "knock") sound.knock(d.hard);
       else if (what === "cutting") {
+        if (d.phase === "done") soon("smile", 3.2, 0.5);
         if (d.phase === "count") sound.count(false);
         if (d.phase === "go") sound.count(true);
         if (d.phase === "done") sound.found();
@@ -184,6 +189,39 @@ export async function startGame(canvas, o) {
     },
   );
   const film = new Picture(R, world, meta, numbers, { samples: weak ? 2 : 4 });
+
+  const late = { t: 0, to: 0, sec: 10, ready: false, loading: null };
+
+  // ---- how he feels: a mood that comes in a moment and stays for a while
+  let feel = null;
+  function soon(mood, sec, wait = 0) {
+    feel = { mood, sec, wait };
+  }
+  function moods(dt) {
+    face.base = walker.out || cutting.round ? "focused" : "serious";
+    if (mover.bumped) soon("surprised", 0.9);
+    if (feel && (feel.wait -= dt) <= 0) {
+      face.show(feel.mood, feel.sec);
+      feel = null;
+    }
+    // left alone for a while he shuts his eyes, or thinks of something
+    if (state.mode !== "play" || state.still < 9) state.idle = 6;
+    else if ((state.idle -= dt) < 0) {
+      state.idle = 9 + Math.random() * 8;
+      const list = late.t > 0.5 ? ["calm", "tired"] : ["calm", "smile"];
+      soon(list[Math.random() < 0.6 ? 0 : 1], 2.6);
+    }
+  }
+  /** The cloak on, the hood up, both off; or what is asked for. */
+  function wear(what) {
+    const next = WEAR.includes(what)
+      ? what
+      : WEAR[(WEAR.indexOf(him.worn) + 1) % WEAR.length];
+    if (next === him.worn) return;
+    sound.cloth(him.worn !== "off" && next !== "off");
+    him.wear(next);
+    tell("wear", next);
+  }
 
   // ---- places to use
   const [bx, by, bz] = meta.places.bell;
@@ -406,6 +444,7 @@ export async function startGame(canvas, o) {
     if (u > 0.62 && !s.done) {
       s.done = true;
       sound.stamp();
+      soon("smile", 2.6, 0.25);
       follow.shake = 0.8;
       state.stamps.add(s.id);
       tell("stamped", {
@@ -466,6 +505,7 @@ export async function startGame(canvas, o) {
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
     if (was === "photo") {
       walker.pose(null);
+      face.held = null;
       cutTo(0.7);
     }
     if (mode === "photo") {
@@ -491,6 +531,7 @@ export async function startGame(canvas, o) {
       if (walker.out) walker.sword(false);
       props.ring();
       sound.bell();
+      soon("calm", 3.4, 0.3);
       tell("bell");
       return true;
     }
@@ -550,7 +591,6 @@ export async function startGame(canvas, o) {
   }
 
   // ---- evening
-  const late = { t: 0, to: 0, sec: 10, ready: false, loading: null };
   /** Fetches the evening, once, and hands it to the card bit by bit. */
   function prepare() {
     late.loading ??= (async () => {
@@ -644,7 +684,10 @@ export async function startGame(canvas, o) {
     f.t += dt;
     const now = (cue) => was < cue && f.t >= cue;
     if (now(CUES.dusk) && late.to < 1) void evening(true, CUES.night);
-    if (now(CUES.name)) sign();
+    if (now(CUES.name)) {
+      sign();
+      soon("smile", 30);
+    }
     CUES.words.forEach((cue, i) => {
       if (now(cue)) say(i);
     });
@@ -718,12 +761,14 @@ export async function startGame(canvas, o) {
         return true;
       }
       if (name === "wind") return wind();
+      if (name === "cloak") return (wear(), true);
       if (name === "back" || name === "menu")
         return (tell("key", "menu"), true);
       if (name === "map" || name === "book" || name === "photo")
         return (tell("key", name), true);
       return false;
     }
+    if (name === "cloak") return mode === "photo" && (wear(), true);
     tell("key", name);
     return name !== "enter" && name !== "cut";
   }
@@ -735,6 +780,7 @@ export async function startGame(canvas, o) {
         : null;
     const after = walker.cutting ? walker.act : null;
     walker.cut();
+    face.show("angry", 0.8);
     mover.aim = q ? { x: q.at.x, z: q.at.z, after } : null;
   }
 
@@ -791,6 +837,8 @@ export async function startGame(canvas, o) {
       head,
     );
     mover.pose(hero);
+    moods(dt);
+    him.show(dt, head, mode === "photo" ? camera.position : null);
     turn(dt);
     light.update(dt, mover.p);
     him.follow();
@@ -964,6 +1012,10 @@ export async function startGame(canvas, o) {
       deg: (((((Math.PI - mover.yaw) * 180) / Math.PI) % 360) + 360) % 360,
     }),
     pose: (name) => walker.pose(name),
+    faces: FACES,
+    /** An emotion for a photo; null: as he feels. */
+    face: (name) => (face.held = name),
+    wear,
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
     /** The picture on screen as a file, without words and panels. */

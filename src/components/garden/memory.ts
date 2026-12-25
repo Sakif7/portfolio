@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from "react";
 
+import type { Wear } from "./engine/game.mjs";
 import type { PlaceId } from "./types";
 
 // What the garden remembers on this computer: the stamps, the best round in
-// the bamboo, whether sound is wanted, and the time of day. Nothing leaves the
-// browser.
+// the bamboo, whether sound is wanted, the time of day, and what he wears.
+// Nothing leaves the browser.
 
 export interface Memory {
   stamps: PlaceId[];
@@ -15,6 +16,8 @@ export interface Memory {
   ended: boolean;
   /** The garden lies in the evening light. */
   evening: boolean;
+  /** His cloak: off, on, or on with its hood up. */
+  wear: Wear;
 }
 
 const KEY = "sakif-garden";
@@ -24,6 +27,7 @@ const NOTHING: Memory = {
   sound: true,
   ended: false,
   evening: false,
+  wear: "off",
 };
 const listeners = new Set<() => void>();
 let kept: Memory | null = null;

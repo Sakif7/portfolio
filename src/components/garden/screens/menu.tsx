@@ -11,6 +11,7 @@ const KEYS: [string[], string][] = [
   [["E"], "use what is near"],
   [["F"], "draw the sword, put it away"],
   [["Click"], "cut"],
+  [["H"], "cloak on, hood up, off again"],
   [["Q"], "the wind shows the way"],
   [["B"], "stamp book"],
   [["M"], "map"],

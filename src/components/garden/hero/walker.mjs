@@ -1,7 +1,7 @@
 // How he gets about: standing, walking, running, sprinting, jumping, drawing,
 // cutting and posing. Every move is a clip in his model file; this picks and
 // blends them, keeps his soles on uneven ground, turns his head to what
-// matters and lets the coat swing by its own weight, live.
+// matters and lets coat and cloak hang and fly by themselves, live.
 //
 // Where he is and how fast he goes is decided outside (engine/mover.mjs). All
 // numbers here are in metres, seconds and radians, in his own axes: x to his
@@ -40,8 +40,8 @@ export const ONCE = {
 };
 const NEXT_CUT = { cut_1: "cut_2", cut_2: "cut_3", cut_3: "cut_1" };
 
-// Poses that hold until he moves. low: he gets down for it, so the coat is
-// taken from the file there. knees: he stands on them.
+// Poses that hold until he moves. low: he gets down for it. knees: he stands
+// on them.
 export const POSES = [
   { name: "arms_crossed", label: "Arms crossed" },
   { name: "thinking", label: "Thinking" },
@@ -61,14 +61,17 @@ const POSE = Object.fromEntries(POSES.map((p) => [p.name, p]));
 export class Walker {
   /**
    * @param P      his skeleton (rig.mjs)
-   * @param life   how he stands and breathes, and his coat (life.mjs)
+   * @param life   how he stands and breathes (life.mjs)
+   * @param dress  his coat and cloak (dress.mjs)
    * @param clips  the animations in his model file
-   * @param parts  the sword in his hand and the one in the scabbard
+   * @param parts  { hand, sheathed }: what is drawn of the sword in his hand
+   *               and of the one in the scabbard
    * @param tell   called with what just happened: step, land, leave, draw,
    *               sheathe, swing
    */
-  constructor(P, life, clips, parts, tell = () => {}) {
-    Object.assign(this, { P, life, parts, tell });
+  constructor(P, life, dress, clips, parts, tell = () => {}) {
+    Object.assign(this, { P, life, dress, parts, tell });
+    life.dress = dress;
     this.names = Object.keys(P.b);
     this.nq = this.names.length * 4;
     const size = this.nq + 3 + HOLD.length * 3;
@@ -82,10 +85,6 @@ export class Walker {
     this.sum = new Float32Array(size);
     // how much of an arm move he makes while his legs keep walking
     this.upper = this.names.map((n) => this.share(P.b[n]));
-    this.cloth = this.names
-      .map((n, i) => (n.startsWith("c_kilt_0") ? i : -1))
-      .filter((i) => i >= 0);
-    this.coat0 = new Float32Array(this.cloth.length * 4);
     this.act = null; // a move or pose that has his whole body
     this.arms = null; // draw or put away while he walks
     this.want = null; // the cut that comes next
@@ -98,7 +97,7 @@ export class Walker {
     this.look = { yaw: 0, pitch: 0 };
     this.lift = { l: 0, r: 0, hips: 0 };
     this.lean = { l: [0, 0], r: [0, 0] };
-    this.low = false;
+    this.breeze = 1; // how strong the wind is round him
     this.contacts = [
       [new V(), new V(), 0],
       [new V(), new V(), 0],
@@ -183,11 +182,6 @@ export class Walker {
   begin(name, sec, t = 0) {
     this.old.set(this.shown);
     this.fade = { t: 0, sec };
-    this.cloth.forEach((i, j) =>
-      this.P.b[this.names[i]].quaternion.toArray(this.coat0, j * 4),
-    );
-    const low = !!POSE[name]?.low || !!POSE[this.act?.name]?.low;
-    this.low = low || (this.low && this.fade.t < 1);
     this.act = name ? { name, t, told: {} } : null;
   }
 
@@ -247,8 +241,8 @@ export class Walker {
 
   show(out) {
     this.out = out;
-    if (this.parts.hand) this.parts.hand.visible = out;
-    if (this.parts.sheathed) this.parts.sheathed.visible = !out;
+    for (const o of this.parts.hand) o.visible = out;
+    for (const o of this.parts.sheathed) o.visible = !out;
   }
 
   // ---- blending
@@ -279,7 +273,7 @@ export class Walker {
   }
 
   // standing and moving in one: which gaits lie around his speed, all in step
-  moving(t, dt, turned, buf) {
+  moving(t, dt, buf) {
     const v = this.speed;
     const idle = 1 - soft(v / 1.15);
     let i = 0;
@@ -308,7 +302,7 @@ export class Walker {
     this.carry = clamp(this.carry + (this.out ? dt : -dt) / 0.35, 0, 1);
     const sword = soft(this.carry);
     if (idle > 0 && sword < 1) {
-      this.life.update(t, dt, turned, false);
+      this.life.update(t, dt);
       this.grab(this.one);
       put(idle * (1 - sword));
     }
@@ -453,7 +447,7 @@ export class Walker {
     if (a) carried = this.advance(a, dt, m.speed);
     const now = this.act;
     if (now) this.read(now.name, now.t, this.sum);
-    else this.moving(t, dt, m.turned, this.sum);
+    else this.moving(t, dt, this.sum);
     if (this.arms) this.overlay(dt);
     if (this.first) this.fade.t = this.fade.sec;
     if (this.fade.t < this.fade.sec) {
@@ -463,12 +457,12 @@ export class Walker {
         Q.slerpFlat(this.sum, i, this.old, i, this.sum, i, k);
       for (let i = this.nq; i < this.sum.length; i++)
         this.sum[i] = this.old[i] + (this.sum[i] - this.old[i]) * k;
-    } else if (!POSE[this.act?.name]?.low) this.low = false;
+    }
     this.shown.set(this.sum);
     this.write(this.shown);
     this.plant(m.ground, dt, m.speed < 0.02);
     this.watch(m.look, dt);
-    this.hang(t, dt, m);
+    this.hang(t, dt, m, place);
     this.touch();
     h.position.copy(place[0]);
     h.quaternion.copy(place[1]);
@@ -565,52 +559,35 @@ export class Walker {
     this.P.add("headx", pitch * 0.6, yaw * 0.55, 0);
   }
 
-  // the coat, live: the wind of his own speed, the push of speeding up,
-  // stopping and turning, and a breeze when he stands
-  hang(t, dt, m) {
-    const { P, life } = this;
-    const { coat } = life;
-    const pose = POSE[this.act?.name];
-    if (this.low || pose?.low) {
-      // on the way down, there, and on the way up: the shape in the file
-      const k =
-        this.fade.t < this.fade.sec ? soft(this.fade.t / this.fade.sec) : 1;
-      const q = new Q();
-      this.cloth.forEach((i, j) => {
-        P.b[this.names[i]].quaternion
-          .fromArray(this.coat0, j * 4)
-          .slerp(q.fromArray(this.sum, i * 4), k);
-      });
-      P.hero.updateMatrixWorld(true);
-      coat.adopt(P);
-      return;
+  // Coat and cloak, live. They feel how he moves through the garden, so they
+  // fly behind him, swing on when he stops and wrap round him when he turns;
+  // the breeze comes on top.
+  hang(t, dt, m, [at, facing]) {
+    const { dress } = this;
+    const yaw = Math.atan2(
+      2 * (facing.w * facing.y + facing.x * facing.z),
+      1 - 2 * (facing.y * facing.y + facing.x * facing.x),
+    );
+    const was = this.stood;
+    this.stood = { at: at.clone(), yaw };
+    let went = null;
+    if (was && !this.first) {
+      const d = at.clone().sub(was.at).applyAxisAngle(UP, -yaw);
+      let turned = yaw - was.yaw;
+      turned -= Math.PI * 2 * Math.round(turned / (Math.PI * 2));
+      // further than he can run or turn in one step: he was put there
+      if (d.lengthSq() < 0.36 && Math.abs(turned) < 0.8)
+        went = { turned, x: d.x, y: d.y, z: d.z };
     }
-    const v = m.speed;
-    const calm = 1 - soft(v / 2);
-    const gust = 0.1 + 0.1 * Math.sin(t * 1.5) + 0.07 * Math.sin(t * 2.7 + 1);
-    const air = new V(0.8, 0, 0.6)
-      .multiplyScalar(gust * calm)
+    if (this.first) dress.fresh();
+    const gust =
+      0.55 +
+      0.45 * Math.sin(t * 0.61) * Math.sin(t * 0.23 + 1.2) +
+      0.3 * Math.max(0, Math.sin(t * 0.37 + 0.6)) ** 3;
+    const air = new V(0.72, 0.04 * Math.sin(t * 1.3), 0.6)
+      .multiplyScalar(gust * this.breeze)
       .applyAxisAngle(UP, -m.yaw);
-    air.x += 0.05 * Math.sin(t * 2.1) * (1 - calm);
-    air.z -= 0.03 * v + 0.01 * v * v;
-    air.x -= clamp(m.push.x / 15.8, -0.6, 0.6);
-    air.z -= clamp(m.push.z / 15.8, -0.7, 0.7);
-    if (this.act?.name === "jump") {
-      const j = this.act.t;
-      const s = ((j - 0.133) / 0.517) * 2 - 1;
-      air.y =
-        j < 0.133
-          ? 0
-          : s < 0
-            ? 0.7 * s
-            : s < 1
-              ? 3.6 * s
-              : Math.max(0, 1.6 * (1 - (j - 0.65) / 0.15));
-    }
-    coat.hand =
-      v < 0.3 && !this.act && !this.out ? (life.handAt ?? null) : null;
-    coat.step(P, Math.min(dt, 0.05), life.caps(), air, m.turned);
-    coat.apply(P);
+    dress.step(Math.min(dt, 0.05), went, air, m.ground);
   }
 
   // where his soles meet the ground, for the dark edge under them
