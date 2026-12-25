@@ -34,6 +34,8 @@ export const ONCE = {
   cut_1: { bite: [0.345, 0.455], chain: 0.56, free: 0.7, fade: 0.12 },
   cut_2: { bite: [0.345, 0.455], chain: 0.56, free: 0.72, fade: 0.1 },
   cut_3: { bite: [0.39, 0.505], chain: 0.72, free: 0.92, fade: 0.1 },
+  strike_1: { bite: [0.36, 0.455], free: 2.2, fade: 0.08 },
+  strike_2: { bite: [0.36, 0.455], free: 2.2, fade: 0.08 },
   jump: { from: 0.04, leave: 0.133, land: 0.65, free: 0.7, fade: 0.09 },
   bow: { free: 2.4, fade: 0.35 },
   wave: { free: 2.5, fade: 0.35 },

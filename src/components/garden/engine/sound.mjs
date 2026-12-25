@@ -416,7 +416,6 @@ export class Sound {
       });
   }
 
-  /** The blade goes through bamboo. */
   /** Heavy cloth swung round his shoulders. small: only the hood. */
   cloth(small = false) {
     if (!this.ready) return;
@@ -457,26 +456,67 @@ export class Sound {
       });
   }
 
-  chop() {
+  /** The blade goes through bamboo. at: seconds from now, pitch: 1 as it is. */
+  chop(at = 0, pitch = 1) {
     if (!this.ready) return;
     this.hiss({
       from: 4200,
       to: 1300,
       q: 0.7,
       gain: 0.4,
+      at,
       sec: 0.06,
       air: 0.4,
     });
-    const f = rnd(470, 380);
+    const f = rnd(470, 380) * pitch;
     this.tone({
       freq: f,
       to: f * 0.86,
       gain: 0.25,
+      at,
       sec: 0.13,
       type: "triangle",
       air: 0.4,
     });
-    this.tone({ freq: f * 2.35, to: f * 2, gain: 0.08, sec: 0.08, air: 0.4 });
+    this.tone({
+      freq: f * 2.35,
+      to: f * 2,
+      gain: 0.08,
+      at,
+      sec: 0.08,
+      air: 0.4,
+    });
+  }
+
+  /** The next key of a row was right: a string, each one higher. */
+  key(i) {
+    if (!this.ready) return;
+    const steps = [0, 2, 3, 7, 8, 12, 14, 15, 19, 20, 24];
+    this.pluck(220 * 2 ** (steps[Math.min(i, 10)] / 12), 0.42, 0, this.out);
+    this.tone({ freq: 1250, to: 900, gain: 0.05, sec: 0.03 });
+  }
+
+  /** It was wrong, or too late. */
+  slip() {
+    if (!this.ready) return;
+    this.tone({ freq: 146, to: 110, gain: 0.26, sec: 0.34, type: "triangle" });
+    this.tone({ freq: 155, to: 114, gain: 0.2, sec: 0.3, type: "triangle" });
+  }
+
+  /** Straw, or paper, in a hurry. */
+  rustle() {
+    if (!this.ready) return;
+    for (let k = 0; k < 5; k++)
+      this.hiss({
+        from: rnd(5200, 3200),
+        to: rnd(2600, 1500),
+        q: 0.6,
+        gain: 0.11 * rnd(1, 0.5),
+        at: k * 0.035 + rnd(0.02),
+        attack: 0.01,
+        sec: rnd(0.16, 0.08),
+        air: 0.1,
+      });
   }
 
   /** A piece of bamboo comes down. */

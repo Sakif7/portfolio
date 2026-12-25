@@ -35,6 +35,7 @@ export class Light {
     };
     /** How bright he stands in the light around him: a little more at night. */
     this.gain = { value: 0.8 };
+    this.extra = 0;
     this.first = true;
     this.eve = 0;
     this.fixed = [];
@@ -49,8 +50,14 @@ export class Light {
   turn(eve) {
     if (eve === this.eve) return;
     this.eve = eve;
-    this.gain.value = 0.8 + 0.45 * eve;
+    this.more(this.extra);
     for (const f of this.fixed) this.set(f);
+  }
+
+  /** A little extra light on him, where he stands with his back to the sun. */
+  more(extra) {
+    this.extra = extra;
+    this.gain.value = 0.8 + 0.45 * this.eve + extra;
   }
 
   /** Uniforms for something that stays where it is. sun: 0 to 1, if known. */

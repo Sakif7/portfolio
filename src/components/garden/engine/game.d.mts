@@ -17,15 +17,29 @@ export interface Pose {
 export type Wear = "off" | "cloak" | "hood";
 
 export type Mode =
-  "title" | "play" | "book" | "map" | "menu" | "photo" | "film";
+  "title" | "play" | "book" | "map" | "menu" | "photo" | "film" | "game";
 
-export type CuttingNews =
-  | { phase: "ready"; left: number }
-  | { phase: "count"; n: number; left: number }
-  | { phase: "go"; left: number }
-  | { phase: "run"; left: number; t: number }
-  | { phase: "done"; time: number }
-  | { phase: "off" };
+/** Cutting a row of bamboo: which round, the keys to press and how it goes. */
+export interface RowState {
+  id: "row";
+  phase: "ready" | "keys" | "key" | "miss" | "cut" | "done";
+  round: number;
+  name: string;
+  keys: string[];
+  /** The next key. */
+  at: number;
+  why: "wrong" | "late";
+  /** Seconds for all four rounds, and how often he slipped. */
+  time: number;
+  slips: number;
+}
+
+export type GameState = RowState;
+
+/** What changed in a game; the rest stays as it was. */
+export type GameNews = {
+  [S in GameState as S["id"]]: Pick<S, "id" | "phase"> & Partial<S>;
+}[GameState["id"]];
 
 /** Everything that happens in the garden, by name. */
 export interface Happenings {
@@ -41,7 +55,7 @@ export interface Happenings {
   arrived: string;
   wind: string;
   bell: undefined;
-  cutting: CuttingNews;
+  game: GameNews;
   /** The next words of the film at the end: 0, 1, 2. */
   film: number;
   /** Evening comes, or goes. */
@@ -83,6 +97,10 @@ export interface Game {
   press(name: string): boolean;
   where(): { x: number; y: number; deg: number };
   anchor(element: HTMLElement | null): void;
+  /** Its children go where the game at hand wants them. */
+  slots(element: HTMLElement | null): void;
+  /** Out of a game. */
+  leave(): void;
   /** Fetches the evening ahead of time. */
   prepare(): Promise<void>;
   evening(on: boolean, seconds?: number): Promise<void>;

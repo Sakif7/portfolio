@@ -3,14 +3,14 @@ import { useSyncExternalStore } from "react";
 import type { Wear } from "./engine/game.mjs";
 import type { PlaceId } from "./types";
 
-// What the garden remembers on this computer: the stamps, the best round in
-// the bamboo, whether sound is wanted, the time of day, and what he wears.
+// What the garden remembers on this computer: the stamps, the best scores,
+// whether sound is wanted, the time of day, and what he wears.
 // Nothing leaves the browser.
 
 export interface Memory {
   stamps: PlaceId[];
-  /** Seconds for all eight poles. */
-  best: number | null;
+  /** Seconds for the three rows and the straw man. */
+  row: number | null;
   sound: boolean;
   /** The film for the full book has been shown. */
   ended: boolean;
@@ -23,7 +23,7 @@ export interface Memory {
 const KEY = "sakif-garden";
 const NOTHING: Memory = {
   stamps: [],
-  best: null,
+  row: null,
   sound: true,
   ended: false,
   evening: false,

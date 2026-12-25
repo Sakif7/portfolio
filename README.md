@@ -65,13 +65,14 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
 - **`engine/game.mjs`** starts everything and runs once a frame. It knows nothing about projects or panels; it reports what happens through `tell`, and `garden.tsx` draws the words.
 - **Light** was worked out once in Blender and lies in the pictures in `public/garden`. What is live: water, haze, plants, his shadow, him. For the evening, `evening/` holds how much brighter or darker every spot gets, so the change runs as one movement.
 - **Places and paths** are in `engine/places.mjs`, the camera in `engine/follow.mjs`, all sound (made in code, no files) in `engine/sound.mjs`, the film's shots in `engine/ending.mjs`.
+- **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. The first is the bamboo: rows to cut by pressing keys in order, then a man of straw.
 - **What a visitor found** stays in their browser (`memory.ts`). To start over: `localStorage.removeItem("sakif-garden")`.
 
 Phones get a picture and the way to the site.
 
 ## Him
 
-`public/models/sakif.glb` holds his body, 28 moves and poses, 16 movements of his face, and the cut of his coat and cloak. It's made with Blender and scripts that aren't in this repository.
+`public/models/sakif.glb` holds his body, 30 moves and poses, 16 movements of his face, and the cut of his coat and cloak. It's made with Blender and scripts that aren't in this repository.
 
 - **Moves**: `hero/walker.mjs` picks and blends them. The timings are there too: when a cut lands, when the blade leaves the scabbard.
 - **Face**: `hero/face.mjs` mixes the 16 movements into ten emotions, blinks, and turns his eyes. `engine/game.mjs` says when he feels what; photo mode lets the visitor choose.

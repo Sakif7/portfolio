@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -11,8 +12,8 @@ import {
 } from "react";
 
 import type {
-  CuttingNews,
   Game,
+  GameState,
   Mode,
   News,
   Place,
@@ -22,9 +23,11 @@ import css from "./garden.module.css";
 import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
 import { Book } from "./screens/book";
 import { Film } from "./screens/film";
-import { Hints, Line, Round, StoneLines } from "./screens/hud";
+import { Row } from "./screens/games/row";
+import { Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
 import { Menu } from "./screens/menu";
+import { Close } from "./screens/parts";
 import { Photo } from "./screens/photo";
 import type { Ending, GardenPage, PlaceId, RoadStone } from "./types";
 
@@ -32,7 +35,7 @@ const SMALL = "(pointer: coarse) and (max-width: 900px)";
 /** What he can use that isn't a place. */
 const THINGS: Record<string, string> = {
   bell: "Ring the bell",
-  ring: "Cut all eight",
+  ring: "Cut the bamboo",
 };
 
 function onSmallChange(notify: () => void) {
@@ -80,7 +83,7 @@ export function Garden({
   const [stone, setStone] = useState<number | null>(null);
   const [page, setPage] = useState<PlaceId>("garden");
   const [fresh, setFresh] = useState(false);
-  const [round, setRound] = useState<CuttingNews | null>(null);
+  const [playing, setPlaying] = useState<GameState | null>(null);
   const [line, setLine] = useState<string | null>(null);
   const [hints, setHints] = useState(false);
   const [him, setHim] = useState({ x: 0, y: 0, deg: 0 });
@@ -89,7 +92,7 @@ export function Garden({
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [film, setFilm] = useState(-1);
-  const { stamps, best, sound, ended, evening, wear } = useMemory();
+  const { stamps, row, sound, ended, evening, wear } = useMemory();
 
   const show = (next: Mode) => {
     if (next === "map" && game.current) setHim(game.current.where());
@@ -167,12 +170,24 @@ export function Garden({
       show("play");
   };
 
+  /** A game is over: only the best score stays. */
+  const score = (news: Partial<GameState>) => {
+    const was = recall();
+    if (news.id === "row" && news.time !== undefined)
+      if (was.row === null || news.time < was.row) remember({ row: news.time });
+  };
+  const onSlots = useCallback(
+    (element: HTMLElement | null) => game.current?.slots(element),
+    [],
+  );
+
   const onNews = useEffectEvent((...[what, detail]: News) => {
     switch (what) {
       case "begin":
         return begin();
       case "mode":
         if (detail === "film") setFilm(-1);
+        if (detail !== "game") setPlaying(null);
         return setMode(detail);
       case "film":
         if (detail === 2) remember({ ended: true });
@@ -201,15 +216,15 @@ export function Garden({
         return setLine(`To ${name(detail).replace(/^The/, "the")}`);
       case "arrived":
         return setLine(name(detail));
-      case "cutting": {
-        setRound(detail);
-        if (detail.phase === "done") {
-          const was = recall().best;
-          if (was === null || detail.time < was)
-            remember({ best: detail.time });
-        }
-        return;
-      }
+      case "game":
+        if (detail.phase === "done") score(detail);
+        return setPlaying(
+          (was) =>
+            ({
+              ...(was?.id === detail.id ? was : null),
+              ...detail,
+            }) as GameState,
+        );
       case "key":
         return onKey(detail);
       default:
@@ -301,12 +316,6 @@ export function Garden({
     const wait = setTimeout(() => setLine(null), 3200);
     return () => clearTimeout(wait);
   }, [line]);
-  useEffect(() => {
-    if (round?.phase !== "done") return;
-    const wait = setTimeout(() => setRound(null), 5200);
-    return () => clearTimeout(wait);
-  }, [round]);
-
   if (!live) {
     return (
       <main className={css.garden} style={{ position: "relative" }}>
@@ -363,7 +372,20 @@ export function Garden({
         ) : null}
       </div>
 
-      {walking && round ? <Round news={round} best={best} /> : null}
+      {mode === "game" && playing ? (
+        <>
+          <div className={css.foot} aria-hidden />
+          <Close onClose={() => game.current?.leave()} />
+          {playing.id === "row" ? (
+            <Row
+              state={playing}
+              best={row}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : null}
+        </>
+      ) : null}
       {walking ? (
         words ? (
           <StoneLines key={words.year} stone={words} />

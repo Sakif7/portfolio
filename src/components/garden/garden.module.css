@@ -7,6 +7,7 @@
   --faint: rgb(251 240 218 / 0.34);
   --line: rgb(251 240 218 / 0.22);
   --amber: #e9ae66;
+  --wrong: #c43d20;
   --night: #140a05;
   --edge: clamp(1.25rem, 5.2vw, 5.5rem);
   --lift: 0 1px 18px rgb(24 10 2 / 0.75), 0 0 4px rgb(24 10 2 / 0.55);
@@ -235,56 +236,166 @@
   gap: 0.6rem;
 }
 
-.count {
+/* ---- in a game: the foot of the picture a little darker, for the words */
+.foot {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  padding-bottom: 24vh;
-  font-size: clamp(5rem, 13vw, 11rem);
-  line-height: 1;
-  text-shadow: var(--lift);
+  inset: auto 0 0;
+  height: 42%;
+  background: linear-gradient(to top, rgb(20 9 4 / 0.55), transparent);
   pointer-events: none;
-  animation: beat 0.85s ease-out both;
 }
 
-.round {
+.slots {
   position: absolute;
-  top: clamp(1.5rem, 5vh, 3rem);
-  right: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.garden .slot {
+  position: absolute;
+  top: 0;
   left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+
+  & > span {
+    --size: clamp(2.5rem, 5.6vh, 5rem);
+
+    position: absolute;
+    top: calc(var(--size) / -2);
+    left: calc(var(--size) / -2);
+    display: grid;
+    place-content: center;
+    box-sizing: border-box;
+    width: var(--size);
+    height: var(--size);
+    border: 1.6px solid rgb(251 240 218 / 0.6);
+    border-radius: 50%;
+    background: rgb(24 11 5 / 0.5);
+    color: var(--cream);
+    font-size: calc(var(--size) * 0.48);
+    line-height: 1;
+    animation: slot 0.26s ease-out both;
+    transition:
+      scale 0.12s ease-out,
+      background 0.12s,
+      border-color 0.12s;
+  }
+
+  &[data-state="next"] > span {
+    scale: 1.2;
+    border-color: var(--amber);
+    background: rgb(74 38 12 / 0.72);
+    box-shadow: 0 0 26px rgb(233 174 102 / 0.5);
+  }
+
+  &[data-state="done"] > span {
+    scale: 0.8;
+    border-color: var(--amber);
+    background: var(--amber);
+    color: #241105;
+  }
+
+  &[data-state="wrong"] > span {
+    border-color: var(--wrong);
+    background: var(--wrong);
+    animation: shake 0.34s linear;
+  }
+}
+
+.slots[data-phase="cut"] .slot > span {
+  opacity: 0;
+  scale: 1.5;
+  transition:
+    opacity 0.2s,
+    scale 0.25s ease-out;
+}
+
+/* the way his blade will take, and how much time is left on it */
+.stroke {
+  position: absolute;
+  top: -1.5px;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(
+    to right,
+    transparent calc(var(--gone, 0) * 100% - 3rem),
+    var(--cream) calc(var(--gone, 0) * 100%)
+  );
+  opacity: 0.85;
+  transform-origin: 0 50%;
+}
+
+.slots[data-phase="cut"] .stroke {
+  background: #fff8ea;
+  box-shadow: 0 0 30px 5px rgb(255 214 150 / 0.75);
+  animation: stroke 0.5s ease-out both;
+}
+
+.slots[data-phase="miss"] .stroke {
+  opacity: 0.25;
+}
+
+@keyframes slot {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+@keyframes shake {
+  25% {
+    translate: -7px 0;
+  }
+  50% {
+    translate: 6px 0;
+  }
+  75% {
+    translate: -4px 0;
+  }
+}
+
+@keyframes stroke {
+  from {
+    clip-path: inset(-40px 100% -40px 0);
+  }
+  30% {
+    opacity: 1;
+    clip-path: inset(-40px 0 -40px 0);
+  }
+  to {
+    opacity: 0;
+    clip-path: inset(-40px 0 -40px 0);
+  }
+}
+
+/* how it went */
+.score {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(2.5rem, 9vh, 5.5rem);
+  left: var(--edge);
   display: grid;
   justify-items: center;
-  gap: 0.9rem;
+  gap: 0.8rem;
+  text-align: center;
   text-shadow: var(--lift);
-  pointer-events: none;
-  animation: appear 0.4s ease-out both;
+  animation: appear 0.6s ease-out both;
+}
+
+.garden .score button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.6rem;
 }
 
 .time {
   font-size: clamp(2.2rem, 3.4vw, 3.2rem);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-.poles {
-  display: flex;
-  gap: 0.6rem;
-}
-
-.poles i {
-  width: 3px;
-  height: 1.7rem;
-  background: var(--cream);
-  transform: skewX(0deg);
-  transition:
-    height 0.25s ease-out,
-    background 0.25s ease-out;
-}
-
-.poles i[data-cut] {
-  height: 0.7rem;
-  background: var(--faint);
 }
 
 /* ---- the panels: the garden goes dark and soft behind them */

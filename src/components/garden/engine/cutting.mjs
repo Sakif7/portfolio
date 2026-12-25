@@ -15,7 +15,7 @@ const RING = [0.27, 0.3, 0.13];
 const INSIDE = [0.46, 0.42, 0.22];
 
 /** A length of bamboo between two slanted cuts, standing at its own foot. */
-function pole(from, to, low, high, nodes) {
+export function pole(from, to, low, high, nodes) {
   const s = new Shapes();
   const tilt = (cut, t) =>
     cut
@@ -74,10 +74,28 @@ function pole(from, to, low, high, nodes) {
   return s.done();
 }
 
+/** Lays a pole's shadow on the ground, away from the sun. */
+export function lay(mesh, at, tall, ground, wide = 0.17) {
+  const far = tall / Math.tan(Math.asin(SUN.y));
+  const flat = Math.hypot(SUN.x, SUN.z);
+  const dx = -SUN.x / flat;
+  const dz = -SUN.z / flat;
+  const pos = mesh.geometry.attributes.position;
+  const uv = mesh.geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const s = (uv.getX(i) - 0.5) * wide;
+    const l = uv.getY(i) * far;
+    const x = at.x + dx * l - dz * s;
+    const z = at.z + dz * l + dx * s;
+    pos.setXYZ(i, x, Math.max(ground.height(x, z), -0.1) + 0.012, z);
+  }
+  pos.needsUpdate = true;
+}
+
 export class Cutting {
   /**
    * @param spots  where the stands are, in Blender axes
-   * @param tell   called with "cut", "knock" and when a round starts and ends
+   * @param tell   called with "cut" and "knock"
    */
   constructor(world, light, ground, spots, tell) {
     Object.assign(this, { world, light, ground, tell });
@@ -118,7 +136,6 @@ export class Cutting {
       return p;
     });
     this.pieces = [];
-    this.round = null;
     this.last = [new V(), new V()];
     this.held = false;
     this.first = true;
@@ -168,22 +185,16 @@ export class Cutting {
       p.shadow.material.uniforms.k.value = Math.min(1, p.sun * 1.4);
       p.shadow.renderOrder = 2;
     }
-    // laid out on the ground, away from the sun
-    const far = (p.top + FOOT) / Math.tan(Math.asin(SUN.y));
-    const flat = Math.hypot(SUN.x, SUN.z);
-    const dx = -SUN.x / flat;
-    const dz = -SUN.z / flat;
-    const g = p.shadow.geometry;
-    const pos = g.attributes.position;
-    const uv = g.attributes.uv;
-    for (let i = 0; i < pos.count; i++) {
-      const s = (uv.getX(i) - 0.5) * 0.17;
-      const l = uv.getY(i) * far;
-      const x = p.at.x + dx * l - dz * s;
-      const z = p.at.z + dz * l + dx * s;
-      pos.setXYZ(i, x, Math.max(this.ground.height(x, z), -0.1) + 0.012, z);
+    lay(p.shadow, p.at, p.top + FOOT, this.ground);
+  }
+
+  /** Out of the way while something else is played here; then fresh poles. */
+  hide(on) {
+    this.group.visible = !on;
+    if (!on) {
+      this.clear();
+      this.renew();
     }
-    pos.needsUpdate = true;
   }
 
   /** Fresh poles on every stand. */
@@ -196,17 +207,13 @@ export class Cutting {
     }
   }
 
-  get left() {
-    return this.poles.filter((p) => p.top > TALL - 0.02).length;
-  }
-
   /** The pole a cut should go to: near, and roughly where he looks. */
   aim(p, yaw) {
     let best = null;
     let score = 2.35;
     for (const q of this.poles) {
       const fresh = q.top > TALL - 0.02;
-      if (q.top < 0.4 || (this.round && !fresh)) continue;
+      if (q.top < 0.4) continue;
       const dx = q.at.x - p.x;
       const dz = q.at.z - p.z;
       const d = Math.hypot(dx, dz);
@@ -225,19 +232,6 @@ export class Cutting {
     return best;
   }
 
-  start() {
-    this.renew();
-    this.clear();
-    this.round = { t: -2.6, count: 3 };
-    this.tell("cutting", { phase: "ready", left: 8 });
-  }
-
-  stop() {
-    if (!this.round) return;
-    this.round = null;
-    this.tell("cutting", { phase: "off" });
-  }
-
   clear() {
     for (const q of this.pieces) {
       this.group.remove(q.mesh);
@@ -248,7 +242,7 @@ export class Cutting {
 
   /** @param blade  from guard to tip in the world while the edge cuts, or null */
   update(dt, blade) {
-    this.run(dt);
+    if (!this.group.visible) return;
     const { eve } = this.light;
     if (eve !== this.eve) {
       // without the sun the poles throw no shadow
@@ -264,41 +258,6 @@ export class Cutting {
     } else for (const p of this.poles) p.hit = false;
     this.held = !!blade;
     this.fall(dt);
-  }
-
-  run(dt) {
-    const r = this.round;
-    if (!r) return;
-    r.t += dt;
-    if (r.t < 0) {
-      const n = Math.ceil(-r.t / 0.85);
-      if (n < r.count) {
-        r.count = n;
-        this.tell("cutting", { phase: "count", n, left: 8 });
-      }
-      return;
-    }
-    if (r.count >= 0) {
-      r.count = -1;
-      this.tell("cutting", { phase: "go", left: 8 });
-    }
-    const left = this.left;
-    if (left !== r.left) {
-      r.left = left;
-      if (left === 0) {
-        const time = Math.round(r.t * 100) / 100;
-        this.round = null;
-        this.tell("cutting", { phase: "done", time });
-        return;
-      }
-      this.tell("cutting", { phase: "run", left, t: r.t });
-    }
-    if (r.t > 60) this.stop();
-  }
-
-  /** Counting down: he waits in the middle until it is over. */
-  get waiting() {
-    return !!this.round && this.round.t < 0;
   }
 
   // did the edge go through a pole on its way from the last frame to this one?

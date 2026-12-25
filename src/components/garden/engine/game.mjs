@@ -29,6 +29,10 @@ const soft = (x) => {
   return x * x * x * (x * (6 * x - 15) + 10);
 };
 const at = (x, y, z) => new V(x, z, -y);
+/** What can be played, by the thing he does it with. Each comes when it's first wanted. */
+const GAMES = {
+  ring: () => import("./games/row.mjs"),
+};
 /** The opening picture: from the lawn, over the pond, to the house. */
 const TITLE = { from: at(-0.9, -11.8, 1.5), to: at(0.6, 4.6, 3.2), fov: 44 };
 
@@ -177,14 +181,8 @@ export async function startGame(canvas, o) {
       if (what === "cut") {
         sound.chop();
         follow.shake = 0.35;
-        if (!cutting.round) soon("smirk", 1.7, 0.45);
+        soon("smirk", 1.7, 0.45);
       } else if (what === "knock") sound.knock(d.hard);
-      else if (what === "cutting") {
-        if (d.phase === "done") soon("smile", 3.2, 0.5);
-        if (d.phase === "count") sound.count(false);
-        if (d.phase === "go") sound.count(true);
-        if (d.phase === "done") sound.found();
-      }
       tell(what, d);
     },
   );
@@ -198,7 +196,7 @@ export async function startGame(canvas, o) {
     feel = { mood, sec, wait };
   }
   function moods(dt) {
-    face.base = walker.out || cutting.round ? "focused" : "serious";
+    if (!state.game) face.base = walker.out ? "focused" : "serious";
     if (mover.bumped) soon("surprised", 0.9);
     if (feel && (feel.wait -= dt) <= 0) {
       face.show(feel.mood, feel.sec);
@@ -256,13 +254,7 @@ export async function startGame(canvas, o) {
     const p = mover.p;
     let best = null;
     let score = Infinity;
-    // nothing else counts while the bamboo is cut against the clock
-    if (
-      state.mode === "play" &&
-      !state.seq &&
-      !walker.airborne &&
-      !cutting.round
-    )
+    if (state.mode === "play" && !state.seq && !walker.airborne)
       for (const s of spots) {
         const d = Math.hypot(s.at.x - p.x, s.at.z - p.z);
         if (d > s.reach + (state.near === s.id ? 0.35 : 0)) continue;
@@ -323,7 +315,7 @@ export async function startGame(canvas, o) {
   function wind(id) {
     const p = id ? PLACE[id] : goal();
     // no need to be led to where he already stands
-    if (!p || props.gust || cutting.round || p.id === state.near) return false;
+    if (!p || props.gust || p.id === state.near) return false;
     const map = ways.to(p.id, p.stand[0], p.stand[1]);
     props.blow(
       () => ({ x: mover.p.x, y: -mover.p.z }),
@@ -375,6 +367,9 @@ export async function startGame(canvas, o) {
         return at(v.x, v.y, v.z);
       };
       aim(spot(-0.02, -0.4, 0.56), spot(-0.02, 0.0, 0), 38);
+    } else if (mode === "game" && state.game) {
+      const e = state.game.look(dt);
+      aim(e.p, e.to, e.fov * (camera.aspect < 1 ? 1.35 : 1));
     } else if (mode === "photo") {
       photo.yaw = wrap(photo.yaw - go.turn[0]);
       photo.pitch = clamp(photo.pitch - go.turn[1], -0.9, 0.5);
@@ -426,7 +421,7 @@ export async function startGame(canvas, o) {
     follow.open(dt);
     // at the desk and in a photo nothing fades: there he turns the view himself
     const { close } = world.u;
-    const whole = state.seq || mode === "photo" ? 1 : 0;
+    const whole = state.seq || mode === "photo" || mode === "game" ? 1 : 0;
     close.value = clamp(close.value + (whole ? dt : -dt) * 3, 0, 1);
     world.u.chest.value.set(mover.p.x, mover.p.y + 1.05, mover.p.z);
     // he steps aside when the lens is where his head is
@@ -501,7 +496,6 @@ export async function startGame(canvas, o) {
     controls.hold = mode === "play";
     controls.keys.clear();
     if (mode !== "play") controls.release();
-    if (mode !== "play") cutting.stop();
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
     if (was === "photo") {
       walker.pose(null);
@@ -535,8 +529,8 @@ export async function startGame(canvas, o) {
       tell("bell");
       return true;
     }
-    if (id === "ring") {
-      cutting.start();
+    if (GAMES[id]) {
+      void play(id);
       return true;
     }
     if (walker.out) walker.sword(false);
@@ -579,6 +573,73 @@ export async function startGame(canvas, o) {
     }
   }
   const life = () => him.life.reset();
+
+  // ---- through black: the picture goes dark, something changes, it comes back
+  function veil(fn) {
+    if (state.veil) return;
+    state.veil = fn;
+    state.dimTo = 0;
+  }
+  function lift() {
+    if (!state.veil || state.dim > 0.03) return;
+    const fn = state.veil;
+    state.veil = null;
+    state.dimTo = 1;
+    from.t = from.sec;
+    fn();
+  }
+
+  // ---- the games
+  const games = {};
+  const tools = {
+    world,
+    light,
+    ground,
+    sound,
+    props,
+    cutting,
+    meta,
+    him,
+    walker,
+    mover,
+    face,
+    follow,
+    camera,
+    veil,
+    tell: (news) => tell("game", news),
+    shake: (k) => (follow.shake = Math.max(follow.shake, k)),
+  };
+  async function play(id) {
+    if (state.game || state.wait || state.veil) return;
+    state.wait = true;
+    try {
+      games[id] ??= new (await GAMES[id]()).default(tools);
+    } finally {
+      state.wait = false;
+    }
+    if (state.mode !== "play") return;
+    veil(() => {
+      state.game = games[id];
+      setMode("game");
+      state.game.start();
+    });
+  }
+  /** Out of a game, back into the garden. */
+  function leave() {
+    const { game } = state;
+    if (!game) return;
+    // on the way through black already? then this comes instead
+    state.veil = null;
+    veil(() => {
+      game.stop();
+      state.game = null;
+      face.held = null;
+      setMode("play");
+      void controls.catch();
+      follow.snap(mover);
+      from.t = from.sec;
+    });
+  }
   // the nearest spot with room for him
   function free(x, y) {
     for (let r = 0; r < 2.5; r += 0.1)
@@ -753,13 +814,9 @@ export async function startGame(canvas, o) {
     }
     if (mode === "play") {
       if (name === "use") return act();
-      if (name === "jump") return cutting.waiting || walker.jump() || true;
+      if (name === "jump") return walker.jump() || true;
       if (name === "sword") return (walker.sword(), true);
-      if (name === "cut") {
-        if (cutting.waiting) return true;
-        strike();
-        return true;
-      }
+      if (name === "cut") return (strike(), true);
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
       if (name === "back" || name === "menu")
@@ -767,6 +824,10 @@ export async function startGame(canvas, o) {
       if (name === "map" || name === "book" || name === "photo")
         return (tell("key", name), true);
       return false;
+    }
+    if (mode === "game") {
+      if (name === "back" || name === "menu") return (leave(), true);
+      return state.game?.key(name) ?? false;
     }
     if (name === "cloak") return mode === "photo" && (wear(), true);
     tell("key", name);
@@ -784,7 +845,9 @@ export async function startGame(canvas, o) {
     mover.aim = q ? { x: q.at.x, z: q.at.z, after } : null;
   }
 
-  const controls = new Controls(canvas, press);
+  // in a game the letters are only letters
+  const letter = (key) => state.mode === "game" && !!state.game?.key(key);
+  const controls = new Controls(canvas, press, letter);
   const off = new AbortController();
   addEventListener(
     "pointermove",
@@ -822,12 +885,15 @@ export async function startGame(canvas, o) {
   const blade = [new V(), new V()];
   const ahead = new V();
   let anchor = null;
-  function step(dt, wishes) {
+  let slots = null;
+  function step(real, wishes) {
+    const { mode, game } = state;
+    // a game may slow him and all that moves; the visitor's time runs on
+    const dt = real * (game?.time?.() ?? 1);
     state.t += dt;
-    const { t, mode } = state;
-    const go = wishes ?? controls.read(dt);
-    const free =
-      mode === "play" && !state.seq && !cutting.waiting && !state.jump;
+    const { t } = state;
+    const go = wishes ?? controls.read(real);
+    const free = mode === "play" && !state.seq && !state.veil && !state.jump;
     const head = lookFor();
     mover.update(
       t,
@@ -844,12 +910,14 @@ export async function startGame(canvas, o) {
     him.follow();
     if (walker.biting) walker.blade(blade[0], blade[1]);
     cutting.update(dt, walker.biting ? blade : null);
+    game?.update(dt, real);
     world.update(t);
     props.update(t, dt);
     stampSeq(dt);
     jump(dt);
     reel(dt);
-    look(dt, go);
+    lift();
+    look(real, go);
 
     // now and then the wind comes by itself
     if (mode === "play" && !state.seq) {
@@ -861,16 +929,24 @@ export async function startGame(canvas, o) {
     }
 
     const quiet = mode === "book" || mode === "map" || mode === "menu";
-    const k = 1 - Math.exp(-dt * 7);
+    const k = 1 - Math.exp(-real * 7);
+    const swift = state.veil ? 17 : state.jump || state.dim < 0.3 ? 9 : 7;
     state.dim +=
       (state.dimTo * (quiet ? 0.27 : 1) - state.dim) *
-      (state.jump || state.dim < 0.3 ? 1 - Math.exp(-dt * 9) : k);
-    if (state.jump && state.dim < 0.03) state.dim = 0;
+      (1 - Math.exp(-real * swift));
+    if ((state.jump || state.veil) && state.dim < 0.03) state.dim = 0;
     state.warm += ((quiet ? 0.42 : 0) - state.warm) * k;
     state.all += ((quiet ? 26 : 0) - state.all) * k;
     const { lens } = film;
     lens.all = state.all < 0.3 ? 0 : state.all;
-    const wide = mode === "photo" ? (state.lens ?? 13) : state.seq ? 9 : 0;
+    const wide =
+      mode === "photo"
+        ? (state.lens ?? 13)
+        : state.seq
+          ? 9
+          : mode === "game"
+            ? (state.game?.soft ?? 5)
+            : 0;
     lens.wide += (wide - lens.wide) * k;
     if (lens.wide < 0.05) lens.wide = 0;
     ahead.set(mover.p.x, mover.p.y + 1.25, mover.p.z).sub(camera.position);
@@ -898,6 +974,7 @@ export async function startGame(canvas, o) {
         : clamp(title, 0, 1);
     props.title(name);
 
+    if (slots && game?.lay) game.lay(slots, camera, W, H);
     // where the words for the nearest thing go
     if (anchor) {
       const s = spots.find((x) => x.id === state.near);
@@ -1027,6 +1104,9 @@ export async function startGame(canvas, o) {
     sound,
     /** The element that carries the words for the nearest thing. */
     anchor: (el) => (anchor = el),
+    /** The element whose children a game puts where they belong. */
+    slots: (el) => (slots = el),
+    leave,
     step,
     draw,
     size,
@@ -1056,6 +1136,7 @@ export async function startGame(canvas, o) {
       watch.disconnect();
       controls.dispose();
       sound.dispose();
+      for (const g of Object.values(games)) g.dispose();
       cutting.dispose();
       props.dispose();
       late.lamps?.dispose();

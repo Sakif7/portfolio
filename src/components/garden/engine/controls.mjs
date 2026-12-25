@@ -25,7 +25,14 @@ const GO = {
   KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
-// gamepad buttons by number
+const ARROWS = {
+  ArrowUp: ["", "w"],
+  ArrowLeft: ["", "a"],
+  ArrowDown: ["", "s"],
+  ArrowRight: ["", "d"],
+};
+// gamepad buttons by number, and which letters they are in a game
+const LETTERS = { 12: "w", 14: "a", 13: "s", 15: "d", 2: "q", 3: "e" };
 const PAD = {
   0: "jump",
   1: "back",
@@ -36,6 +43,8 @@ const PAD = {
   9: "menu",
   12: "wind",
   13: "cloak",
+  14: "none",
+  15: "none",
 };
 
 export class Controls {
@@ -43,10 +52,12 @@ export class Controls {
    * @param canvas  what the mouse is caught by
    * @param press   called with the name of a single press; returns true when
    *                it meant something, so that the page does not scroll
+   * @param letter  asked first, with "w" or "3": a game may want the key itself
    */
-  constructor(canvas, press) {
+  constructor(canvas, press, letter = () => false) {
     this.canvas = canvas;
     this.press = press;
+    this.letter = letter;
     this.on = false; // walking and looking count
     this.hold = false; // a click catches the mouse
     this.refused = false; // this browser won't have its mouse caught
@@ -122,6 +133,11 @@ export class Controls {
       t.closest("input, textarea, select, [contenteditable]")
     )
       return;
+    const plain = /^(?:Key|Digit)(.)$/.exec(e.code) ?? ARROWS[e.code];
+    if (plain && !e.repeat && this.letter(plain[1].toLowerCase())) {
+      e.preventDefault();
+      return;
+    }
     this.keys.add(e.code);
     if (this.on && e.code in GO) {
       e.preventDefault();
@@ -274,7 +290,7 @@ export class Controls {
     if (!p) return null;
     for (const [i, name] of Object.entries(PAD)) {
       const on = p.buttons[i]?.pressed;
-      if (on && !this.pads.has(i))
+      if (on && !this.pads.has(i) && !this.letter(LETTERS[i] ?? ""))
         this.press(name === "use" && !this.on ? "enter" : name);
       if (on) this.pads.add(i);
       else this.pads.delete(i);
