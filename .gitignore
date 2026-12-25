@@ -50,3 +50,6 @@ AGENTS.md
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
+
+# The Blender files and scripts behind the garden and the pictures: too big, local only
+/blender/
