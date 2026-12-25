@@ -7,6 +7,8 @@ export interface ImageAsset {
   alt: string;
   width: number;
   height: number;
+  /** Where its subject stands, in percent from the left, for a narrow crop. */
+  focus?: number;
 }
 
 export interface FileAsset {
@@ -78,6 +80,11 @@ export interface Project {
   year?: number;
   role?: string;
   /** The full write-up, for the projects that have one. */
+  /**
+   * How it's built, in a sentence or two and up to three numbers: the night
+   * side of a project on the front page. From the case study, nothing more.
+   */
+  built?: { text: string; numbers: { label: string; value: string }[] };
   caseStudy?: CaseStudy;
 }
 

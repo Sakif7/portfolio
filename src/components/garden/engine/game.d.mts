@@ -1,0 +1,109 @@
+// The garden's engine as the page around it sees it.
+
+export interface Place {
+  id: string;
+  name: string;
+  /** Blender axes: x east, y north; then which way it looks, in degrees. */
+  stand: [number, number, number];
+  arrive: [number, number, number];
+}
+
+export interface Pose {
+  name: string;
+  label: string;
+}
+
+export type Mode =
+  "title" | "play" | "book" | "map" | "menu" | "photo" | "film";
+
+export type CuttingNews =
+  | { phase: "ready"; left: number }
+  | { phase: "count"; n: number; left: number }
+  | { phase: "go"; left: number }
+  | { phase: "run"; left: number; t: number }
+  | { phase: "done"; time: number }
+  | { phase: "off" };
+
+/** Everything that happens in the garden, by name. */
+export interface Happenings {
+  begin: undefined;
+  mode: Mode;
+  /** The thing he could use now: a place, "bell", "ring", or nothing. */
+  near: string | null;
+  /** The milestone he stands by, counted from the gate. */
+  stone: number | null;
+  stamping: string;
+  stamped: { id: string; count: number; all: boolean };
+  open: string;
+  arrived: string;
+  wind: string;
+  bell: undefined;
+  cutting: CuttingNews;
+  /** The next words of the film at the end: 0, 1, 2. */
+  film: number;
+  /** Evening comes, or goes. */
+  evening: boolean;
+  /** A key that belongs to a panel: enter, back, menu, map, book, photo. */
+  key: string;
+  fps: { fps: number; scale: number; tris: number; calls: number };
+}
+
+/** One happening with what belongs to it, as `tell` hands it over. */
+export type News = {
+  [K in keyof Happenings]: [what: K, detail: Happenings[K]];
+}[keyof Happenings];
+
+export interface GameSound {
+  mute(off: boolean, seconds?: number): void;
+  page(): void;
+  tick(): void;
+  on: boolean;
+}
+
+export interface Game {
+  poses: Pose[];
+  places: Place[];
+  begin(): void;
+  mode(mode: Mode): void;
+  open(id: string): void;
+  go(id: string): void;
+  wind(id?: string): boolean;
+  pose(name: string | null): void;
+  lens(blur: number): void;
+  photo(): Promise<Blob | null>;
+  press(name: string): boolean;
+  where(): { x: number; y: number; deg: number };
+  anchor(element: HTMLElement | null): void;
+  /** Fetches the evening ahead of time. */
+  prepare(): Promise<void>;
+  evening(on: boolean, seconds?: number): Promise<void>;
+  /** Starts the film for a full book. False while the evening isn't here yet. */
+  finale(): boolean;
+  /** To the film's last picture; from there back into the garden. */
+  skip(): void;
+  sound: GameSound;
+  stop(): void;
+}
+
+export interface GameOptions {
+  base?: string;
+  hero?: string;
+  marks?: (id: string) => string;
+  years?: string[];
+  stamps?: string[];
+  font?: string;
+  /** Skips the opening picture and puts him here. */
+  resume?: { x: number; y: number; deg: number } | null;
+  /** Opens in the evening. */
+  evening?: boolean;
+  signal?: AbortSignal;
+  progress?: (share: number) => void;
+  tell?: (...news: News) => void;
+}
+
+export const PLACES: Place[];
+export const POSES: Pose[];
+export function startGame(
+  canvas: HTMLCanvasElement,
+  options: GameOptions,
+): Promise<Game>;

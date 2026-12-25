@@ -1,0 +1,166 @@
+// The camera, close behind him: over his right shoulder, never inside a wall,
+// and easing back behind him when nobody steers it.
+import * as THREE from "three";
+import { wrap } from "./mover.mjs";
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = (dt, k) => 1 - Math.exp(-dt * k);
+
+// The lines of the fence: which way is out (x, z), and how far. The lens may
+// step a little outside; that side of the fence is not drawn then.
+export const FENCE = [
+  [0, 1, 12.4], // the side with the gate
+  [-1, 0, 12.6],
+  [1, 0, 13.6],
+  ...[
+    [-5.45, 13.2, 2.65, 10.9],
+    [2.65, 10.9, 13.6, 9.75],
+  ].map(([x0, y0, x1, y1]) => {
+    const l = Math.hypot(x1 - x0, y1 - y0);
+    const nx = (y0 - y1) / l;
+    const ny = (x1 - x0) / l;
+    return [nx, -ny, nx * x0 + ny * y0];
+  }),
+];
+const OUTSIDE = 1.7;
+
+/** How far the lens may go from p along the direction d, given the fence. */
+export function within(p, d, t) {
+  for (const [x, z, c] of FENCE) {
+    const k = d.x * x + d.z * z;
+    if (k > 1e-3) t = Math.min(t, (c + OUTSIDE - p.x * x - p.z * z) / k);
+  }
+  return t;
+}
+
+export class Follow {
+  constructor(camera, ground) {
+    this.camera = camera;
+    this.ground = ground;
+    this.yaw = Math.PI;
+    this.pitch = -0.13; // below zero looks down
+    this.far = 3.9;
+    this.now = 3.9;
+    this.side = 0.42;
+    this.at = new THREE.Vector3();
+    this.idle = 9; // seconds since somebody moved the camera
+    this.fov = 44;
+    this.shake = 0;
+    this.eye = new THREE.Vector3();
+    this.aim = new THREE.Vector3();
+    /** For the fence's shader: out x, out z, how far, how much of it is gone. */
+    this.cuts = FENCE.map(([x, z, c]) => new THREE.Vector4(x, z, c, 0));
+  }
+
+  /** Straight behind him, without a sweep. */
+  snap(mover, pitch = -0.13) {
+    this.yaw = mover.yaw;
+    this.pitch = pitch;
+    this.at.copy(mover.p);
+    this.idle = 9;
+    this.look(9, mover); // nine seconds pass at once: it has found its room
+  }
+
+  turn(dx, dy) {
+    this.yaw = wrap(this.yaw - dx);
+    this.pitch = clamp(this.pitch - dy, -0.95, 0.55);
+    this.idle = 0;
+  }
+
+  zoom(by) {
+    this.far = clamp(this.far * by, 2.2, 5.6);
+  }
+
+  update(dt, mover) {
+    this.idle += dt;
+    if (this.idle > 1.3 && mover.speed > 0.4) {
+      const off = wrap(mover.yaw - this.yaw);
+      // walking towards the camera leaves it where it is
+      const k =
+        clamp((2.3 - Math.abs(off)) / 1.2, 0, 1) *
+        clamp((this.idle - 1.3) / 1.2, 0, 1);
+      this.yaw = wrap(
+        this.yaw + off * ease(dt, (0.55 + 0.22 * mover.speed) * k),
+      );
+      this.pitch += (-0.13 - this.pitch) * ease(dt, 0.7 * k);
+    }
+    const { at } = this;
+    const flat = ease(dt, 13);
+    at.x += (mover.p.x - at.x) * flat;
+    at.z += (mover.p.z - at.z) * flat;
+    at.y += (mover.p.y - at.y) * ease(dt, 6.5);
+    this.look(dt, mover);
+  }
+
+  /** Takes away the side of the fence that the lens stands behind. */
+  open(dt) {
+    const { x, z } = this.camera.position;
+    for (const c of this.cuts) {
+      const to = x * c.x + z * c.y > c.z - 0.3 ? 1 : 0;
+      c.w = clamp(c.w + Math.sign(to - c.w) * dt * 5, 0, 1);
+    }
+  }
+
+  look(dt, mover) {
+    const { at, ground, eye, aim, camera } = this;
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    const cp = Math.cos(this.pitch);
+    const sp = Math.sin(this.pitch);
+    const fast = clamp((mover.speed - 4.4) / 2.2, 0, 1);
+    const far = this.far + 0.45 * fast;
+    // over his right shoulder; the pivot sits a little higher when looking down
+    const pivot = aim.set(at.x, at.y + 1.46 - 0.1 * sp, at.z);
+    const right = new THREE.Vector3(-cos, 0, sin);
+    const side = Math.min(
+      this.side,
+      Math.max(
+        0,
+        ground.clear(
+          pivot,
+          pivot.clone().addScaledVector(right, this.side + 0.25),
+        ) - 0.25,
+      ),
+    );
+    pivot.addScaledVector(right, side);
+    const back = new THREE.Vector3(-sin * cp, -sp, -cos * cp);
+    const full = within(pivot, back, far + 0.2);
+    const goal = pivot.clone().addScaledVector(back, full);
+    // four feelers side by side, further apart than a trunk is wide: only a wall
+    // stops three of them. What is thinner fades when it is in front of him.
+    const feel = [-0.6, -0.2, 0.2, 0.6]
+      .map((s) =>
+        ground.clear(
+          pivot.clone().addScaledVector(right, s),
+          goal.clone().addScaledVector(right, s),
+        ),
+      )
+      .filter((t) => t < full - 0.01)
+      .sort((a, b) => a - b);
+    const free = clamp(
+      (feel.length > 2 ? feel[feel.length - 3] : full) - 0.2,
+      0.55,
+      far,
+    );
+    this.now +=
+      (free - this.now) * (free < this.now ? ease(dt, 26) : ease(dt, 3.2));
+    // with little room behind him it looks over his head instead
+    pivot.y += 0.46 * clamp((1.75 - this.now) / 1.1, 0, 1);
+    eye.copy(pivot).addScaledVector(back, this.now);
+    const low = Math.max(ground.height(eye.x, eye.z), -0.1) + 0.28;
+    if (eye.y < low) eye.y = low;
+    camera.position.copy(eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(
+      pivot.x + sin * cp * 4,
+      pivot.y + sp * 4,
+      pivot.z + cos * cp * 4,
+    );
+    const fov = this.fov + 5 * fast;
+    if (Math.abs(camera.fov - fov) > 0.02) {
+      camera.fov += (fov - camera.fov) * ease(dt, 4);
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld(true);
+  }
+}

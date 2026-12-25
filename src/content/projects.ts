@@ -26,11 +26,19 @@ export const projects: Project[] = [
       height: 1080,
     },
     links: [{ kind: "live", url: "https://zenhcare.com" }],
+    built: {
+      text: "Every hospital shares one database, and every row carries its hospital's id. The API takes the hospital from the user's own record, never from the login token, and refuses a request for anyone else's data.",
+      numbers: [
+        { label: "Modules", value: "55" },
+        { label: "Data models", value: "127" },
+        { label: "Routes audited", value: "454" },
+      ],
+    },
     featured: true,
     status: "live",
     organization: "Zenhcare",
     year: 2025,
-    role: "Founder and CEO; set the architecture",
+    role: "Founder and CEO, architecture",
     // From the code (read only), not the marketing site: it claims AI and
     // dosage checks that don't exist, and the CI never runs, so neither is
     // claimed here.
@@ -169,6 +177,10 @@ export const projects: Project[] = [
       height: 1080,
     },
     links: [],
+    built: {
+      text: "One codebase and one database serve every clinic. Branding is applied at runtime, every query is scoped to its tenant, and a cross-tenant test suite has to pass before a release. Video runs on LiveKit's headless client, so patients only ever see the clinic's brand.",
+      numbers: [],
+    },
     featured: true,
     status: "in-progress",
     organization: "Zenhcare",
@@ -197,6 +209,14 @@ export const projects: Project[] = [
       height: 1080,
     },
     links: [{ kind: "live", url: "https://spibermed.com" }],
+    built: {
+      text: "The shop and the sales desk draw on the same stock. An order only goes through if enough is left, checked in the same write, so two people can't both buy the last one.",
+      numbers: [
+        { label: "Pages", value: "196" },
+        { label: "API routes", value: "256" },
+        { label: "Data models", value: "66" },
+      ],
+    },
     featured: true,
     status: "live",
     organization: "Spiber Med",
@@ -514,6 +534,7 @@ export const projects: Project[] = [
       alt: "Render of Zangetsu, a black and silver blade wrapped in white cloth, standing in a rock at sea",
       width: 1920,
       height: 1080,
+      focus: 49,
     },
     links: [],
     featured: false,
@@ -531,6 +552,7 @@ export const projects: Project[] = [
       alt: "Render of the Dragonslayer greatsword lying on a wooden floor",
       width: 1920,
       height: 1080,
+      focus: 30,
     },
     links: [],
     featured: false,

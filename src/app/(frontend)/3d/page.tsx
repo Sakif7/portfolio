@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 
-import { toModels } from "@/components/hud/content";
-import { SiteHeader } from "@/components/layout/site-header";
-import { ModelGallery } from "@/components/models/model-gallery";
-import { EnterWorldLink } from "@/components/work/enter-world-link";
+import { Header } from "@/components/site/header";
+import { ModelsArticle } from "@/components/site/models-article";
 import { getModels, getProfile } from "@/lib/content";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,19 +21,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * at the armory.
  */
 export default async function ModelsPage() {
-  const models = toModels(await getModels());
+  const models = await getModels();
   return (
     <>
-      <SiteHeader />
-      <div className="bg-deep px-page">
-        <div className="mx-auto max-w-content pt-28 pb-section md:pt-40">
-          <ModelGallery
-            models={models}
-            level={1}
-            footer={<EnterWorldLink at="armory" />}
-          />
-        </div>
-      </div>
+      <Header />
+      <ModelsArticle models={models} level={1} />
     </>
   );
 }

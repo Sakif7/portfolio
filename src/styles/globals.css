@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./site.css";
 
 /*
  * Design tokens. Only these exist: Tailwind's default palette, type scale,
@@ -30,6 +31,12 @@
   --color-ink-edge: #84705f; /* control borders on washi (3.4:1) */
   --color-amber-ink: #9a4a00; /* amber on washi: selected, active, focused (4.6:1) */
 
+  /* The 2D site, on its own three (Sakif, 2026-12-25; see site.css). The
+     warm colours above belong to the island and its interface. */
+  --color-obsidian: #060607;
+  --color-ice: #dce4eb;
+  --color-racing: #e10600; /* on ice 3.8:1, on obsidian 4.4:1, under white 4.9:1 */
+
   /* Type scale: one token per role, with its line height, tracking and weight. */
   --text-*: initial;
   --text-display: clamp(3.5rem, 1rem + 10vw, 11rem);
@@ -52,6 +59,34 @@
   --text-meta--line-height: 1.5;
   --text-meta--letter-spacing: 0.005em;
   --text-meta--font-weight: 500;
+
+  /* The 2D site's own sizes. */
+  /* A name is the picture: as wide as the screen allows, but never so tall
+     that a short window loses what stands under it. */
+  --text-front: clamp(4.25rem, min(8.7vw, 16svh), 11rem);
+  --text-front--line-height: 0.92;
+  --text-front--letter-spacing: -0.055em;
+  --text-front--font-weight: 550;
+  --text-name: clamp(4.25rem, min(11vw, 20svh), 13rem);
+  --text-name--line-height: 0.92;
+  --text-name--letter-spacing: -0.06em;
+  --text-name--font-weight: 550;
+  --text-statement: clamp(2.5rem, min(6.4vw, 12svh), 7rem);
+  --text-statement--line-height: 1;
+  --text-statement--letter-spacing: -0.045em;
+  --text-statement--font-weight: 550;
+  --text-large: clamp(1.625rem, 1.1rem + 1.9vw, 3rem);
+  --text-large--line-height: 1.1;
+  --text-large--letter-spacing: -0.03em;
+  --text-large--font-weight: 550;
+  --text-say: clamp(1.125rem, 1rem + 0.42vw, 1.375rem);
+  --text-say--line-height: 1.42;
+  --text-say--letter-spacing: -0.008em;
+  --text-say--font-weight: 500;
+  --text-plain: 1.0625rem;
+  --text-plain--line-height: 1.55;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.45;
 
   /* Layout: page margin, column gutter, the silence between sections. */
   --spacing-page: clamp(1rem, 4vw, 4rem);
@@ -238,8 +273,15 @@
   mask-composite: intersect;
 }
 
-/* next/font sets these variables on <html>, so reference them inline. */
+/* next/font sets these variables on <html>, so reference them inline. The
+   2D site's sides set the other four (site.css): what stands on a side takes
+   its colours from it. */
 @theme inline {
+  --color-ground: var(--ground);
+  --color-fore: var(--fore);
+  --color-soft: var(--soft);
+  --color-rule: var(--rule);
+  --font-site: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-shippori-mincho), ui-serif, Georgia, serif;
   --font-sans: var(--font-mona-sans), ui-sans-serif, system-ui, sans-serif;
 }
@@ -255,7 +297,7 @@
   }
 
   html {
-    background-color: var(--color-deep);
+    background-color: var(--color-obsidian);
     color: var(--color-paper);
     color-scheme: dark;
     scrollbar-color: var(--color-raised) transparent;

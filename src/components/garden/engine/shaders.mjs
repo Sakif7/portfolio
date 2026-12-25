@@ -1,0 +1,424 @@
+// Everything the graphics card is told. Light was worked out once in Blender
+// and lies in the pictures and on the corners; what is added live is his
+// shadow, the shine, the fine grain up close, water, wind and haze.
+//
+// `eve` runs from 0, the morning, to 1, the evening after the last stamp.
+//
+// World axes: x east, y up, z south. "Blender axes" below: x east, y north,
+// z up, the way the garden was built.
+
+// The sun reaches this point of the air: 0 to 1, from a coarse grid.
+const SUN = /* glsl */ `
+precision highp sampler3D;
+uniform sampler3D vis; uniform vec3 visA, visB;
+const vec3 SUNW = vec3(-.68850, .43837, -.57773);
+float sunAt(vec3 w) { return texture(vis, (vec3(w.x, -w.z, w.y) - visA) / (visB - visA)).r; }`;
+
+// His shadow, soft, and only where the sun would shine.
+const SHADE = /* glsl */ `
+#include <packing>
+${SUN}
+uniform sampler2D shMap; uniform float shOn, eve; varying vec4 vSh; varying vec3 vW;
+float shade() {
+  if (shOn < .5 || eve > .99) return 1.;
+  vec3 p = vSh.xyz / vSh.w;
+  if (p.x < .01 || p.x > .99 || p.y < .01 || p.y > .99 || p.z > 1.) return 1.;
+  float s = 0., a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283;
+  for (int i = 0; i < 12; i++) {
+    float r = sqrt((float(i) + .5) / 12.) * .0082, t = a + float(i) * 2.39996;
+    s += step(unpackRGBAToDepth(texture2D(shMap, p.xy + vec2(cos(t), sin(t)) * r)) + .0012, p.z);
+  }
+  return 1. - s / 12.;
+}
+vec3 inShade(vec3 c) {
+  float s = shade();
+  if (s > .999) return c;
+  float open = smoothstep(.12, .6, sunAt(vW + SUNW * .3));
+  vec3 k = mix(vec3(.32, .37, .47), vec3(.10, .115, .155), smoothstep(.10, .80, dot(c, vec3(.3, .55, .15))));
+  return c * mix(vec3(1.), k, (1. - s) * open * (1. - eve));
+}`;
+
+// Where his soles touch: a tight dark edge, and a wider soft one where his
+// body keeps the light of the sky out.
+const TOUCH = /* glsl */ `
+uniform vec3 feet[4]; uniform vec2 press; uniform float footOn;
+float touch() {
+  if (footOn < .5) return 1.;
+  float k = 1.;
+  for (int i = 0; i < 2; i++) {
+    vec3 a = feet[i * 2], b = feet[i * 2 + 1]; vec2 d = b.xz - a.xz;
+    float t = clamp(dot(vW.xz - a.xz, d) / max(dot(d, d), 1e-4), -.35, 1.25);
+    vec2 q = vW.xz - a.xz - d * t;
+    float l = length(q), h = abs(vW.y - mix(a.y, b.y, clamp(t, 0., 1.)) + .03);
+    if (h > .22) continue;
+    float heel = smoothstep(.1, 1.1, t), pr = mix(1., i == 0 ? press.x : press.y, heel);
+    k *= 1. - .80 * pr * smoothstep(.105, .040, l) * smoothstep(.20, .10, h);
+    k *= 1. - .34 * smoothstep(.34, .04, l);
+  }
+  return k;
+}`;
+
+// What comes right up to the lens dissolves instead of filling the picture, and
+// what is thin and stands between the lens and him makes way. The side of the
+// fence that the lens has stepped through is not there. The grain changes with
+// every frame, so that the eye sees it as clear glass.
+const LENS = /* glsl */ `
+uniform float grain, gate, close; uniform vec3 chest; uniform vec4 cuts[5];
+float dots() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))); }
+void lens(float a, float b) { float d = distance(cameraPosition, vW); if (d < b && dots() > smoothstep(a, b, d) + close) discard; }
+void between() {
+  if (vW.y < chest.y - .75) return;
+  vec3 a = chest - cameraPosition, q = vW - cameraPosition; float t = dot(q, a) / dot(a, a);
+  if (t < 0. || t > .92) return;
+  float r = length(q - a * t); if (r < .46 && dots() > smoothstep(.16, .46, r) + close) discard;
+}
+// in the grove a cane goes as a whole: only where it stands counts, not how high
+void cane() {
+  if (vW.x > -4. || vW.z < 6.) return;
+  vec2 a = chest.xz - cameraPosition.xz, q = vW.xz - cameraPosition.xz; float t = dot(q, a) / dot(a, a), k = smoothstep(.5, 1.1, length(q));
+  if (t > 0. && t < .92) k = min(k, smoothstep(.16, .46, length(q - a * t)));
+  if (dots() > k + close) discard;
+}
+void fence() {
+  for (int i = 0; i < 5; i++) if (cuts[i].w > .001 && dots() < cuts[i].w && abs(dot(vW.xz, cuts[i].xy) - cuts[i].z) < .3) discard;
+}
+void gateway() { if (dots() < cuts[0].w && abs(vW.x - 8.45) < 2.6 && abs(vW.z - 12.4) < 1.5) discard; }`;
+
+const NOISE = /* glsl */ `
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
+
+const EUL = /* glsl */ `
+mat3 eul(vec3 e) { vec3 s = sin(e), c = cos(e); return mat3(c.z * c.y, s.z * c.y, -s.y, c.z * s.y * s.x - s.z * c.x, s.z * s.y * s.x + c.z * c.x, c.y * s.x, c.z * s.y * c.x + s.z * s.x, s.z * s.y * c.x - c.z * s.x, c.y * c.x); }`;
+
+// What a surface is made of (the codes come from the export): which grain,
+// how strong, how large, and how much it shines.
+//           grain  strength  across  along   shine  rough
+export const KINDS = [
+  /* other   */ [0, 0.0, 1.0, 1.0, 0.1, 0.7],
+  /* wood    */ [2, 0.34, 2.6, 0.72, 0.16, 0.62],
+  /* stone   */ [1, 0.3, 1.9, 1.9, 0.16, 0.6],
+  /* bark    */ [0, 0.42, 1.5, 1.5, 0.05, 0.8],
+  /* tiles   */ [1, 0.22, 2.6, 2.6, 0.55, 0.42],
+  /* lacquer */ [3, 0.07, 2.0, 1.0, 0.85, 0.26],
+  /* plaster */ [1, 0.1, 1.2, 1.2, 0.03, 0.9],
+  /* metal   */ [1, 0.12, 3.0, 3.0, 0.5, 0.36],
+  /* bamboo  */ [3, 0.24, 3.4, 0.9, 0.3, 0.44],
+  /* rope    */ [3, 0.36, 5.0, 5.0, 0.02, 0.9],
+];
+
+// Shine and grain, for everything solid.
+const SURFACE = /* glsl */ `
+uniform sampler2D det, envm; uniform vec4 kA[10], kB[10]; uniform float time, envK;
+centroid varying vec3 vN, vG; flat varying float vK;
+vec2 dirUv(vec3 d) { return vec2(atan(d.z, d.x) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
+vec3 surface(vec3 c) {
+  int k = int(vK + .5); vec4 a = kA[k], b = kB[k];
+  vec3 E = cameraPosition - vW; float far = length(E); E /= far;
+  vec3 n = normalize(vN); if (dot(n, E) < 0.) n = -n;
+  if (a.y > 0. && far < 16.) {
+    vec3 g = normalize(vG + 1e-4), s = cross(n, g); float l = length(s);
+    s = l > .15 ? s / l : normalize(cross(n, vec3(.3, .1, .9))); vec3 u = cross(s, n);
+    vec4 d = texture2D(det, vec2(dot(vW, s) * a.z, dot(vW, u) * a.w));
+    float v = a.x < .5 ? d.r : a.x < 1.5 ? d.g : a.x < 2.5 ? d.b : d.a;
+    c *= 1. + (v - .5) * 2. * a.y * smoothstep(16., 7., far);
+  }
+  float gl = b.x;
+  if (gl > .01) {
+    vec3 r = reflect(-E, n); float f = pow(1. - max(dot(n, E), 0.), 5.), lum = dot(c, vec3(.3, .55, .15));
+    float open = smoothstep(.004, .10, lum);
+    vec3 s = textureLod(envm, dirUv(r), b.y * 7.).rgb * envK * (.030 + .97 * f) * open;
+    float p = 2. / (b.y * b.y * b.y * b.y) - 2., h = pow(max(dot(normalize(E + SUNW), n), 0.), p);
+    s += vec3(1., .72, .42) * h * (p + 8.) * .0042 * sunAt(vW + SUNW * .2) * step(0., dot(n, SUNW)) * (1. - eve);
+    c += s * gl;
+  }
+  return c;
+}`;
+
+// "centroid": at the edge of a thin shape the card would otherwise read these
+// beside the shape, which shows as black and white dots.
+const SOLID_V = /* glsl */ `
+attribute vec4 nrm; attribute vec4 grn; uniform mat4 shMat;
+varying vec3 vW; centroid varying vec3 vN, vG; varying vec4 vSh; flat varying float vK;`;
+const SOLID_MAIN = /* glsl */ `
+  vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vSh = shMat * w;
+  vN = mat3(modelMatrix) * nrm.xyz; vG = mat3(modelMatrix) * grn.xyz; vK = floor(nrm.w * 127. + .5);
+  gl_Position = projectionMatrix * viewMatrix * w;`;
+
+/** Solids with their light in a picture. */
+export const bakedV = `${SOLID_V} centroid varying vec2 vUv; void main() { vUv = uv; ${SOLID_MAIN} }`;
+export const bakedF = /* glsl */ `
+uniform sampler2D map, eveMap; uniform float M, eveM, clip; centroid varying vec2 vUv;
+${SHADE} ${TOUCH} ${SURFACE} ${LENS}
+void main() {
+  if (clip > .5) { if (vW.y < -.1) discard; } else { lens(.2, .7); if (gate > -.5) between(); if (gate > .5) gateway(); }
+  vec3 c = pow(texture2D(map, vUv).rgb, vec3(2.6)) * M;
+  if (eve > .001) c *= mix(vec3(1.), pow(texture2D(eveMap, vUv).rgb, vec3(2.6)) * eveM, eve);
+  gl_FragColor = vec4(inShade(clip > .5 ? c : surface(c)) * touch(), 1.);
+}`;
+
+/** Thin things, with light and colour on their corners. */
+export const cornerV = `${SOLID_V} attribute vec4 color, color2; uniform float eve; centroid varying vec3 vC;
+void main() { vC = mix(pow(color.rgb, vec3(2.6)), pow(color2.rgb, vec3(2.6)), eve) * 5.; ${SOLID_MAIN} }`;
+export const cornerF = /* glsl */ `
+uniform float clip; centroid varying vec3 vC; ${SHADE} ${SURFACE} ${LENS}
+void main() { if (clip > .5) { if (vW.y < -.1) discard; } else { lens(.2, .7); between(); cane(); fence(); } gl_FragColor = vec4(inShade(clip > .5 ? vC : surface(vC)), 1.); }`;
+
+/** Things that move: lit from the light measured where they are. */
+const LIVE_LIGHT = /* glsl */ `
+uniform vec3 amb[6]; uniform vec3 sunC; uniform float sunK;
+vec3 lit(vec3 n) {
+  vec3 q = n * n; ivec3 s = ivec3(n.x < 0. ? 1 : 0, n.y < 0. ? 1 : 0, n.z < 0. ? 1 : 0);
+  return q.x * amb[s.x] + q.y * amb[s.y + 2] + q.z * amb[s.z + 4] + sunC * sunK * max(dot(n, SUNW), 0.);
+}`;
+export const liveV = /* glsl */ `
+attribute vec4 color; uniform mat4 shMat; centroid varying vec3 vC, vN; varying vec3 vW; varying vec4 vSh; varying float vEnd;
+void main() { vC = color.rgb; vEnd = color.a; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vSh = shMat * w; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const liveF = /* glsl */ `
+uniform float clip, gain, glow, shine, envK; uniform sampler2D envm; centroid varying vec3 vC, vN; varying float vEnd; ${SHADE} ${LIVE_LIGHT} ${LENS}
+void main() {
+  if (clip > .5) { if (vW.y < -.1) discard; } else lens(.7, 1.7);
+  vec3 n = normalize(vN), E = normalize(cameraPosition - vW); if (dot(n, E) < 0.) n = -n;
+  vec3 c = vC * lit(n) * gain + pow(max(dot(normalize(E + SUNW), n), 0.), 60.) * sunC * sunK * .25;
+  if (shine > 0.) { // polished wood, or metal where the corner says so
+    vec3 r = reflect(-E, n); vec2 q = vec2(atan(r.z, r.x) * .15915494 + .5, asin(clamp(r.y, -1., 1.)) * .31830989 + .5);
+    float f = pow(1. - max(dot(n, E), 0.), 5.); vec3 s = textureLod(envm, q, 3.).rgb * envK * shine;
+    c = c * (1. - .8 * vEnd) + s * mix(vec3(.05 + .95 * f), vC * 1.5, vEnd);
+  }
+  gl_FragColor = vec4(inShade(c) + vC * glow, 1.);
+}`;
+
+/** Plants, one copy for every record. kind 0 grass and reeds, 1 petals, 2 blossom, 3 bush, 4 iris leaves. */
+export const plantV = /* glsl */ `
+attribute vec4 iA, iB; attribute vec3 iC, iD; uniform float time, sway, kind, many, thin, eve; uniform vec3 him; uniform mat4 shMat;
+varying vec3 vL, vW; varying float vR; centroid varying float vH; varying vec4 vSh; ${EUL}
+void main() {
+  vH = kind > 3.5 ? clamp(position.z * 1.6, 0., 1.) : kind > 2.5 ? clamp(position.z / .8, 0., 1.) : uv.y;
+  vec3 q = position * iA.w;
+  if (many > 0.) {
+    // further off fewer tufts stand, a little wider; each shrinks away before it goes
+    vec4 at = modelMatrix * vec4(iA.xyz, 1.); float d = distance(cameraPosition.xz, at.xz);
+    float keep = clamp(1.06 - (d - thin) / 21., .20, 1.), rank = (float(gl_InstanceID) + .5) / many;
+    q.xy *= 1. + .75 * (1. - keep); q *= clamp((keep - rank) / .10, 0., 1.);
+  }
+  vec3 p = eul(iB.xyz) * q + iA.xyz;
+  float gust = .55 + .55 * sin(time * .55 + dot(iA.xy, vec2(.33, -.24))) , g = sin(time * 1.5 + dot(iA.xy, vec2(1.1, .8))) + .5 * sin(time * 2.7 + dot(iA.xy, vec2(-2.1, 1.7)));
+  p.xy += vec2(.8, -.6) * (g * .75 + gust) * sway * vH * vH;
+  if (kind < .5 || kind > 3.5) { // the blades give way to his legs
+    vec2 o = p.xy - him.xy; float l = length(o), k = smoothstep(.50, .10, l) * smoothstep(.7, .2, abs(iA.z - him.z)) * vH;
+    p.xy += o / max(l, .04) * k * .15; p.z -= k * .06 * vH;
+  }
+  vL = mix(iC, iD, eve); vR = fract(iB.w); vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vSh = shMat * w; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+export const plantF = /* glsl */ `
+uniform vec3 lo, hi; uniform float gain, kind; varying vec3 vL; varying float vR; centroid varying float vH; ${SHADE}
+void main() {
+  vec3 c = mix(lo, hi, fract(vR * 7.31));
+  if (kind < .5 || kind > 3.5) c *= mix(.30, 1.30, vH);
+  else if (kind > 1.5 && kind < 2.5) c = mix(vec3(.72, .20, .31), c, smoothstep(.0, .40, vH));
+  else if (kind > 2.5) c *= mix(.35, 1.2, vH * vH);
+  float sp = (kind < .5 || kind > 3.5) ? .030 * vH : kind > 2.5 ? .012 : 0.;
+  gl_FragColor = vec4(inShade((c * gain + sp) * vL), 1.);
+}`;
+
+/** Petals in the air: they fall, drift and start again around the camera. */
+export const airV = /* glsl */ `
+attribute vec4 iA, iB; uniform float time, eve; uniform vec3 him; uniform mat4 shMat;
+varying vec3 vL, vW; varying float vR; centroid varying float vH; varying vec4 vSh; ${SUN} ${EUL}
+void main() {
+  float s = fract(iB.w * 13.7); vec3 size = vec3(18., 18., 6.4);
+  vec3 b = iA.xyz * vec3(1.31, 1.17, 1.) + vec3(time * (.16 + .2 * s), .35 * sin(time * .7 + iA.x * 2.) - time * .09, -time * (.22 + .22 * s));
+  b = him + vec3(0., 0., 2.4) + mod(b - him + size * .5, size) - size * .5;
+  vec3 e = abs(b - him - vec3(0., 0., 2.4)) / (size * .5); float k = (1. - smoothstep(.82, 1., max(e.x, e.y))) * smoothstep(-.1, .25, b.z) * (1. - smoothstep(.8, 1., e.z));
+  k *= smoothstep(.55, 1.5, distance(cameraPosition, (modelMatrix * vec4(b, 1.)).xyz)); // none right at the lens
+  vec3 p = eul(iB.xyz + time * vec3(1.7, 1.3, .9) * (.4 + s)) * (position * iA.w * 1.15 * k) + b;
+  vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vL = mix(vec3(.30, .32, .38) + vec3(2.1, 1.5, .95) * sunAt(vW), vec3(.115, .095, .15), eve);
+  vR = fract(iB.w); vH = uv.y; vSh = shMat * w; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+/** The petals that show the way to the next place. */
+export const guideV = /* glsl */ `
+attribute vec4 iA, iB; uniform float eve; uniform mat4 shMat; varying vec3 vL, vW; varying float vR; centroid varying float vH; varying vec4 vSh; ${EUL}
+void main() {
+  float near = smoothstep(.7, 1.9, distance(cameraPosition, (modelMatrix * vec4(iA.xyz, 1.)).xyz)); // none right at the lens
+  vec3 p = eul(iB.xyz) * (position * iA.w * near) + iA.xyz; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vL = vec3(1.7, 1.45, 1.25) * mix(1., .42, eve); vR = fract(iB.w); vH = uv.y; vSh = shMat * w; gl_Position = projectionMatrix * viewMatrix * w; }`;
+
+/** Blossom and bamboo sprays: small pictures that face the camera. */
+export const cardV = /* glsl */ `
+attribute vec4 iA, iB; attribute vec3 iC, iD; uniform float time, sway, half_, row, rows, spin, eve; uniform vec2 shift; varying vec2 vUv; varying vec3 vL; varying float vR;
+void main() {
+  vec3 c = iA.xyz + vec3(cos(iB.z) * shift.x, sin(iB.z) * shift.x, shift.y) * iA.w; vR = fract(iB.w); float r = (vR - .5) * spin, id = mod(floor(iB.w), 4.);
+  c.xy += vec2(.8, -.6) * (sin(time * 1.1 + dot(iA.xyz, vec3(1.1, .7, .5))) + .6 * sin(time * .55 + dot(iA.xy, vec2(.33, -.24)))) * sway * smoothstep(1., 4., iA.z);
+  vec4 v = viewMatrix * modelMatrix * vec4(c, 1.);
+  float near = smoothstep(.45, 1.5, -v.z); // out of the way of the lens
+  vec2 q = position.xy; if (fract(vR * 9.7) > .5) q.x = -q.x;
+  v.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * half_ * iA.w * 1.06 * near;
+  vUv = vec2((id + uv.x) * .25, (rows - 1. - row + uv.y) / rows); vL = mix(iC, iD, eve); gl_Position = projectionMatrix * v;
+}`;
+export const cardF = /* glsl */ `
+uniform sampler2D map; uniform float gain, clip; uniform vec2 texels; uniform vec3 tintA, tintB; varying vec2 vUv; varying vec3 vL; varying float vR;
+void main() {
+  vec2 q = vUv * texels; float l = min(.5 * log2(max(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))), 1e-6)), 2.6);
+  vec4 t = textureLod(map, vUv, max(l - .6, 0.)); float a = smoothstep(.28, .62, t.a);
+  if (a < (clip > .5 ? .5 : .03)) discard;
+  gl_FragColor = vec4(pow(max(t.rgb, vec3(0.)), vec3(2.2)) * mix(tintA, tintB, fract(vR * 5.7)) * vL * gain, a);
+}`;
+
+export const lilyV = `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+export const lilyF = `uniform float gain, eve; varying vec3 vP; ${NOISE} void main() { float n = vn(vP.xy * 3.1), m = vn(vP.xy * 40.); gl_FragColor = vec4(mix(vec3(.028, .070, .014), vec3(.110, .170, .036), n * .7 + m * .3) * gain * mix(1., .30, eve), 1.); }`;
+export const koiV = `attribute vec4 color; uniform float time, ph; varying vec3 vC; void main() { vC = color.rgb; vec3 p = position; float k = clamp(.35 - p.x * 1.4, 0., 1.); p.y += sin(p.x * 8. + time * 4.2 + ph) * .030 * k; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`;
+export const koiF = `uniform float gain, eve; varying vec3 vC; void main() { gl_FragColor = vec4(pow(max(vC, vec3(0.)), vec3(2.2)) * gain * mix(vec3(.92, 1., .95), vec3(.20, .12, .09), eve), 1.); }`;
+
+export const waterV = `varying vec3 vW; varying vec2 vB; void main() { vB = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const waterF = /* glsl */ `
+uniform sampler2D refl; uniform vec2 res; uniform float time, eve; uniform vec4 drops[4]; varying vec3 vW; varying vec2 vB; ${NOISE}
+vec2 wave(vec2 p, vec2 d, float f, float s, float a) { return d * cos(dot(p, d) * f + time * s) * a; }
+vec2 ring(vec2 p, vec2 c, float t, float k) { vec2 q = p - c; float r = length(q) + 1e-4, e = (1. - smoothstep(t * .42 - .25, t * .42, r)) * exp(-t * .45) * exp(-r * .7); return q / r * sin(r * 26. - t * 11.) * .09 * e * k; }
+// inside the boat it is dry (the lines of its hull, as it was built in Blender)
+uniform mat4 hull;
+bool dry() {
+  vec3 q = (hull * vec4(vB, -.10, 1.)).xyz; float u = q.x / 2.95 + .5; if (u < 0. || u > 1.) return false;
+  float a = max(0., 1. - u / .60), b = max(0., (u - .6) / .4), h = .455 * (1. - pow(a, 2.3)) * (1. - .17 * b * b) + .030;
+  float top = .335 + .235 * pow(max(0., 1. - u / .50), 2.) + .07 * b * b, low = .235 * pow(max(0., 1. - u / .34), 2.2) + .03 * pow(max(0., (u - .7) / .3), 2.);
+  float k = clamp((q.z - low) / ((top - low) * .5), 0., 1.);
+  return q.z > low && abs(q.y) < mix(h * .70, h * .856 + .012, k) - .010;
+}
+void main() {
+  if (dry()) discard;
+  float patchy = .35 + .9 * vn(vB * .55 + time * .05);
+  vec2 g = wave(vB, vec2(.96, .28), 9.3, 1.1, .0035) + wave(vB, vec2(-.42, .91), 14.9, 1.4, .0055) + wave(vB, vec2(.31, -.95), 23., 2.1, .0070) + wave(vB, vec2(-.18, -.98), 36., 2.6, .0070) + wave(vB, vec2(.7, .71), 51., 3.3, .0050);
+  g += (vec2(vn(vB * 14. + time * .6), vn(vB * 14. + 7.3 - time * .5)) - .5) * vec2(.010, .022); g *= patchy;
+  g += ring(vB, vec2(-.6, -2.2), mod(time, 7.), 1.) + ring(vB, vec2(1.3, .3), mod(time + 2.6, 7.), 1.) + ring(vB, vec2(-2.6, .6), mod(time + 4.8, 7.), 1.);
+  for (int i = 0; i < 4; i++) if (drops[i].w > 0.) g += ring(vB, drops[i].xy, time - drops[i].z, drops[i].w);
+  vec3 E = cameraPosition - vW; float dist = length(E); E /= dist; vec3 N = normalize(vec3(g.x, 1., -g.y));
+  float F = min(1., (.02 + .98 * pow(1. - max(dot(N, E), 0.), 5.)) * 1.6);
+  vec2 o = gl_FragCoord.xy / res + vec2(g.x * .55, g.y * 1.35) * min(1., 6. / dist); vec3 R = vec3(0.); float j = hash(gl_FragCoord.xy) - .5;
+  for (int i = 0; i < 6; i++) { float q = (float(i) - 2.5 + j) / 3.; R += texture2D(refl, clamp(o + vec2((mod(float(i), 2.) * 2. - 1.) * (1. - abs(q) * .45) * .0042, q * .017), .001, .999)).rgb; }
+  R /= 6.; R *= 1. + .55 * smoothstep(.25, 1.1, max(R.r, R.g)); float k = .66;
+  gl_FragColor = vec4(R * F + mix(vec3(.0105, .0135, .011), vec3(.0024, .0030, .0052), eve) * (1. - F) * k, F + (1. - F) * k);
+}`;
+
+/** The woods and hills. They stand on a ring thirty metres off, so that they shift as he walks. */
+export const domeV = `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = p.xyww; gl_Position.z = p.w * .99999; }`;
+export const domeF = /* glsl */ `
+uniform sampler2D map, eveMap; uniform float M, eveM, eve, time; varying vec3 vD; const vec3 P0 = vec3(.4, 1.9, 1.4);
+float h3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float stars(vec3 d) {
+  vec3 q = d * 150., i = floor(q), f = fract(q) - .5; float r = h3(i); if (r < .9905) return 0.;
+  vec3 o = (vec3(h3(i + 3.1), h3(i + 7.7), h3(i + 11.3)) - .5) * .6; float b = h3(i + 5.9);
+  return smoothstep(.17, .0, length(f - o)) * (.25 + .75 * b * b) * (.8 + .2 * sin(time * (1. + 3. * b) + r * 4000.));
+}
+// the evening sky as it was lit in Blender: a warm glow where the sun went down, indigo above
+vec3 dusk(vec3 d) {
+  float h = max(d.y, 0.), s = max((dot(d.xz, vec2(-.76604, -.64279)) / sqrt(dot(d.xz, d.xz) + 1e-6) + .35) / 1.35, 0.);
+  vec3 c = mix(vec3(.085, .135, .30), vec3(.010, .024, .088), sqrt(h));
+  c = 1.3 * (c + pow(s, 2.6) * exp(-7.5 * h) * vec3(1., .34, .10) + .55 * pow(s, 1.3) * exp(-3.2 * h) * vec3(.52, .19, .27));
+  return c * (1. - vec3(.424, .267, .304) * exp(-vec3(27.34, 16.79, 19.2) * h * h)); // haze towards the horizon
+}
+void main() {
+  vec3 d = normalize(vD); vec2 o = cameraPosition.xz - P0.xz; float a = max(dot(d.xz, d.xz), 1e-5), b = dot(o, d.xz), c = dot(o, o) - 900.;
+  float t = min((-b + sqrt(max(b * b - a * c, 0.))) / a, 400.); vec3 x = normalize(cameraPosition + d * t - P0);
+  vec2 u = vec2(atan(x.x, -x.z) / 6.2831853 + .5, (degrees(asin(clamp(x.y, -1., 1.))) + 14.) / 64.);
+  u.y = clamp(u.y, .16, .998); // lower than this lies the garden itself, which isn't in the picture
+  vec3 col = pow(textureLod(map, u, 0.).rgb, vec3(2.6)) * M;
+  if (eve > .001) {
+    // the picture holds the hills; the sky is marked in it by being too bright
+    vec3 e = pow(textureLod(eveMap, u, 0.).rgb, vec3(2.6)) * eveM, s = dusk(x); float sky = smoothstep(1., 1.16, dot(e, vec3(.33)) / dot(s, vec3(.33)));
+    col = mix(col, mix(min(e, s), s, sky) + vec3(.62, .66, .80) * stars(d) * sky * smoothstep(.06, .42, d.y), eve);
+  }
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+export const smokeV = `attribute float seed; uniform vec3 org; uniform float time; varying vec2 vP; varying float vA; void main() { float l = fract(seed + time * .04), s = .16 + l * .85; vec3 c = org + vec3(l * 1.5 + .18 * sin(l * 7. + seed * 20.), .1 * sin(l * 5. + seed * 9.), l * 2.7); vec4 v = viewMatrix * modelMatrix * vec4(c, 1.); v.xy += position.xy * s; vP = position.xy; vA = smoothstep(0., .15, l) * pow(1. - l, 1.4); gl_Position = projectionMatrix * v; }`;
+export const smokeF = `uniform float eve; varying vec2 vP; varying float vA; void main() { float r = dot(vP, vP); gl_FragColor = vec4(mix(vec3(.62, .55, .47), vec3(.17, .13, .15), eve), max(0., 1. - r) * max(0., 1. - r) * .085 * vA); }`;
+
+/** His name behind the house: a dark shape that the haze takes in. */
+export const nameV = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+export const nameF = `uniform sampler2D map; uniform float show, eve; varying vec2 vUv; void main() { float a = texture2D(map, vUv).r * show; if (a < .01) discard; gl_FragColor = vec4(mix(vec3(.05, .03, .025), vec3(1.25, .98, .70), eve), a); }`;
+
+// ---- from the drawn scene to the picture on screen
+export const fsV = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+export const copyF = `uniform sampler2D t; varying vec2 vUv; void main() { gl_FragColor = texture2D(t, vUv); }`;
+
+/** Sunlit haze: walks along the line of sight and gathers the light on the way. */
+export const fogF = /* glsl */ `
+precision highp sampler3D; uniform sampler2D tD; uniform mat4 inv; uniform vec3 cam, amb, sun, visA, visB; uniform sampler3D vis; uniform float frame, more, eve; varying vec2 vUv;
+const vec3 SUN = vec3(-.68850, .57773, .43837);
+float hg(float c, float g) { return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
+void main() {
+  float z = texture2D(tD, vUv).x; vec4 h = inv * vec4(vec3(vUv, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - cam; float L = min(length(r), 26.); r = normalize(r);
+  vec3 o = vec3(cam.x, -cam.z, cam.y), d = vec3(r.x, -r.z, r.y);
+  float ct = dot(d, SUN), p0 = hg(ct, .62), p1 = hg(ct, .72), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * frame, vec2(.06711056, .00583715)))), dt = L / 26., T = 1.; vec3 S = vec3(0.);
+  for (int i = 0; i < 26; i++) {
+    vec3 p = o + d * (float(i) + j) * dt; float v = texture(vis, (p - visA) / (visB - visA)).r;
+    vec3 q = abs(p - vec3(-1.6, .4, 2.6)) - vec3(7.0, 5.4, 2.6); float box = 1. - smoothstep(-1.4, .6, max(q.x, max(q.y, q.z)));
+    float s0 = p.z < 15. ? .008 * more : 0., s1 = .016 * box * more, s = s0 + s1 + 1e-6;
+    vec3 l = sun * (1. - eve) * v * (s0 * p0 * vec3(1., .97, .93) + s1 * p1 * vec3(1., .95, .88)) + mix(amb, vec3(.075, .052, .095), eve) * s; float e = exp(-s * dt); S += T * l * (1. - e) / s; T *= e;
+  }
+  gl_FragColor = vec4(S, T);
+}`;
+export const combineF = /* glsl */ `
+uniform sampler2D tS, tF, tD; uniform vec2 fpx; uniform float near, far; varying vec2 vUv;
+float lz(vec2 u) { float z = texture2D(tD, u).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+void main() {
+  float z0 = lz(vUv); vec2 b = (floor(vUv / fpx - .5) + .5) * fpx; vec4 s = vec4(0.); float w = 0.;
+  for (int y = -1; y < 3; y++) for (int x = -1; x < 3; x++) { vec2 u = b + vec2(float(x), float(y)) * fpx; float k = exp(-abs(lz(u) - z0) * 9. / z0) + 1e-4; s += texture2D(tF, u) * k; w += k; }
+  s /= w; gl_FragColor = vec4(min(texture2D(tS, vUv).rgb, vec3(40.)) * s.a + s.rgb, 1.);
+}`;
+export const downF = `uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 vUv; vec3 g(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; if (first > .5) { float l = max(c.r, max(c.g, c.b)); c *= max(0., min(l, 12.) - 1.) / max(l, 1e-4); } return c; } void main() { gl_FragColor = vec4((g(vec2(-1, -1)) + g(vec2(1, -1)) + g(vec2(-1, 1)) + g(vec2(1, 1))) * .25, 1.); }`;
+export const upF = `uniform sampler2D a, b; uniform vec2 px; varying vec2 vUv; void main() { vec3 s = texture2D(b, vUv).rgb * 4.; s += (texture2D(b, vUv + vec2(px.x, 0.)).rgb + texture2D(b, vUv - vec2(px.x, 0.)).rgb + texture2D(b, vUv + vec2(0., px.y)).rgb + texture2D(b, vUv - vec2(0., px.y)).rgb) * 2.; s += texture2D(b, vUv + px).rgb + texture2D(b, vUv - px).rgb + texture2D(b, vUv + vec2(px.x, -px.y)).rgb + texture2D(b, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(texture2D(a, vUv).rgb + s / 16., 1.); }`;
+
+/** Out of focus: everything not at his distance softens, for the start, the book and photos. */
+export const blurF = /* glsl */ `
+uniform sampler2D t, tD; uniform vec2 px; uniform float near, far, focus, wide, all; varying vec2 vUv;
+float lz(vec2 u) { float z = texture2D(tD, u).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+float coc(vec2 u) { float z = lz(u); return max(all, clamp(abs(z - focus) / z * 1.15 - .06, 0., 1.) * wide); }
+void main() {
+  float c0 = coc(vUv), z0 = lz(vUv); vec3 s = texture2D(t, vUv).rgb; float w = 1., a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283;
+  for (int i = 0; i < 40; i++) { float r = sqrt((float(i) + .5) / 40.), g = a + float(i) * 2.39996; vec2 u = vUv + vec2(cos(g), sin(g)) * r * max(c0, .0) * px; float c = coc(u), k = lz(u) < z0 - .3 ? smoothstep(r * c0 - 2., r * c0 + 1., c) : 1.; vec3 q = texture2D(t, u).rgb; k *= 1. + min(dot(q, vec3(.33)), 4.) * .35; s += q * k; w += k; }
+  gl_FragColor = vec4(s / w, 1.);
+}`;
+
+/** The film look: glow, darker corners, and Blender's colours from a table. */
+export const outF = /* glsl */ `
+precision highp sampler3D; uniform sampler2D t, bl; uniform sampler3D lut; uniform float frame, vig, asp, dim, warm, glow; varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(t, vUv).rgb + texture2D(bl, vUv).rgb * glow; vec2 q = (vUv - .5) * 2.; q.x *= min(1., asp / 1.7778);
+  c *= mix(vig, 1., 1. - smoothstep(.52, 1.42, length(q / vec2(.98, .92)))); c = mix(c, dot(c, vec3(.3, .55, .15)) * vec3(1.35, .95, .62), warm) * dim;
+  vec3 x = clamp((log2(max(c, vec3(1e-6))) + 10.) / 16., 0., 1.), o = texture(lut, (x * 39. + .5) / 40.).rgb;
+  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + frame * 3.1, vec2(.06711056, .00583715)))); gl_FragColor = vec4(o + (n - .5) / 255., 1.);
+}`;
+
+/** Paper lanterns for the evening: afloat on the pond and along the paths. */
+export const lampV = /* glsl */ `
+attribute vec4 color; attribute vec4 iA; attribute vec3 iB; uniform float time, lit;
+varying vec3 vC, vW, vN, vP; varying float vGl, vOn;
+void main() {
+  // one after the other: iB.x says when, iB.y how it lies on the water, iB.z which way it is turned
+  float on = smoothstep(iB.x * .5 + .36, iB.x * .5 + .48, lit), a = iB.z + iB.y * .35 * sin(time * .13 + iB.x * 40.); mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a));
+  vec3 p = position * iA.w * mix(.35, 1., on); vP = position; p.xy = r * p.xy; vN = vec3(r * normal.xy, normal.z);
+  vec2 d = vec2(sin(time * .11 + iB.x * 31.), cos(time * .083 + iB.x * 57.)) * .13 * iB.y;
+  vec3 w = iA.xyz + p + vec3(d, iB.y * .012 * sin(time * 1.1 + iB.x * 20.));
+  vW = vec3(w.x, w.z, -w.y); vC = color.rgb; vOn = on; vGl = color.a * on * (.90 + .10 * sin(time * 7. + iB.x * 90.) * sin(time * 3.1 + iB.x * 50.));
+  gl_Position = on < .004 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(vW, 1.);
+}`;
+export const lampF = /* glsl */ `
+uniform float clip; varying vec3 vC, vW, vN, vP; varying float vGl, vOn;
+void main() {
+  if (clip > .5 && vW.y < -.1) discard;
+  // the flame stands low inside: the paper is brightest beside it and turns orange further up
+  float h = clamp(vP.z / .30, 0., 1.), k = exp(-pow((h - .34) * 2.1, 2.)); vec3 paper = mix(vec3(1., .27, .045), vec3(1., .50, .15), k) * (1. + 3.9 * k);
+  float up = .5 + .5 * normalize(vN).z; gl_FragColor = vec4(mix(vC * mix(vec3(.10, .07, .06), vec3(.10, .11, .19), up), paper, vGl), 1.);
+}`;
+
+/** Fireflies: they drift, and each glows only now and then. */
+export const flyV = /* glsl */ `
+attribute vec4 iA; uniform float time, eve; varying vec2 vP; varying float vA;
+void main() {
+  float s = iA.w * 6.283, t = time * (.10 + .06 * iA.w);
+  vec3 c = iA.xyz + vec3(sin(t * 1.7 + s) + .5 * sin(t * 4.1 + s * 3.), cos(t * 1.3 + s * 2.) + .5 * cos(t * 3.7 + s), .35 * sin(t * 2.3 + s * 5.)) * vec3(.75, .75, .6);
+  vec4 v = viewMatrix * modelMatrix * vec4(c, 1.); vP = position.xy; float b = sin(time * (.55 + .4 * iA.w) + s * 7.);
+  vA = smoothstep(.35, .95, b) * smoothstep(.72, 1., eve) * smoothstep(.5, 1.4, -v.z); v.xy += position.xy * .034; gl_Position = projectionMatrix * v;
+}`;
+export const flyF = /* glsl */ `
+varying vec2 vP; varying float vA; void main() { float r = dot(vP, vP); if (r > 1. || vA < .003) discard; float k = exp(-r * 7.); gl_FragColor = vec4(vec3(1., .86, .30) * k * 5. * vA, 1.); }`;

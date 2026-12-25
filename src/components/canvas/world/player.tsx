@@ -85,43 +85,39 @@ const shown = { value: 1 };
 const shadowDepth = new MeshDepthMaterial();
 makeDissolving(shadowDepth, shown);
 
-// The clips are in place. Their ground speeds, measured from the planted feet,
-// set playback speed, so the feet don't slide at any pace.
+// The clips are his own, made by scripts/moves, and in place. Their ground
+// speeds set playback speed, so the feet don't slide at any pace. All loops
+// start on the same foot, so a change of pace keeps the step.
 const GAITS = {
-  walk: { clip: "frank_walk_remap", groundSpeed: 1.8, speed: 1.8 },
-  run: { clip: "frank_unequip_run_remap", groundSpeed: 4.85, speed: 4.85 },
-  sprint: {
-    clip: "frank_unequip_run_faster_remap",
-    groundSpeed: 8.36,
-    speed: 7,
-  },
+  walk: { clip: "walk", groundSpeed: 1.8, speed: 1.8 },
+  run: { clip: "run", groundSpeed: 4.85, speed: 4.85 },
+  sprint: { clip: "sprint", groundSpeed: 7, speed: 7 },
 } as const;
 type Gait = keyof typeof GAITS;
 // The same paces with the sword out.
 const DRAWN_GAITS: Record<Gait, { clip: string; groundSpeed: number }> = {
   walk: { clip: DRAWN.walk, groundSpeed: 1.8 },
-  run: { clip: DRAWN.run, groundSpeed: DRAWN.runGround },
-  sprint: { clip: DRAWN.sprint, groundSpeed: DRAWN.runGround },
+  run: { clip: DRAWN.run, groundSpeed: 4.85 },
+  sprint: { clip: DRAWN.sprint, groundSpeed: 7 },
 };
-const IDLE = "frank_unequip_idle_remap";
-const SHEATHE = "frank_unequip_remap";
+const IDLE = "stand";
+const SHEATHE = "sheathe";
 // The sheathe waits paused with the blade a hand's length from home, so the
-// cut reveals it seating (the swap is at 1.85 s) a moment after the click.
-const SHEATHE_FROM = 1.55;
-const SHEATHE_SWAP = 1.85;
-// Frank's jump crouches, leaves the ground at 0.133 s, lands at 0.65 s and
-// settles by 0.77 s. Starting at the takeoff skips the crouch, and the launch
+// cut reveals it seating (the swap is at 1.955 s) a moment after the click.
+const SHEATHE_FROM = 1.74;
+const SHEATHE_SWAP = 1.955;
+// The jump crouches, leaves the ground at 0.133 s, lands at 0.65 s and
+// settles by 0.85 s. Starting at the takeoff skips the crouch, and the launch
 // speed gives exactly that half second of air.
 const JUMP = {
-  clip: "frank_jump_zeroheight_remap",
+  clip: "jump",
   takeoff: 0.133,
   tuck: 0.42,
   land: 0.65,
-  settle: 0.77,
+  settle: 0.85,
 };
-// Mixamo's wave, from the arm leaving his side to its return (the clip idles
-// 0.4 s before and 1.4 s after). It waves three times, with the right hand.
-const WAVE = { clip: "mixamo_waving_remap", from: 0.35, to: 3.35, speed: 1.1 };
+// The wave, from the arm leaving his side to its return, with the right hand.
+const WAVE = { clip: "wave", from: 0.05, to: 2.9, speed: 1.1 };
 // Turning to say hello is unhurried, next to a swing's snap. He ends up to
 // this far (radians) off the camera toward the sun, so his face catches it.
 const GREET_TURN = 6;
@@ -1065,11 +1061,12 @@ function strike(
 }
 
 const footPoint = new Vector3();
-// The ankle stands 0.18 m above his feet when planted and swings to about
-// 0.75 m in a run (measured in the browser). It counts as planted below
-// LIFT_DOWN and lifted above LIFT_UP; the gap keeps one footfall to one sound.
-const LIFT_DOWN = 0.225;
-const LIFT_UP = 0.32;
+// The ankle stands 0.145 m above his feet when planted and swings to 0.31 m
+// in a walk and 0.55 m in a run (measured from the clips). It counts as
+// planted below LIFT_DOWN and lifted above LIFT_UP; the gap keeps one footfall
+// to one sound.
+const LIFT_DOWN = 0.195;
+const LIFT_UP = 0.26;
 
 /** Footsteps as the feet come down, by surface; a landing, and the coat. */
 function listenToFeet(anim: Animation, motion: Motion, speed: number) {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { CharacterSheet } from "@/components/about/character-sheet";
+import { AboutArticle } from "@/components/site/about-article";
 import { PageOverlay } from "@/components/layout/page-overlay";
 import { getProfile } from "@/lib/content";
 
@@ -22,7 +22,7 @@ export default async function AboutOverlayPage() {
       documentTitle={`About | ${profile.name}`}
       href="/about"
     >
-      <CharacterSheet profile={profile} level={2} />
+      <AboutArticle profile={profile} level={2} />
     </PageOverlay>
   );
 }

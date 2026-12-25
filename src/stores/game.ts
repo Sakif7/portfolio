@@ -69,6 +69,8 @@ export interface MilestoneMark {
 }
 
 interface GameState {
+  /** Someone asked for the world; until then none of it is downloaded. */
+  wanted: boolean;
   phase: GamePhase;
   /** Share of the first scene loaded, 0 to 1, from real bytes. */
   progress: number;
@@ -90,6 +92,7 @@ interface GameState {
   notices: Record<Board, Notice[]>;
   /** The milestones up the road, oldest first, also from the HUD. */
   milestones: MilestoneMark[];
+  want: () => void;
   setPhase: (phase: GamePhase) => void;
   setProgress: (progress: number) => void;
   setNoWorld: (reason: NoWorldReason) => void;
@@ -107,6 +110,7 @@ interface GameState {
 }
 
 export const useGame = create<GameState>()((set) => ({
+  wanted: false,
   phase: "loading",
   progress: 0,
   noWorld: null,
@@ -120,6 +124,7 @@ export const useGame = create<GameState>()((set) => ({
   visit: null,
   notices: { quest: [] },
   milestones: [],
+  want: () => set({ wanted: true }),
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
   setNoWorld: (noWorld) => set({ noWorld }),

@@ -83,6 +83,16 @@ export const getCaseStudies = cache(async (): Promise<Project[]> =>
   projects.filter((p) => p.caseStudy),
 );
 
+/** The write-up after this one, round to the first; none if it's the only one. */
+export const getNextCaseStudy = cache(
+  async (slug: string): Promise<Project | undefined> => {
+    const studies = await getCaseStudies();
+    const i = studies.findIndex((p) => p.slug === slug);
+    const next = studies[(i + 1) % studies.length];
+    return next?.slug === slug ? undefined : next;
+  },
+);
+
 /** What signs and Sakif say in the world, by who's speaking. */
 export const getDialogues = cache(
   async (): Promise<Record<DialogueId, Dialogue>> => dialogues,

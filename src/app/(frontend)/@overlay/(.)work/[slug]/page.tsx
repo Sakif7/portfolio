@@ -4,7 +4,12 @@ import { notFound } from "next/navigation";
 import { CaseStudyArticle } from "@/components/work/case-study";
 import { PageOverlay } from "@/components/layout/page-overlay";
 import { caseStudyMetadata } from "@/lib/case-study-metadata";
-import { getCaseStudies, getProfile, getProject } from "@/lib/content";
+import {
+  getCaseStudies,
+  getNextCaseStudy,
+  getProfile,
+  getProject,
+} from "@/lib/content";
 
 export const dynamicParams = false;
 
@@ -32,9 +37,10 @@ export default async function CaseStudyOverlayPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [project, profile] = await Promise.all([
+  const [project, profile, next] = await Promise.all([
     getProject(slug),
     getProfile(),
+    getNextCaseStudy(slug),
   ]);
   if (!project?.caseStudy) notFound();
 
@@ -45,7 +51,7 @@ export default async function CaseStudyOverlayPage({
       documentTitle={`${project.title} | ${profile.name}`}
       href={`/work/${project.slug}`}
     >
-      <CaseStudyArticle project={project} level={2} />
+      <CaseStudyArticle project={project} level={2} next={next} />
     </PageOverlay>
   );
 }

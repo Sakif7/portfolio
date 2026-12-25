@@ -1,0 +1,180 @@
+import Image from "next/image";
+
+import type { Profile } from "@/lib/content";
+
+import { EnterGarden } from "./enter-garden";
+import { SiteLink } from "./site-link";
+
+/**
+ * The front's day side: his photograph in ice grey, and who he is at work.
+ * Both sides carry the whole name in the same place, so the cut runs through
+ * it and each half takes its side's colour. What stands under the far half is
+ * for whoever pulls the cut that way.
+ */
+export function FrontDay({ profile }: { profile: Profile }) {
+  const [first, last] = profile.name.split(" ");
+  return (
+    <>
+      <Image
+        src="/images/site/front-day.webp"
+        alt={profile.portrait.alt}
+        fill
+        priority
+        quality={90}
+        sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
+        className="object-cover object-[50%_40%] tall:hidden"
+      />
+      <Image
+        src="/images/site/front-day-tall.webp"
+        alt={profile.portrait.alt}
+        fill
+        priority
+        quality={90}
+        sizes="(max-aspect-ratio: 1/1) 100vw, 1px"
+        className="not-tall:hidden object-cover"
+      />
+      <FrontCopy
+        // One heading for the page, though each word stands at its own side.
+        name={
+          <h1 className="contents">
+            <span className="front-first text-front tall:text-[clamp(4.25rem,19vw,11rem)]">
+              {first}
+            </span>{" "}
+            <span className="front-last text-front tall:text-[clamp(4.25rem,19vw,11rem)]">
+              {last}
+            </span>
+          </h1>
+        }
+        first={
+          <>
+            <p>{profile.role}. Founder of Zenhcare and CTO at Spiber Med.</p>
+            <SiteLink href="#zenhcare" className="act mt-3">
+              See the work
+            </SiteLink>
+          </>
+        }
+        last={
+          <>
+            <p>
+              Based in {profile.location}. {profile.availability}
+            </p>
+            <SiteLink href="/contact" className="act mt-3">
+              Get in touch
+            </SiteLink>
+          </>
+        }
+      />
+    </>
+  );
+}
+
+/**
+ * The front's night side: the one he plays as, sitting the way he sits in the
+ * photograph, reading a blade where he reads his phone. Three pictures of the
+ * same moment, one for each light, added together: his own, the daylight that
+ * falls on him across the cut, and the red. The stage dims the last two as
+ * the cut moves.
+ */
+export function FrontNight({ profile }: { profile: Profile }) {
+  const [first, last] = profile.name.split(" ");
+  const light =
+    "object-cover object-[50%_40%] mix-blend-plus-lighter tall:hidden";
+  return (
+    <>
+      <div className="absolute inset-0 isolate">
+        <Image
+          src="/images/site/front-night.webp"
+          alt="The same pose as a game character: spiked hair, glasses, a red and black coat and a metal arm, with a sword across his palm"
+          fill
+          priority
+          quality={90}
+          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
+          className="object-cover object-[50%_40%] tall:hidden"
+        />
+        <Image
+          data-light="day"
+          src="/images/site/front-night-day.webp"
+          alt=""
+          fill
+          priority
+          quality={90}
+          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
+          className={light}
+          style={{ opacity: 0.82 }}
+        />
+        <Image
+          data-light="red"
+          src="/images/site/front-night-red.webp"
+          alt=""
+          fill
+          priority
+          quality={90}
+          sizes="(max-aspect-ratio: 1/1) 1px, 100vw"
+          className={light}
+          style={{ opacity: 0.71 }}
+        />
+        <Image
+          src="/images/site/front-night-tall.webp"
+          alt=""
+          fill
+          priority
+          quality={90}
+          sizes="(max-aspect-ratio: 1/1) 100vw, 1px"
+          className="not-tall:hidden object-cover"
+        />
+      </div>
+      <FrontCopy
+        name={
+          // The heading is on the day side; this is the cut going through it.
+          <div aria-hidden className="contents">
+            <span className="front-first text-front tall:text-[clamp(4.25rem,19vw,11rem)]">
+              {first}
+            </span>
+            <span className="front-last text-front tall:text-[clamp(4.25rem,19vw,11rem)]">
+              {last}
+            </span>
+          </div>
+        }
+        first={
+          <>
+            <p>
+              The other me. Blades, a robot and a house by a pond, all made in
+              Blender.
+            </p>
+            <SiteLink href="/3d" className="act mt-3">
+              See the models
+            </SiteLink>
+          </>
+        }
+        last={
+          <>
+            <p>After work I make games and model in Blender.</p>
+            <EnterGarden className="act mt-3" />
+          </>
+        }
+      />
+    </>
+  );
+}
+
+function FrontCopy({
+  name,
+  first,
+  last,
+}: {
+  name: React.ReactNode;
+  first: React.ReactNode;
+  last: React.ReactNode;
+}) {
+  return (
+    <div className="front-copy px-page">
+      {name}
+      <div className="front-first-copy text-say tall:text-[clamp(0.9375rem,2.6vw,1.5rem)]">
+        {first}
+      </div>
+      <div className="front-last-copy text-say tall:text-[clamp(0.9375rem,2.6vw,1.5rem)]">
+        {last}
+      </div>
+    </div>
+  );
+}

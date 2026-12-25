@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 
-import { CharacterSheet } from "@/components/about/character-sheet";
-import { SiteHeader } from "@/components/layout/site-header";
-import { EnterWorldLink } from "@/components/work/enter-world-link";
+import { AboutArticle } from "@/components/site/about-article";
+import { Header } from "@/components/site/header";
 import { getProfile } from "@/lib/content";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,16 +23,8 @@ export default async function AboutPage() {
   const profile = await getProfile();
   return (
     <>
-      <SiteHeader />
-      <div className="bg-deep px-page">
-        <div className="mx-auto max-w-content pt-28 pb-section md:pt-40">
-          <CharacterSheet
-            profile={profile}
-            level={1}
-            footer={<EnterWorldLink />}
-          />
-        </div>
-      </div>
+      <Header />
+      <AboutArticle profile={profile} level={1} />
     </>
   );
 }

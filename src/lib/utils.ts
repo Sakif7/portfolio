@@ -6,12 +6,26 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["display", "title", "heading", "lead", "body", "meta"],
+      text: [
+        "display",
+        "title",
+        "heading",
+        "lead",
+        "body",
+        "meta",
+        "front",
+        "name",
+        "statement",
+        "large",
+        "say",
+        "plain",
+        "small",
+      ],
       spacing: ["page", "gutter", "section"],
       container: ["content"],
       radius: ["control"],
       ease: ["out-expo", "in-out-quart"],
-      font: ["display"],
+      font: ["display", "site"],
     },
   },
 });

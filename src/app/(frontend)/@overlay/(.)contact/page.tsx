@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ContactSheet } from "@/components/contact/contact-sheet";
+import { ContactScene } from "@/components/site/contact-scene";
 import { PageOverlay } from "@/components/layout/page-overlay";
 import { getProfile } from "@/lib/content";
 
@@ -25,7 +25,7 @@ export default async function ContactOverlayPage() {
       documentTitle={`Contact | ${profile.name}`}
       href="/contact"
     >
-      <ContactSheet profile={profile} level={2} />
+      <ContactScene profile={profile} level={2} />
     </PageOverlay>
   );
 }

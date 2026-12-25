@@ -1,0 +1,1333 @@
+/*
+ * The 2D site: two sides and one red cut (Sakif, 2026-12-25). The day side is
+ * ice grey, his work; the night side is obsidian, his games and 3D. Racing red
+ * is the cut and the line under an action, nothing else. The warm colours in
+ * globals.css belong to the first island and its interface.
+ */
+/* Taller than wide, or narrow: the front stands its two halves one over the
+   other, and the cut is steeper. */
+@custom-variant tall {
+  @media (max-width: 47.99rem), (max-aspect-ratio: 1/1) {
+    @slot;
+  }
+}
+
+@layer components {
+  .site {
+    --slant: 0.445; /* how far the cut leans: this much across for one down */
+    --lean: 23.99deg; /* the same, as an angle */
+    font-family: var(--font-site);
+    font-weight: 450;
+    background-color: var(--color-obsidian);
+  }
+
+  @media (max-width: 47.99rem), (max-aspect-ratio: 1/1) {
+    .site {
+      --slant: 0.333;
+      --lean: 18.42deg;
+    }
+  }
+
+  .day {
+    --ground: var(--color-ice);
+    --fore: var(--color-obsidian);
+    --soft: #434c55; /* 6.7:1 on ice */
+    --rule: #aab5bf;
+    background-color: var(--ground);
+    color: var(--fore);
+  }
+
+  .night {
+    --ground: var(--color-obsidian);
+    --fore: var(--color-ice);
+    --soft: #a3aeb9; /* 9:1 on obsidian */
+    --rule: #2c3238;
+    background-color: var(--ground);
+    color: var(--fore);
+  }
+
+  .site ::selection {
+    background-color: var(--color-racing);
+    color: #fff;
+  }
+
+  .site :focus-visible {
+    outline: 2px solid var(--fore, var(--color-ice));
+    outline-offset: 4px;
+  }
+
+  /*
+   * The cut. A window onto the night side is the night side itself, clipped
+   * along the cut; the line lies on the edge. --x0 is where the cut rests
+   * before the script takes over (see cut.ts).
+   */
+  .cut-window {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(
+      calc(var(--x0) + var(--slant) * 50cqh) 0,
+      300% 0,
+      300% 100%,
+      calc(var(--x0) - var(--slant) * 50cqh) 100%
+    );
+    will-change: clip-path;
+  }
+
+  .cut-line {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    transform-origin: 0 50%;
+    transform: translate3d(var(--x0), 0, 0) skewX(calc(var(--lean) * -1));
+    will-change: transform;
+  }
+
+  .cut-line {
+    width: 4px;
+    margin-left: -2px;
+    background-color: var(--color-racing);
+    pointer-events: none;
+  }
+
+  /* Pictures on the day side: the photograph or the screen, in ice grey. */
+  .iced {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+
+    & img {
+      filter: grayscale(1) contrast(1.04);
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-ice);
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+  }
+
+  /* An action: the word with the cut's red under it. The line leaves to the
+     right and comes back from the left. */
+  .act {
+    display: inline-block;
+    font-weight: 700;
+    padding-block: 0.3em;
+    background: linear-gradient(var(--color-racing), var(--color-racing))
+      no-repeat 0 100% / 100% 2px;
+    transition: none;
+
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      &:hover {
+        animation: act-line 0.6s var(--ease-in-out-quart);
+      }
+    }
+  }
+
+  @keyframes act-line {
+    0% {
+      background-position: 100% 100%;
+      background-size: 100% 2px;
+    }
+    49.9% {
+      background-position: 100% 100%;
+      background-size: 0% 2px;
+    }
+    50% {
+      background-position: 0 100%;
+      background-size: 0% 2px;
+    }
+    100% {
+      background-position: 0 100%;
+      background-size: 100% 2px;
+    }
+  }
+
+  /* A quiet link: the same line, thin, in the text's colour. */
+  .link {
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 100% /
+      100% 1px;
+    transition: background-size var(--duration-base) var(--ease-out-expo);
+
+    @media (hover: hover) {
+      &:hover {
+        background-size: 0% 1px;
+        background-position: 100% 100%;
+      }
+    }
+  }
+}
+
+@layer components {
+  /*
+   * The stage (cut-stage.tsx). First as it stands without strokes, on a
+   * phone or with reduced motion: the front is one screen, its night side
+   * over its day; the projects follow in the page, day then night.
+   */
+  .cut-stage {
+    position: relative;
+    --x0: 56cqw;
+  }
+
+  /* The front has a cut of its own; the other stages only have strokes. */
+  .cut-scene:not(.cut-scene-front) > .cut-line {
+    display: none;
+  }
+
+  .cut-scene-front {
+    position: relative;
+    height: 100svh;
+    min-height: 34rem;
+    overflow: hidden;
+    container-type: size;
+
+    & > .cut-scene-day {
+      position: absolute;
+      inset: 0;
+    }
+
+    & > .cut-scene-night {
+      display: contents;
+    }
+  }
+
+  /* Outside the strokes a project's night side is a block of its own. */
+  .cut-scene:not(.cut-scene-front) .cut-scene-night {
+    & > .cut-window {
+      position: static;
+      clip-path: none;
+      will-change: auto;
+    }
+  }
+
+  .cut-handle-rail {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    container-type: size;
+  }
+
+  .cut-handle {
+    position: absolute;
+    top: 90%;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 2.5rem;
+    margin: -1.25rem 0 0 -2rem;
+    pointer-events: auto;
+    touch-action: pan-y;
+    cursor: ew-resize;
+    transform: translate3d(calc(var(--x0) - var(--slant) * 40cqh), 0, 0);
+    transition: opacity var(--duration-base) linear;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-racing);
+      transform: skewX(calc(var(--lean) * -1));
+      transition: scale var(--duration-base) var(--ease-out-expo);
+      z-index: -1;
+    }
+
+    /* Room for a thumb. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.75rem;
+    }
+
+    &:hover::before,
+    &[data-held]::before {
+      scale: 1.12;
+    }
+
+    &:focus-visible {
+      outline-color: #fff;
+    }
+
+    &[data-off] {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  /* With the strokes: one screen that stays, every scene laid over it. */
+  @media (min-width: 64rem) and (min-height: 32rem) and (prefers-reduced-motion: no-preference) {
+    .cut-stage {
+      --x0: 58cqw;
+      height: calc((var(--length) + 1) * 100vh);
+    }
+
+    .cut-stage-view {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
+      container-type: size;
+      isolation: isolate;
+    }
+
+    .cut-scene,
+    .cut-scene-front {
+      position: static;
+      height: auto;
+      min-height: 0;
+      overflow: visible;
+      container-type: normal;
+    }
+
+    .cut-scene .cut-scene-day {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .cut-stage .cut-scene.cut-scene .cut-scene-night {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: none;
+      pointer-events: none;
+
+      & > .cut-window {
+        position: absolute;
+        clip-path: polygon(
+          calc(var(--x0) + var(--slant) * 50cqh) 0,
+          300% 0,
+          300% 100%,
+          calc(var(--x0) - var(--slant) * 50cqh) 100%
+        );
+        pointer-events: auto;
+      }
+    }
+
+    /* Covered by the other side, or waiting its turn: out of sight and out of
+       the pointer's way, but still there for the keyboard. */
+    .cut-scene [data-off] {
+      opacity: 0;
+      pointer-events: none;
+
+      & * {
+        pointer-events: none !important;
+      }
+    }
+
+    .cut-stage .cut-scene > .cut-line {
+      display: block;
+      z-index: 3;
+    }
+
+    .cut-handle-rail {
+      z-index: 4;
+    }
+  }
+
+  /*
+   * The opening: the day side is up alone, then the cut comes in from the
+   * right and opens the night. The window and the line go by the same
+   * numbers.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-opening] {
+      & .cut-window {
+        animation: cut-in-window 1.35s cubic-bezier(0.7, 0, 0.12, 1) 0.35s
+          backwards;
+      }
+
+      & .cut-line {
+        animation: cut-in-line 1.35s cubic-bezier(0.7, 0, 0.12, 1) 0.35s
+          backwards;
+      }
+
+      & .cut-handle {
+        animation: cut-in-handle 0.4s linear 1.5s backwards;
+      }
+    }
+  }
+
+  @keyframes cut-in-window {
+    from {
+      clip-path: polygon(
+        calc(102cqw + var(--slant) * 100cqh) 0,
+        300% 0,
+        300% 100%,
+        102cqw 100%
+      );
+    }
+  }
+
+  @keyframes cut-in-line {
+    from {
+      transform: translate3d(calc(102cqw + var(--slant) * 50cqh), 0, 0)
+        skewX(calc(var(--lean) * -1));
+    }
+  }
+
+  @keyframes cut-in-handle {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * The front's words. The two halves of the name stand at the two sides,
+   * with what belongs to each under it; both panes lay them out the same, so
+   * the cut can run through them.
+   */
+  .front-copy {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template:
+      "first last" auto
+      "first-copy last-copy" 1fr / 1fr auto;
+    align-content: start;
+    padding-top: clamp(5.5rem, 12cqh, 8.5rem);
+    column-gap: 2rem;
+  }
+
+  .front-first {
+    grid-area: first;
+    margin-left: -0.05em;
+  }
+
+  .front-last {
+    grid-area: last;
+    margin-right: -0.02em;
+  }
+
+  .front-first-copy {
+    grid-area: first-copy;
+    max-width: 21rem;
+    margin-top: 1.5rem;
+  }
+
+  .front-last-copy {
+    grid-area: last-copy;
+    max-width: 17rem;
+    margin-top: 1.5rem;
+  }
+
+  @media (max-width: 47.99rem), (max-aspect-ratio: 1/1) {
+    .front-copy {
+      grid-template:
+        "first" auto
+        "first-copy" 1fr
+        "last" auto
+        "last-copy" auto / 1fr;
+      padding-block: 4.25rem 1.75rem;
+    }
+
+    .front-first-copy {
+      max-width: 12em;
+      margin-top: 0.75rem;
+    }
+
+    .front-last {
+      justify-self: end;
+    }
+
+    .front-last-copy {
+      justify-self: end;
+      max-width: 11.5em;
+      margin-top: 0.5rem;
+      text-align: right;
+    }
+
+    /* A thumb's width of day under the cut is no place to read. */
+    .front-copy .act {
+      margin-top: 0.25rem;
+    }
+  }
+
+  /*
+   * A project's two sides. Without the strokes: the name, its picture edge
+   * to edge with the cut through it, what it is, and then how it's built on a
+   * dark block of its own.
+   */
+  .project {
+    position: relative;
+    display: grid;
+    gap: 1.75rem;
+    padding: clamp(4rem, 14vw, 7rem) var(--spacing-page) 3rem;
+  }
+
+  .project-name {
+    margin-left: -0.05em;
+  }
+
+  .project-copy {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 1.25rem;
+    max-width: 34rem;
+  }
+
+  .project-facts {
+    width: 100%;
+
+    & > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding-block: 0.6rem;
+      border-top: 1px solid var(--rule);
+    }
+
+    & > div:first-child {
+      border-top: 1.5px solid var(--fore);
+    }
+
+    & dt {
+      color: var(--soft);
+      white-space: nowrap;
+    }
+
+    & dd {
+      font-weight: 650;
+      text-align: right;
+      text-wrap: balance;
+    }
+  }
+
+  .project-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2.25rem;
+
+    & > div {
+      display: flex;
+      flex-direction: column-reverse;
+    }
+  }
+
+  .project-picture {
+    position: relative;
+    order: -1;
+    grid-row: 2;
+    margin-inline: calc(var(--spacing-page) * -1);
+    aspect-ratio: 13 / 10;
+    overflow: hidden;
+  }
+
+  .project-split {
+    position: absolute;
+    inset: 0;
+    container-type: size;
+  }
+
+  .project-split-half {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(
+      calc(var(--split) + var(--slant) * 50cqh) 0,
+      300% 0,
+      300% 100%,
+      calc(var(--split) - var(--slant) * 50cqh) 100%
+    );
+  }
+
+  .project-split-line {
+    position: absolute;
+    inset-block: 0;
+    left: var(--split);
+    width: 3px;
+    margin-left: -1.5px;
+    background-color: var(--color-racing);
+    transform: skewX(calc(var(--lean) * -1));
+  }
+
+  .project-night {
+    padding-block: 3rem 3.5rem;
+
+    & .project-name,
+    & .project-picture {
+      display: none;
+    }
+  }
+
+  @media (min-width: 64rem) and (min-height: 32rem) and (prefers-reduced-motion: no-preference) {
+    .project,
+    .project-night {
+      position: absolute;
+      inset: 0;
+      display: block;
+      padding: 0;
+    }
+
+    .project .project-name {
+      position: absolute;
+      display: block;
+      top: 11.2cqh;
+      left: var(--spacing-page);
+    }
+
+    .project-copy {
+      position: absolute;
+      top: 35.5cqh;
+      left: var(--spacing-page);
+      width: 25cqw;
+      max-width: 25rem;
+      gap: clamp(1rem, 2.6cqh, 1.75rem);
+    }
+
+    .project .project-picture {
+      position: absolute;
+      display: block;
+      top: 35.5cqh;
+      right: 0;
+      bottom: 3.4cqh;
+      left: 33cqw;
+      margin: 0;
+      aspect-ratio: auto;
+    }
+
+    .project-split {
+      display: none;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * The header: the size of the screen, so its cut is the page's cut, but
+   * only its words can be touched.
+   */
+  .site-header {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    height: 100vh;
+    pointer-events: none;
+    container-type: size;
+    --x0: 58cqw;
+
+    @media (max-width: 47.99rem), (max-aspect-ratio: 1/1) {
+      --x0: 56cqw;
+      height: 100svh;
+      min-height: 34rem;
+    }
+  }
+
+  .site-header-pane {
+    background: none;
+  }
+
+  .site-header > .site-header-pane {
+    position: absolute;
+    inset: 0;
+  }
+
+  .site-header-bar {
+    padding-block: 1.75rem 1.25rem;
+    transition:
+      transform 0.5s var(--ease-out-expo),
+      padding 0.5s var(--ease-out-expo);
+  }
+
+  .site-header[data-flat] .site-header-bar {
+    padding-block: 1rem 0.75rem;
+    background-color: var(--ground);
+  }
+
+  .site-header[data-away] .site-header-bar {
+    transform: translateY(-101%);
+  }
+
+  .site-header:focus-within .site-header-bar {
+    transform: none;
+  }
+
+  .site-header-word {
+    font-size: 1rem;
+    line-height: 1;
+    font-weight: 600;
+    padding-block: 0.5rem;
+    pointer-events: auto;
+    background: linear-gradient(var(--color-racing), var(--color-racing))
+      no-repeat 100% 100% / 0% 2px;
+    transition: background-size var(--duration-base) var(--ease-out-expo);
+
+    &:hover,
+    &:focus-visible {
+      background-position: 0 100%;
+      background-size: 100% 2px;
+    }
+  }
+
+  .menu-sheet {
+    position: fixed;
+    inset: 0;
+    pointer-events: auto;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+
+    &[open] {
+      animation: sheet-in 0.55s var(--ease-out-expo);
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      clip-path: polygon(
+        calc(100% + 40svh) 0,
+        calc(100% + 40svh) 0,
+        calc(100% + 40svh) 100%,
+        100% 100%
+      );
+    }
+    to {
+      clip-path: polygon(-1% 0, 101% 0, 101% 100%, -40svh 100%);
+    }
+  }
+
+  .cross-over {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: hidden;
+    background: none;
+    container-type: size;
+    --x0: 200cqw;
+  }
+}
+
+@layer components {
+  /* Rows between hairlines, the first one strong. */
+  .ruled > * {
+    border-top: 1px solid var(--rule);
+  }
+
+  .ruled > :first-child {
+    border-top: 1.5px solid var(--fore);
+  }
+
+  /*
+   * Leaning windows, side by side. Their edges run along the cut, so each
+   * reaches under the next by what it leans; the outer two run off the page.
+   */
+  .blades {
+    --tall: clamp(20rem, 64svh, 46rem);
+    --over: calc(var(--slant) * var(--tall));
+    display: flex;
+    height: var(--tall);
+    margin-inline: calc(var(--over) * -0.62);
+    overflow: hidden;
+  }
+
+  .blade {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: calc(var(--over) * -1 + 10px);
+    transition: flex-grow 0.9s var(--ease-out-expo);
+    clip-path: polygon(
+      var(--over) 0,
+      100% 0,
+      calc(100% - var(--over)) 100%,
+      0 100%
+    );
+
+    &:first-child {
+      margin-left: 0;
+
+      /* In line with the page, though the window starts outside it. */
+      & .blade-words {
+        left: calc(var(--over) * 0.62 + var(--spacing-page));
+      }
+    }
+
+    &:hover,
+    &:focus-within {
+      flex-grow: 1.7;
+    }
+  }
+
+  .blade-link {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+  }
+
+  /* As wide as a window ever gets, so opening one shows more, not larger. */
+  .blade-picture {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 72vw;
+    max-width: none;
+    height: 100%;
+    object-fit: cover;
+    transform: translateX(calc(var(--focus, 50) * -1%));
+  }
+
+  .blade-words {
+    position: absolute;
+    left: calc(var(--over) * 0.24 + 1.25rem);
+    bottom: 1.5rem;
+    max-width: 22rem;
+    color: #fff;
+    text-shadow: 0 0 1.5rem rgb(6 6 7 / 0.55);
+  }
+
+  .blade::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(transparent, rgb(6 6 7 / 0.72));
+    pointer-events: none;
+  }
+
+  .blade-words {
+    z-index: 1;
+  }
+
+  .blade-link:focus-visible {
+    outline-offset: -6px;
+  }
+
+  .blade-line {
+    display: block;
+    opacity: 0;
+    transform: translateY(0.4rem);
+    transition:
+      opacity 0.35s linear,
+      transform 0.6s var(--ease-out-expo);
+  }
+
+  .blade:hover .blade-line,
+  .blade:focus-within .blade-line {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* On a phone they stand in a row to swipe through. */
+  @media (max-width: 63.99rem) {
+    .blades {
+      --tall: min(118vw, 60svh);
+      --over: 3.25rem;
+      margin-inline: 0;
+      padding-inline: var(--spacing-page);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      scroll-padding-inline: var(--spacing-page);
+    }
+
+    .blade {
+      flex: 0 0 min(84vw, 34rem);
+      scroll-snap-align: start;
+
+      &:hover,
+      &:focus-within {
+        flex-grow: 0;
+      }
+    }
+
+    .blade {
+      &:first-child .blade-words {
+        left: calc(var(--over) * 0.24 + 1.25rem);
+      }
+    }
+
+    .blade-words {
+      max-width: 14.5rem;
+    }
+
+    .blade-picture {
+      width: 210%;
+    }
+
+    .blade-line {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Projects as rows, with the window that follows (project-rows.tsx). */
+  .rows {
+    position: relative;
+  }
+
+  .row {
+    display: grid;
+    gap: 0.5rem var(--spacing-gutter);
+    padding-block: 1.15rem;
+    border-top: 1px solid var(--rule);
+
+    &:first-child {
+      border-top: 1.5px solid var(--fore);
+    }
+  }
+
+  .row-words {
+    max-width: 44ch;
+  }
+
+  .rows-window {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    .row {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: baseline;
+    }
+
+    .row-name {
+      grid-column: span 5;
+      transition: transform 0.6s var(--ease-out-expo);
+    }
+
+    .row-words {
+      grid-column: span 4;
+      transition: color var(--duration-base) linear;
+    }
+  }
+
+  @media (min-width: 64rem) and (hover: hover) {
+    .rows[data-open] .row:not(:hover) {
+      color: var(--soft);
+    }
+
+    .row:hover .row-name {
+      transform: translateX(0.75rem);
+    }
+
+    .rows-window {
+      --tall: 14.5rem;
+      --over: calc(var(--slant) * var(--tall));
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: block;
+      width: 24rem;
+      height: var(--tall);
+      pointer-events: none;
+      clip-path: polygon(
+        100% 0,
+        100% 0,
+        calc(100% - var(--over)) 100%,
+        calc(100% - var(--over)) 100%
+      );
+      transition: clip-path 0.55s var(--ease-out-expo);
+      z-index: 1;
+    }
+
+    .rows[data-open] .rows-window {
+      clip-path: polygon(
+        var(--over) 0,
+        100% 0,
+        calc(100% - var(--over)) 100%,
+        0 100%
+      );
+    }
+
+    .rows-picture {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+      visibility: hidden;
+    }
+
+    .rows-picture-before {
+      visibility: visible;
+      z-index: 1;
+    }
+
+    .rows-picture-now {
+      visibility: visible;
+      z-index: 2;
+      animation: picture-in 0.7s var(--ease-out-expo);
+    }
+  }
+
+  @keyframes picture-in {
+    from {
+      clip-path: polygon(140% 0, 140% 0, 110% 100%, 110% 100%);
+    }
+    to {
+      clip-path: polygon(0 0, 140% 0, 110% 100%, -30% 100%);
+    }
+  }
+
+  /*
+   * The way to the garden (garden-scene.tsx). The words stand twice in the
+   * same place, in ice on the dark and in ink on the haze, and the slit
+   * turns one into the other.
+   */
+  .door {
+    position: relative;
+    min-height: 38rem;
+    height: 92svh;
+    overflow: hidden;
+  }
+
+  .door-word {
+    display: none;
+  }
+
+  .door-slit {
+    position: absolute;
+    inset: 0;
+    color: var(--color-obsidian);
+    --soft: #2c3238;
+    --fore: var(--color-obsidian);
+  }
+
+  /* A little more haze along the top, for the words of the header. */
+  .door-slit::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 17svh;
+    background: linear-gradient(rgb(255 246 236 / 0.62), rgb(255 246 236 / 0));
+    pointer-events: none;
+  }
+
+  /* The slit starts as the cut and lets the garden through as it opens. */
+  .door-red {
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-racing);
+    opacity: 0;
+  }
+
+  .door-words {
+    position: absolute;
+    z-index: 2;
+    top: clamp(5.5rem, 12svh, 8.5rem);
+    left: var(--spacing-page);
+
+    & h2 {
+      margin-left: -0.05em;
+    }
+  }
+
+  /* Who he is, behind the garden. */
+  .about-day {
+    display: grid;
+    gap: 2.5rem;
+    padding: clamp(5rem, 14vw, 8rem) var(--spacing-page) 3rem;
+  }
+
+  .about-day-words {
+    display: grid;
+    gap: 2rem var(--spacing-gutter);
+    max-width: 78rem;
+  }
+
+  @media (min-width: 48rem) {
+    .about-day-words {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4rem;
+    }
+  }
+
+  /* The way out (farewell.tsx). */
+  .farewell {
+    position: relative;
+    display: grid;
+    gap: 1.75rem;
+    padding: clamp(5rem, 16vw, 8rem) var(--spacing-page) 3.5rem;
+  }
+
+  .farewell-mail {
+    font-size: clamp(2rem, min(7.35vw, 15svh), 9rem);
+    line-height: 1;
+    letter-spacing: -0.05em;
+    font-weight: 550;
+    margin-left: -0.04em;
+  }
+
+  .cut-scene-night .farewell {
+    padding-block: 3rem 3.5rem;
+
+    & .farewell-mail {
+      display: none;
+    }
+  }
+
+  @media (min-width: 64rem) and (min-height: 32rem) and (prefers-reduced-motion: no-preference) {
+    .door {
+      height: 100cqh;
+      min-height: 0;
+    }
+
+    .door-word {
+      display: block;
+      position: absolute;
+      top: clamp(5.5rem, 12cqh, 8.5rem);
+      left: var(--spacing-page);
+      margin-left: -0.05em;
+    }
+
+    .door-words {
+      top: clamp(5.5rem, 12cqh, 8.5rem);
+    }
+
+    .about-day {
+      height: 100cqh;
+      padding-block: clamp(6rem, 17cqh, 10rem) 8cqh;
+      align-content: space-between;
+    }
+
+    .farewell,
+    .cut-scene-night .farewell {
+      position: absolute;
+      inset: 0;
+      display: block;
+      padding: 0;
+    }
+
+    .farewell-line {
+      position: absolute;
+      top: 24cqh;
+      left: var(--spacing-page);
+    }
+
+    .cut-scene .farewell .farewell-mail {
+      position: absolute;
+      top: 36cqh;
+      left: var(--spacing-page);
+      display: block;
+      white-space: nowrap;
+    }
+
+    .farewell-first {
+      position: absolute;
+      bottom: 11cqh;
+      left: var(--spacing-page);
+    }
+
+    .farewell-last {
+      position: absolute;
+      right: var(--spacing-page);
+      bottom: 11cqh;
+      width: 17rem;
+    }
+  }
+}
+
+/* Typed, so a scroll can move it. */
+@property --split {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 62%;
+}
+
+@layer components {
+  /* A picture with the cut through it (split-picture.tsx). */
+  .split {
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+  }
+
+  .split-side {
+    position: absolute;
+    inset: 0;
+  }
+
+  .split-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .split-night {
+    clip-path: polygon(
+      calc(var(--split) + var(--slant) * 50cqh) 0,
+      300% 0,
+      300% 100%,
+      calc(var(--split) - var(--slant) * 50cqh) 100%
+    );
+  }
+
+  .split-line {
+    position: absolute;
+    inset-block: 0;
+    left: var(--split);
+    width: 4px;
+    margin-left: -2px;
+    background-color: var(--color-racing);
+    transform: skewX(calc(var(--lean) * -1));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .split,
+      .project-split {
+        animation: split-by linear both;
+        animation-timeline: view();
+        animation-range: cover 18% cover 88%;
+      }
+    }
+  }
+
+  @keyframes split-by {
+    from {
+      --split: 104%;
+    }
+    to {
+      --split: -6%;
+    }
+  }
+
+  /* The path a request takes, along the cut (case-study.tsx). */
+  .path {
+    position: relative;
+    display: grid;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0.6rem;
+      left: 0;
+      width: 3px;
+      background-color: var(--color-racing);
+    }
+  }
+
+  .path-step {
+    position: relative;
+    padding: 0 0 2.25rem 1.75rem;
+
+    &:last-child {
+      padding-bottom: 0;
+    }
+  }
+
+  .path-aside {
+    margin-top: 1rem;
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--rule);
+  }
+
+  @media (min-width: 64rem) {
+    .path {
+      --each: 7.25rem;
+      --lean-by: calc(var(--slant) * var(--each));
+      height: calc(var(--steps) * var(--each));
+      margin-left: 8%;
+
+      &::before {
+        inset-block: 0;
+        left: calc((var(--steps) - 0.5) * var(--lean-by) / 2 + 9rem);
+        width: 4px;
+        transform: skewX(calc(var(--lean) * -1));
+        transform-origin: 50% 50%;
+      }
+    }
+
+    /* Each step a little further left, as the line goes down. */
+    .path-step {
+      display: flex;
+      align-items: flex-start;
+      height: var(--each);
+      padding: 1.2rem 0 0;
+      margin-left: calc(
+        (var(--steps) - 0.5 - var(--step)) * var(--lean-by) + 9rem
+      );
+    }
+
+    .path-main {
+      position: relative;
+      padding-left: 1.5rem;
+      white-space: nowrap;
+
+      & > :last-child {
+        white-space: normal;
+      }
+    }
+
+    .path-aside {
+      position: absolute;
+      top: 1.45rem;
+      right: 100%;
+      width: 15rem;
+      margin: 0 0.75rem 0 0;
+      padding: 0;
+      border: 0;
+      text-align: right;
+    }
+  }
+
+  /* A page over the page (page-overlay.tsx). */
+  .page-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+    container-type: size;
+    --x0: 200cqw;
+
+    &::backdrop {
+      background: none;
+    }
+  }
+
+  .page-overlay-page {
+    position: absolute;
+    inset: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    background-color: var(--color-ice);
+    scrollbar-color: #7d8892 transparent;
+  }
+
+  .page-overlay-close {
+    position: absolute;
+    top: 1.1rem;
+    right: var(--spacing-page);
+    padding: 0.7rem 1.5rem;
+    font-size: 1rem;
+    line-height: 1;
+    font-weight: 650;
+    color: #fff;
+    cursor: pointer;
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-color: var(--color-racing);
+      transform: skewX(calc(var(--lean) * -1));
+      transition: scale var(--duration-base) var(--ease-out-expo);
+    }
+
+    &:hover::before {
+      scale: 1.08;
+    }
+
+    &:focus-visible {
+      outline-color: var(--color-racing);
+    }
+  }
+}

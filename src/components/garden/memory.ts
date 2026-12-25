@@ -1,0 +1,97 @@
+import { useSyncExternalStore } from "react";
+
+import type { PlaceId } from "./types";
+
+// What the garden remembers on this computer: the stamps, the best round in
+// the bamboo, whether sound is wanted, and the time of day. Nothing leaves the
+// browser.
+
+export interface Memory {
+  stamps: PlaceId[];
+  /** Seconds for all eight poles. */
+  best: number | null;
+  sound: boolean;
+  /** The film for the full book has been shown. */
+  ended: boolean;
+  /** The garden lies in the evening light. */
+  evening: boolean;
+}
+
+const KEY = "sakif-garden";
+const NOTHING: Memory = {
+  stamps: [],
+  best: null,
+  sound: true,
+  ended: false,
+  evening: false,
+};
+const listeners = new Set<() => void>();
+let kept: Memory | null = null;
+
+function read(): Memory {
+  if (kept) return kept;
+  try {
+    kept = { ...NOTHING, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+  } catch {
+    kept = NOTHING;
+  }
+  return kept as Memory;
+}
+
+export function remember(part: Partial<Memory>) {
+  kept = { ...read(), ...part };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(kept));
+  } catch {
+    // Private windows may keep nothing: then it lasts as long as the page.
+  }
+  for (const tell of listeners) tell();
+}
+
+export function recall() {
+  return read();
+}
+
+export function useMemory(): Memory {
+  return useSyncExternalStore(
+    (tell) => {
+      listeners.add(tell);
+      return () => listeners.delete(tell);
+    },
+    read,
+    () => NOTHING,
+  );
+}
+
+// Where he stood when the visitor left for a project, for the way back.
+const SPOT = "sakif-garden-spot";
+
+export interface Spot {
+  x: number;
+  y: number;
+  deg: number;
+}
+
+export function leaveSpot(spot: Spot) {
+  try {
+    sessionStorage.setItem(SPOT, JSON.stringify(spot));
+  } catch {
+    // Then the garden opens at the start again.
+  }
+}
+
+// Taken once per visit, however often it's asked for.
+let taken: Spot | null | undefined;
+
+export function takeSpot(): Spot | null {
+  if (taken !== undefined) return taken;
+  taken = null;
+  try {
+    const spot = sessionStorage.getItem(SPOT);
+    sessionStorage.removeItem(SPOT);
+    if (spot) taken = JSON.parse(spot) as Spot;
+  } catch {
+    // Then the garden opens at the start.
+  }
+  return taken;
+}

@@ -1,10 +1,12 @@
 /**
- * Frank's stance-one swings, timed from the clips (seconds of clip time).
- * `hit` is the stroke, where the blade's tip moves faster than about 20 m/s
- * (it peaks near 85); the trail draws over it, and the cut lands at its
- * middle, as the blade crosses `height` above his feet. From `chain` a
- * queued cut starts the next swing and moving ends this one; by `done` he's
- * back in stance.
+ * His three swings (made by scripts/moves), timed in seconds of clip time:
+ * right shoulder to left hip, left shoulder to right hip, then a long step
+ * and a level sweep. Each starts where the one before it is at its `chain`.
+ * `hit` is the stroke, where the blade's tip moves faster than about 12 m/s
+ * (it peaks near 30); the trail draws over it, and the cut lands at its
+ * middle, as the blade points straight ahead and crosses `height` above his
+ * feet. From `chain` a queued cut starts the next swing and moving ends this
+ * one; by `done` he's back in stance.
  */
 export interface Swing {
   clip: string;
@@ -15,52 +17,28 @@ export interface Swing {
 }
 
 export const SWINGS: Swing[] = [
-  {
-    clip: "frank_s1_attack01_remap",
-    hit: [0.38, 0.45],
-    height: 1.33,
-    chain: 0.52,
-    done: 0.95,
-  },
-  {
-    clip: "frank_s1_attack02_remap",
-    hit: [0.38, 0.47],
-    height: 1.65,
-    chain: 0.56,
-    done: 1.0,
-  },
-  {
-    clip: "frank_s1_attack03_remap",
-    hit: [0.48, 0.55],
-    height: 0.61,
-    chain: 0.64,
-    done: 1.05,
-  },
+  { clip: "cut_1", hit: [0.345, 0.455], height: 1.26, chain: 0.56, done: 0.95 },
+  { clip: "cut_2", hit: [0.345, 0.455], height: 1.26, chain: 0.56, done: 1.0 },
+  { clip: "cut_3", hit: [0.39, 0.505], height: 0.98, chain: 0.72, done: 1.15 },
 ];
 
-/** Swings play a touch faster than captured, so a press answers quickly. */
+/** Swings play a touch faster than made, so a press answers quickly. */
 export const SWING_SPEED = 1.2;
 
 /**
- * Drawing from the hip into stance one. The blade leaves the scabbard at the
- * swap and is out by `ready`, rising into the stance that the first swing
- * starts from, so the swing takes over there.
+ * Drawing from the hip. His hand closes on the handle at the swap, the blade
+ * slides out along the scabbard and is free at 0.43 s, and by `ready` it is
+ * coming down into the stance that the first swing starts from, so the swing
+ * takes over there.
  */
-export const DRAW = {
-  clip: "frank_stance1_equip_remap",
-  swap: 0.683,
-  ready: 0.9,
-  speed: 2,
-};
+export const DRAW = { clip: "draw", swap: 0.19, ready: 0.72, speed: 1.5 };
 
-/** With the sword out: Frank's stance-one idle and his armed gaits. */
+/** With the sword out: standing ready, and the same paces. */
 export const DRAWN = {
-  idle: "frank_stance1_idle_remap",
-  walk: "frank_walk_remap",
-  run: "frank_run01_remap",
-  sprint: "frank_run02_remap",
-  /** Measured from the planted feet, like the sheathed gaits. */
-  runGround: 5.31,
+  idle: "sword_idle",
+  walk: "sword_walk",
+  run: "sword_run",
+  sprint: "sword_sprint",
 };
 
 /** Standing still this long with the sword out, he puts it away. */

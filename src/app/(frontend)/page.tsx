@@ -1,6 +1,11 @@
-import { toModels } from "@/components/hud/content";
-import { Loader } from "@/components/layout/loader";
-import { QuickView } from "@/components/sections/quick-view";
+import { AfterWork } from "@/components/site/after-work";
+import { CutStage } from "@/components/site/cut-stage";
+import { DaySections } from "@/components/site/day-sections";
+import { FarewellDay, FarewellNight } from "@/components/site/farewell";
+import { FrontDay, FrontNight } from "@/components/site/front";
+import { Header } from "@/components/site/header";
+import { AboutDay, GardenNight } from "@/components/site/garden-scene";
+import { ProjectDay, ProjectNight } from "@/components/site/project-scene";
 import { env } from "@/env";
 import {
   getFeaturedProjects,
@@ -10,8 +15,11 @@ import {
   type Profile,
 } from "@/lib/content";
 
-// The loader panel is the first screen and the page's hero; the quick view
-// follows it in the same document, so the content is there before the world.
+/**
+ * The front page, day and night by turns, with one cut between them all the
+ * way down: the front and his products, then what he makes after work, the
+ * garden, who he is and the rest of his work, and how to reach him.
+ */
 export default async function HomePage() {
   const [profile, work, index, models] = await Promise.all([
     getProfile(),
@@ -19,44 +27,57 @@ export default async function HomePage() {
     getProjectIndex(),
     getModels(),
   ]);
+  const games = index.filter((project) => project.category === "game");
+  const rest = index.filter((project) => project.category !== "game");
 
   return (
-    <>
+    // The opening stroke runs from the first paint, over the header too.
+    <div data-opening>
       <PersonJsonLd profile={profile} />
-      <Loader
-        quickViewHref="#work"
-        title={
-          <h1
-            // Pulled left by the capitals' side bearing, so the name lines up
-            // with the role under it.
-            className="-ml-[0.035em] font-display font-semibold tracking-[0.02em] uppercase"
-            // The name is the picture: a word to a line, as wide as the
-            // screen allows, never taller than a short landscape screen does.
-            style={{ fontSize: "min(16.5cqw, 15rem, 23cqh)", lineHeight: 0.86 }}
-          >
-            {profile.name.split(" ").map((word, i, words) => (
-              <span key={word} className="block">
-                {word}
-                {/* A real space, so the name reads as two words. */}
-                {i < words.length - 1 ? " " : null}
-              </span>
-            ))}
-          </h1>
-        }
-        lede={
-          <div className="grid gap-2">
-            <p className="font-display text-heading">{profile.role}</p>
-            <p className="max-w-[44ch] text-muted">{profile.tagline}</p>
-          </div>
-        }
+      <Header />
+      <CutStage
+        play="front"
+        scenes={[
+          {
+            id: "top",
+            label: profile.name,
+            day: <FrontDay profile={profile} />,
+            night: <FrontNight profile={profile} />,
+          },
+          ...work.map((project) => ({
+            id: project.slug,
+            label: project.title,
+            day: <ProjectDay project={project} />,
+            night: <ProjectNight project={project} />,
+          })),
+        ]}
       />
-      <QuickView
-        profile={profile}
-        work={work}
-        index={index}
-        models={toModels(models)}
+      <AfterWork line={profile.bio[2]} models={models} games={games} />
+      <CutStage
+        play="garden"
+        scenes={[
+          {
+            id: "about",
+            label: "The garden, and about Sakif",
+            day: <AboutDay profile={profile} />,
+            night: <GardenNight />,
+            nightFirst: true,
+          },
+        ]}
       />
-    </>
+      <DaySections profile={profile} projects={rest} />
+      <CutStage
+        play="farewell"
+        scenes={[
+          {
+            id: "contact",
+            label: "Contact",
+            day: <FarewellDay profile={profile} />,
+            night: <FarewellNight profile={profile} />,
+          },
+        ]}
+      />
+    </div>
   );
 }
 

@@ -12,7 +12,7 @@ import { isWorldOpen, useGame } from "@/stores/game";
 export function WorldDocument({ children }: { children: ReactNode }) {
   const open = useGame((s) => isWorldOpen(s.phase));
   return (
-    <div hidden={open} inert={open}>
+    <div hidden={open} inert={open} className="site">
       {children}
     </div>
   );

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 
-import { toModels } from "@/components/hud/content";
 import { PageOverlay } from "@/components/layout/page-overlay";
-import { ModelGallery } from "@/components/models/model-gallery";
+import { ModelsArticle } from "@/components/site/models-article";
 import { getModels, getProfile } from "@/lib/content";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,7 +25,7 @@ export default async function ModelsOverlayPage() {
       documentTitle={`3D | ${profile.name}`}
       href="/3d"
     >
-      <ModelGallery models={toModels(models)} level={2} />
+      <ModelsArticle models={models} level={2} />
     </PageOverlay>
   );
 }

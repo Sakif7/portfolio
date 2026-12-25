@@ -15,6 +15,7 @@
 *.ttf binary
 *.otf binary
 *.glb binary
+*.bin binary
 *.hdr binary
 *.exr binary
 *.ktx2 binary

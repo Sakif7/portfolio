@@ -1,18 +1,15 @@
 import type { Metadata, Viewport } from "next";
 
-import { SceneAnchor } from "@/components/canvas/scene-anchor";
-import { SceneLoader } from "@/components/canvas/scene-loader";
 import {
   toMilestones,
   toModels,
   toQuest,
   toSideQuest,
 } from "@/components/hud/content";
-import { Hud } from "@/components/hud/hud";
 import { Providers } from "@/components/layout/providers";
-import { SiteFooter } from "@/components/layout/site-footer";
 import { WorldDocument } from "@/components/layout/world-document";
-import { PaperFilters } from "@/components/ui/paper-filters";
+import { FirstIsland } from "@/components/site/first-island";
+import { Footer } from "@/components/site/footer";
 import { env } from "@/env";
 import {
   getDialogues,
@@ -21,7 +18,7 @@ import {
   getProfile,
   getProjectIndex,
 } from "@/lib/content";
-import { monaSans, shipporiMincho } from "@/lib/fonts";
+import { hankenGrotesk, monaSans, shipporiMincho } from "@/lib/fonts";
 import "lenis/dist/lenis.css";
 import "@/styles/globals.css";
 
@@ -47,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#161312",
+  themeColor: "#060607",
   colorScheme: "dark",
 };
 
@@ -66,17 +63,10 @@ export default async function FrontendLayout({
   return (
     <html
       lang="en"
-      className={`${shipporiMincho.variable} ${monaSans.variable}`}
+      className={`${hankenGrotesk.variable} ${shipporiMincho.variable} ${monaSans.variable}`}
     >
       <body>
-        <PaperFilters />
         <Providers>
-          <SceneLoader />
-          {/* The world draws full screen into this, behind the page. */}
-          <SceneAnchor
-            id="world"
-            className="pointer-events-none fixed inset-0"
-          />
           <WorldDocument>
             {/* Inside the page, so it goes away with it when the world
                 opens: its target is hidden then. */}
@@ -89,9 +79,9 @@ export default async function FrontendLayout({
             <main id="main" tabIndex={-1} className="outline-none">
               {children}
             </main>
-            <SiteFooter />
+            <Footer />
           </WorldDocument>
-          <Hud
+          <FirstIsland
             content={{
               profile,
               quests: work.map(toQuest),

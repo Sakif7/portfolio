@@ -1,0 +1,475 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import type {
+  CuttingNews,
+  Game,
+  Mode,
+  News,
+  Place,
+  Pose,
+} from "./engine/game.mjs";
+import css from "./garden.module.css";
+import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
+import { Book } from "./screens/book";
+import { Film } from "./screens/film";
+import { Hints, Line, Round, StoneLines } from "./screens/hud";
+import { PlanOfGarden } from "./screens/map";
+import { Menu } from "./screens/menu";
+import { Photo } from "./screens/photo";
+import type { Ending, GardenPage, PlaceId, RoadStone } from "./types";
+
+const SMALL = "(pointer: coarse) and (max-width: 900px)";
+/** What he can use that isn't a place. */
+const THINGS: Record<string, string> = {
+  bell: "Ring the bell",
+  ring: "Cut all eight",
+};
+
+function onSmallChange(notify: () => void) {
+  const query = matchMedia(SMALL);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+/**
+ * Sakif's garden, to walk through. The engine draws it and says what happens;
+ * everything in letters is here: the opening, what's near, the stamp book,
+ * the map, the menu and photo mode. Phones get a picture and the way to the
+ * site.
+ */
+export function Garden({
+  pages,
+  stones,
+  ending,
+}: {
+  pages: GardenPage[];
+  stones: RoadStone[];
+  ending: Ending;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const game = useRef<Game | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const small = useSyncExternalStore(
+    onSmallChange,
+    () => matchMedia(SMALL).matches,
+    () => false,
+  );
+  const [anyway, setAnyway] = useState(false);
+  const live = !small || anyway;
+
+  const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
+  const [share, setShare] = useState(0);
+  const [mode, setMode] = useState<Mode>("title");
+  const [lists, setLists] = useState<{ poses: Pose[]; places: Place[] }>({
+    poses: [],
+    places: [],
+  });
+  const [near, setNear] = useState<string | null>(null);
+  const [stone, setStone] = useState<number | null>(null);
+  const [page, setPage] = useState<PlaceId>("garden");
+  const [fresh, setFresh] = useState(false);
+  const [round, setRound] = useState<CuttingNews | null>(null);
+  const [line, setLine] = useState<string | null>(null);
+  const [hints, setHints] = useState(false);
+  const [him, setHim] = useState({ x: 0, y: 0, deg: 0 });
+  const [pose, setPose] = useState<string | null>(null);
+  const [blur, setBlur] = useState(13);
+  const [flash, setFlash] = useState(0);
+  const [film, setFilm] = useState(-1);
+  const { stamps, best, sound, ended, evening } = useMemory();
+
+  const show = (next: Mode) => {
+    if (next === "map" && game.current) setHim(game.current.where());
+    if (next === "photo") setPose(null);
+    if (next === "play") setFresh(false);
+    const g = game.current;
+    g?.sound.page();
+    // A full book, closed for the first time: evening falls.
+    if (
+      g &&
+      next === "play" &&
+      mode === "book" &&
+      !recall().ended &&
+      recall().stamps.length === pages.length
+    ) {
+      if (g.finale()) return;
+      g.prepare().then(
+        () => g.finale(),
+        () => undefined,
+      );
+    }
+    g?.mode(next);
+  };
+  const begin = () => {
+    const g = game.current;
+    if (!g || phase !== "ready") return;
+    g.begin();
+    if (!recall().sound) g.sound.mute(true, 0);
+    if (recall().stamps.length === 0) setHints(true);
+    ahead();
+  };
+  // The evening is only fetched when the book is nearly full.
+  const ahead = () => {
+    if (recall().stamps.length >= pages.length - 2)
+      game.current?.prepare().catch(() => undefined);
+  };
+  const leave = (href: string) => {
+    if (game.current) leaveSpot(game.current.where());
+    window.location.href = href;
+  };
+  const take = async () => {
+    const picture = await game.current?.photo();
+    if (!picture) return;
+    setFlash((n) => n + 1);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(picture);
+    link.download = "sakif-garden.png";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  };
+
+  const name = (id: string) =>
+    pages.find((p) => p.id === id)?.place ?? THINGS[id] ?? "";
+
+  // A key that means something to the panel that's open.
+  const onKey = (key: string) => {
+    if (mode === "play") {
+      if (key === "menu" || key === "map" || key === "photo") show(key);
+      if (key === "book" && recall().stamps.length > 0) show("book");
+      return;
+    }
+    if (mode === "film") {
+      if (key !== "enter") game.current?.skip();
+      else root.current?.querySelector<HTMLElement>("[data-enter]")?.click();
+      return;
+    }
+    if (key === "enter") {
+      root.current?.querySelector<HTMLElement>("[data-enter]")?.click();
+      return;
+    }
+    if (key === "back" || key === "menu" || key === mode || key === "use")
+      show("play");
+  };
+
+  const onNews = useEffectEvent((...[what, detail]: News) => {
+    switch (what) {
+      case "begin":
+        return begin();
+      case "mode":
+        if (detail === "film") setFilm(-1);
+        return setMode(detail);
+      case "film":
+        if (detail === 2) remember({ ended: true });
+        return setFilm(detail);
+      case "evening":
+        return remember({ evening: detail });
+      case "near":
+        return setNear(detail);
+      case "stone":
+        return setStone(detail);
+      case "stamping":
+        return setLine(null);
+      case "stamped": {
+        const id = detail.id as PlaceId;
+        const had = recall().stamps;
+        if (!had.includes(id)) remember({ stamps: [...had, id] });
+        setHints(false);
+        ahead();
+        return setFresh(true);
+      }
+      case "open":
+        return setPage(detail as PlaceId);
+      case "wind":
+        return setLine(`To ${name(detail).replace(/^The/, "the")}`);
+      case "arrived":
+        return setLine(name(detail));
+      case "cutting": {
+        setRound(detail);
+        if (detail.phase === "done") {
+          const was = recall().best;
+          if (was === null || detail.time < was)
+            remember({ best: detail.time });
+        }
+        return;
+      }
+      case "key":
+        return onKey(detail);
+      default:
+    }
+  });
+
+  useEffect(() => {
+    const box = host.current;
+    if (!live || !box) return;
+    // A canvas gives up its WebGL context for good, so each start gets its own.
+    const canvas = document.createElement("canvas");
+    canvas.className = css.canvas;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute(
+      "aria-label",
+      "Sakif's garden in 3D: his house, a pond with a red bridge, a workshop and blossom",
+    );
+    box.append(canvas);
+    const abort = new AbortController();
+    let running: Game | null = null;
+    const start = async () => {
+      // The first family is the one that draws the years and his name; those
+      // after it only stand in while it loads.
+      const font = getComputedStyle(box)
+        .getPropertyValue("--font-marcellus")
+        .split(",")[0];
+      const [{ startGame }] = await Promise.all([
+        import("./engine/game.mjs"),
+        document.fonts.load(`40px ${font}`, "SAKIF 0123456789"),
+      ]);
+      return startGame(canvas, {
+        font,
+        signal: abort.signal,
+        progress: setShare,
+        marks: (id) => `/garden/stamps/${id}.webp`,
+        years: stones.map((s) => s.year),
+        stamps: recall().stamps,
+        resume: takeSpot(),
+        evening: recall().evening,
+        tell: (...news) => onNews(...news),
+      });
+    };
+    start().then(
+      (g) => {
+        if (abort.signal.aborted) return g.stop();
+        running = game.current = g;
+        g.anchor(anchor.current);
+        setLists({ poses: g.poses, places: g.places });
+        setPhase("ready");
+      },
+      (error: unknown) => {
+        if (abort.signal.aborted) return;
+        console.error(error);
+        setPhase("failed");
+      },
+    );
+    return () => {
+      abort.abort();
+      running?.stop();
+      game.current = null;
+      canvas.remove();
+    };
+  }, [live, stones]);
+
+  // Any key opens the garden, but those that belong to the browser.
+  const onAnyKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (/^(Tab|Escape|Shift|Control|Alt|Meta|F\d+)$/.test(event.key)) return;
+    if (event.target instanceof Element && event.target.closest("a")) return;
+    event.preventDefault();
+    begin();
+  });
+  const opening = phase === "ready" && mode === "title";
+  useEffect(() => {
+    if (!opening) return;
+    const listen = (event: KeyboardEvent) => onAnyKey(event);
+    addEventListener("keydown", listen);
+    return () => removeEventListener("keydown", listen);
+  }, [opening]);
+
+  useEffect(() => {
+    if (!hints || mode === "title") return;
+    const wait = setTimeout(() => setHints(false), 11000);
+    return () => clearTimeout(wait);
+  }, [hints, mode]);
+  useEffect(() => {
+    if (!line) return;
+    const wait = setTimeout(() => setLine(null), 3200);
+    return () => clearTimeout(wait);
+  }, [line]);
+  useEffect(() => {
+    if (round?.phase !== "done") return;
+    const wait = setTimeout(() => setRound(null), 5200);
+    return () => clearTimeout(wait);
+  }, [round]);
+
+  if (!live) {
+    return (
+      <main className={css.garden} style={{ position: "relative" }}>
+        <div className={css.still}>
+          <h1 className={css.hidden}>Sakif&apos;s garden</h1>
+          <Image
+            src="/garden/picture.jpg"
+            alt="Sakif in his garden at home: a red bridge over a pond, his house and workshop, cherry blossom in the morning haze"
+            width={1600}
+            height={900}
+            priority
+          />
+          <p>
+            You can walk through this garden, with a keyboard and a graphics
+            card. On a phone, everything it holds is on the site.
+          </p>
+          <p>
+            <Link href="/">Go to the site</Link>
+          </p>
+          <p>
+            <button type="button" onClick={() => setAnyway(true)}>
+              Try the garden here anyway
+            </button>
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  const walking = mode === "play";
+  const words =
+    walking && stone !== null && stones[stone + Math.max(0, stones.length - 7)];
+  return (
+    <main
+      ref={root}
+      className={css.garden}
+      data-ready={phase === "ready" ? "" : undefined}
+    >
+      <h1 className={css.hidden}>Sakif&apos;s garden</h1>
+      <div ref={host} className={css.host} />
+
+      <div ref={anchor} className={css.anchor}>
+        {walking && near ? (
+          <button
+            key={near}
+            type="button"
+            tabIndex={-1}
+            className={`${css.near} ${stamps.includes(near as PlaceId) ? css.done : ""}`}
+            onClick={() => game.current?.press("use")}
+          >
+            <span className={css.ring}>E</span>
+            {name(near)}
+          </button>
+        ) : null}
+      </div>
+
+      {walking && round ? <Round news={round} best={best} /> : null}
+      {walking ? (
+        words ? (
+          <StoneLines key={words.year} stone={words} />
+        ) : line ? (
+          <Line key={line}>{line}</Line>
+        ) : hints ? (
+          <Hints />
+        ) : null
+      ) : null}
+
+      {mode === "title" ? (
+        <div className={css.opening}>
+          {phase === "loading" ? (
+            <p className={css.loading} role="status">
+              Opening the garden
+              <span className={css.bar} aria-hidden>
+                <span style={{ transform: `scaleX(${share})` }} />
+              </span>
+            </p>
+          ) : phase === "ready" ? (
+            <button type="button" className={css.begin} onClick={begin}>
+              Press any key
+            </button>
+          ) : (
+            <p className={css.loading} role="alert">
+              The garden needs WebGL, and this browser has it switched off. Turn
+              on hardware acceleration in its settings, or open the page in
+              Chrome or Edge.
+            </p>
+          )}
+          <Link href="/" className={css.leave}>
+            Back to the site
+          </Link>
+        </div>
+      ) : null}
+      {mode === "book" ? (
+        <Book
+          pages={pages}
+          stones={stones}
+          at={page}
+          stamps={stamps}
+          fresh={fresh}
+          onTurn={(id) => {
+            game.current?.sound.page();
+            setFresh(false);
+            setPage(id);
+          }}
+          onFind={(id) => {
+            show("play");
+            game.current?.wind(id);
+          }}
+          onLeave={leave}
+          onClose={() => show("play")}
+        />
+      ) : null}
+      {mode === "map" ? (
+        <PlanOfGarden
+          places={lists.places}
+          stamps={stamps}
+          him={him}
+          onGo={(id) => game.current?.go(id)}
+          onClose={() => show("play")}
+        />
+      ) : null}
+      {mode === "menu" ? (
+        <Menu
+          sound={sound}
+          found={stamps.length}
+          evening={ended ? evening : null}
+          onResume={() => show("play")}
+          onBook={() => {
+            if (!stamps.includes(page)) setPage(stamps[0]);
+            show("book");
+          }}
+          onMap={() => show("map")}
+          onPhoto={() => show("photo")}
+          onSound={() => {
+            remember({ sound: !sound });
+            game.current?.sound.mute(sound);
+          }}
+          onEvening={() => {
+            void game.current?.evening(!evening);
+            show("play");
+          }}
+          onLeave={() => leave("/")}
+        />
+      ) : null}
+      {mode === "photo" ? (
+        <Photo
+          poses={lists.poses}
+          pose={pose}
+          blur={blur}
+          onPose={(next) => {
+            setPose(next);
+            game.current?.pose(next);
+          }}
+          onBlur={(next) => {
+            setBlur(next);
+            game.current?.lens(next);
+          }}
+          onTake={take}
+          onClose={() => show("play")}
+        />
+      ) : null}
+      {mode === "film" ? (
+        <Film
+          step={film}
+          ending={ending}
+          onSkip={() => game.current?.skip()}
+          onStay={() => game.current?.skip()}
+          onLeave={() => leave("/")}
+        />
+      ) : null}
+      {flash ? <div key={flash} className={css.flash} aria-hidden /> : null}
+    </main>
+  );
+}
