@@ -6,61 +6,17 @@
  * radii and shadows are reset so nothing drifts off the system.
  */
 @theme {
-  /* Sumi and fire (Sakif, 2026-10-06: charcoal black and a flame red, with the
-     world's ink). The token names stay from the dusk palette they replaced.
-     Red is the cut, the brush and the sakura; the interface's state never
-     uses it. Contrast is on dusk unless noted. */
+  /* Three colours (Sakif, 2026-12-25; see site.css): the night side, the day
+     side, and the cut between them. */
   --color-*: initial;
-  --color-deep: #161312; /* charcoal: the title screen and the pages' background */
-  --color-dusk: #1f1b19; /* panels over the world: menus, dialogue, overlays */
-  --color-raised: #2c2724; /* raised surfaces inside panels; dividers */
-  --color-edge: #6f6660; /* control borders (3.3:1 on deep) */
-  --color-paper: #efe7db; /* primary text (13.9:1) */
-  --color-muted: #b3a99e; /* secondary text (7.4:1) */
-  --color-amber: #ffb347; /* selected, active and focused only (9.6:1) */
-  --color-energy: #ff4a1f; /* flame: the cut, brush strokes, the sakura mark; never state or text */
-  --color-ember: #c02716; /* red fills under paper text: the main action (4.8:1 with paper) */
-  --color-error: #ff8f85; /* form errors, always with text (7.8:1) */
-  /* Washi: the paper of the panels in the world, and its ink. Contrast is on
-     washi. Inside a washi sheet the dusk colours are swapped for these (see
-     the washi utility), so the same components read as ink on paper. */
-  --color-washi: #e9dccb; /* paper panels in the world */
-  --color-ink: #1c1714; /* text on washi (13.2:1) */
-  --color-ink-muted: #5a4d44; /* secondary text on washi (6.0:1) */
-  --color-ink-line: #cdbda7; /* dividers and quiet fills on washi */
-  --color-ink-edge: #84705f; /* control borders on washi (3.4:1) */
-  --color-amber-ink: #9a4a00; /* amber on washi: selected, active, focused (4.6:1) */
-
-  /* The 2D site, on its own three (Sakif, 2026-12-25; see site.css). The
-     warm colours above belong to the island and its interface. */
   --color-obsidian: #060607;
   --color-ice: #dce4eb;
   --color-racing: #e10600; /* on ice 3.8:1, on obsidian 4.4:1, under white 4.9:1 */
 
   /* Type scale: one token per role, with its line height, tracking and weight. */
   --text-*: initial;
-  --text-display: clamp(3.5rem, 1rem + 10vw, 11rem);
-  --text-display--line-height: 1;
-  --text-display--letter-spacing: -0.01em;
-  --text-display--font-weight: 600;
-  --text-title: clamp(2.5rem, 1rem + 5vw, 5.5rem);
-  --text-title--line-height: 1.05;
-  --text-title--letter-spacing: -0.005em;
-  --text-title--font-weight: 600;
-  --text-heading: clamp(1.75rem, 1rem + 2.5vw, 3rem);
-  --text-heading--line-height: 1.15;
-  --text-heading--letter-spacing: 0em;
-  --text-heading--font-weight: 600;
-  --text-lead: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
-  --text-lead--line-height: 1.45;
   --text-body: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
   --text-body--line-height: 1.6;
-  --text-meta: 0.875rem;
-  --text-meta--line-height: 1.5;
-  --text-meta--letter-spacing: 0.005em;
-  --text-meta--font-weight: 500;
-
-  /* The 2D site's own sizes. */
   /* A name is the picture: as wide as the screen allows, but never so tall
      that a short window loses what stands under it. The front's goes by its
      8:5 picture, so it never runs into him. */
@@ -95,183 +51,12 @@
   --spacing-section: clamp(6rem, 12vw, 12.5rem);
   --container-content: 100rem;
 
-  /* Shape: panels and buttons lose a corner to the cut (see cut-corner below);
-     media stays square. No shadows on UI; the 3D scene has real ones. */
+  /* Shape: corners stay square, and nothing casts a shadow. */
   --radius-*: initial;
-  --radius-control: 6px;
   --shadow-*: initial;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
-
-  /* A brush stroke painting itself round, once (ink-stroke-sweep). */
-  --animate-ink-draw: ink-draw 1.3s cubic-bezier(0.76, 0, 0.24, 1) 0.15s both;
-  @keyframes ink-draw {
-    from {
-      --draw: 0deg;
-    }
-    to {
-      --draw: 360deg;
-    }
-  }
-}
-
-/* Typed, so the sweep's angle interpolates instead of jumping. */
-@property --draw {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 360deg;
-}
-
-/* Links: the underline draws in on hover and focus. No arrows. */
-@utility link-underline {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-repeat: no-repeat;
-  background-position: 0 100%;
-  background-size: 0% 1px;
-  transition: background-size var(--duration-fast) var(--ease-out-expo);
-
-  &:hover,
-  &:focus-visible {
-    background-size: 100% 1px;
-  }
-}
-
-/*
- * The cut: a 45° bottom-right corner, the direction of the loader's diagonal.
- * clip-path would also clip a focus outline, so the element stays unclipped
- * and two layers draw the shape: ::before is the border, ::after the fill
- * inset by the border width. --cut is 6px on controls and 12px on panels.
- * Focus thickens the border to 2px in amber. An inset fill keeps the band
- * even along the diagonal by trimming its own cut by (2 - sqrt 2) per pixel.
- */
-@utility cut-corner {
-  --cut: 6px;
-  --cut-border: 1px;
-  --cut-line: var(--color-edge);
-  --cut-fill: var(--color-raised);
-  position: relative;
-  isolation: isolate;
-
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-  }
-
-  &::before {
-    inset: 0;
-    background-color: var(--cut-line);
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% calc(100% - var(--cut)),
-      calc(100% - var(--cut)) 100%,
-      0 100%
-    );
-  }
-
-  &::after {
-    --inner-cut: calc(var(--cut) - var(--cut-border) * 0.586);
-    inset: var(--cut-border);
-    background-color: var(--cut-fill);
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% calc(100% - var(--inner-cut)),
-      calc(100% - var(--inner-cut)) 100%,
-      0 100%
-    );
-    transition: background-color var(--duration-fast) var(--ease-out-expo);
-  }
-
-  &:focus-visible {
-    --cut-border: 2px;
-    --cut-line: var(--color-amber);
-    outline: none;
-  }
-}
-
-/*
- * Washi: a sheet of Sakif's washi paper, for the panels in the world. The
- * sheet is a layer of its own (::before) with rough, deckled edges from the
- * #deckle filter (PaperFilters, in the layout) and an aged rim, and its
- * bottom-right corner cut clean at 45°, as the blade would: the site's cut.
- * The sheet sits --deckle / 2 inside the box, so its rough edge never
- * crosses it (a wipe's clip-path would shave it flat). --cut sets the
- * corner: 12px on panels, 6px on small controls.
- *
- * Inside, the dusk colours are swapped for ink on paper, so text-paper,
- * text-muted, border-raised, cut-corner controls and the amber focus ring
- * all read on washi without each component knowing. Text on an ink fill
- * says text-washi.
- */
-@utility washi {
-  --cut: 12px;
-  --deckle: 8px;
-  --color-paper: var(--color-ink);
-  --color-muted: var(--color-ink-muted);
-  --color-raised: var(--color-ink-line);
-  --color-edge: var(--color-ink-edge);
-  --color-amber: var(--color-amber-ink);
-  position: relative;
-  isolation: isolate;
-  color: var(--color-ink);
-  scrollbar-color: var(--color-ink-edge) transparent;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: calc(var(--deckle) / 2);
-    z-index: -1;
-    pointer-events: none;
-    background: var(--color-washi) url("/images/ui/washi.webp") 0 0 / 384px;
-    box-shadow:
-      inset 0 0 0 1px rgb(110 78 50 / 0.24),
-      inset 0 0 30px rgb(120 82 48 / 0.32);
-    filter: url(#deckle);
-    clip-path: polygon(
-      -2rem -2rem,
-      calc(100% + 2rem) -2rem,
-      calc(100% + 2rem) calc(100% - var(--cut) - 2rem),
-      calc(100% - var(--cut) - 2rem) calc(100% + 2rem),
-      -2rem calc(100% + 2rem)
-    );
-  }
-
-  & ::selection {
-    background-color: var(--color-ink);
-    color: var(--color-washi);
-  }
-}
-
-/*
- * Ink: a brush stroke from Sakif's stroke sheet (public/images/ui), painted
- * in the current colour. --stroke names the image; the stroke stretches to
- * the element's box.
- */
-@utility ink-stroke {
-  background-color: currentColor;
-  mask: var(--stroke) center / 100% 100% no-repeat;
-}
-
-/*
- * A brush stroke painting itself round: the stroke, cut by a sweep that
- * starts at --from and has reached --draw (angles, clockwise from the top).
- * Whole until something animates --draw.
- */
-@utility ink-stroke-sweep {
-  background-color: currentColor;
-  mask:
-    var(--stroke) center / 100% 100% no-repeat,
-    conic-gradient(
-      from var(--from, 0deg),
-      #000 var(--draw, 360deg),
-      transparent 0
-    );
-  mask-composite: intersect;
 }
 
 /* next/font sets these variables on <html>, so reference them inline. The
@@ -283,8 +68,6 @@
   --color-soft: var(--soft);
   --color-rule: var(--rule);
   --font-site: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-shippori-mincho), ui-serif, Georgia, serif;
-  --font-sans: var(--font-mona-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -299,13 +82,13 @@
 
   html {
     background-color: var(--color-obsidian);
-    color: var(--color-paper);
+    color: var(--color-ice);
     color-scheme: dark;
-    scrollbar-color: var(--color-raised) transparent;
+    scrollbar-color: #2c2724 transparent;
   }
 
   body {
-    @apply font-sans text-body antialiased;
+    @apply font-site text-body antialiased;
   }
 
   /* Even heading lines; no single-word last lines in running text. */
@@ -321,14 +104,9 @@
     text-wrap: pretty;
   }
 
-  ::selection {
-    background-color: var(--color-amber);
-    color: var(--color-deep);
-  }
-
-  /* Focus is always visible and always amber, like lantern light. */
+  /* Focus is always visible. */
   :focus-visible {
-    outline: 2px solid var(--color-amber);
+    outline: 2px solid var(--color-ice);
     outline-offset: 2px;
   }
 

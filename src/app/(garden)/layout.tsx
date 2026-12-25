@@ -19,8 +19,8 @@ export const viewport: Viewport = {
 };
 
 /**
- * A root layout of its own: the garden stands apart from the pages and from
- * the first island, and loads nothing of either.
+ * A root layout of its own: the garden stands apart from the pages, and loads
+ * nothing of theirs.
  */
 export default function GardenLayout({ children }: LayoutProps<"/">) {
   return (

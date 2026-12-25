@@ -3,19 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
-import { focusWorld } from "@/components/hud/input-layer";
 import { measure, place, toX } from "@/components/site/cut";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { gsap, useGSAP } from "@/lib/gsap";
-import * as sfx from "@/lib/sfx";
-import { useGame } from "@/stores/game";
 
 /**
  * A page opened from inside the site (a project, about, contact), over the
- * page or the paused world it was opened from. It comes in behind the cut,
- * which sweeps the old page away; closing sweeps it back, and whatever was
- * underneath is where it was left. A modal page: it scrolls on its own and
- * closes on Esc, its Close button or the browser's back.
+ * page it was opened from. It comes in behind the cut, which sweeps the old
+ * page away; closing sweeps it back, and the page underneath is where it was
+ * left. A modal page: it scrolls on its own and closes on Esc, its Close
+ * button or the browser's back.
  */
 export function PageOverlay({
   title,
@@ -48,15 +45,11 @@ export function PageOverlay({
     };
   }, [documentTitle]);
 
-  useEffect(() => {
-    sfx.uiOpen();
-    useGame.getState().setOverlay(true);
-    return () => {
-      useGame.getState().setOverlay(false);
-      // Unmounting removes the dialog without closing it, so the browser
-      // doesn't hand focus back. It goes to the link that opened this page:
-      // the one in an open board or menu, else the one on the page. Opened
-      // by a key in the world (C), there's no link, so the world gets it.
+  // Unmounting removes the dialog without closing it, so the browser doesn't
+  // hand focus back. It goes to the link that opened this page: the one in an
+  // open menu, else the one on the page.
+  useEffect(
+    () => () => {
       const links = [
         ...document.querySelectorAll<HTMLElement>(`a[href="${href}"]`),
       ];
@@ -64,12 +57,10 @@ export function PageOverlay({
         links.find((el) => el.closest("dialog[open]")) ??
         links.find((el) => el.offsetParent !== null);
       // A frame later, once the router has finished with the page it's back on.
-      requestAnimationFrame(() => {
-        if (link) link.focus({ preventScroll: true });
-        else focusWorld();
-      });
-    };
-  }, [href]);
+      requestAnimationFrame(() => link?.focus({ preventScroll: true }));
+    },
+    [href],
+  );
 
   // Back to a history entry Next didn't make (a plain #anchor link) brings
   // the URL back but not the page, and the overlay would stay. Send the
@@ -95,7 +86,6 @@ export function PageOverlay({
   const close = () => {
     if (closing.current) return;
     closing.current = true;
-    sfx.uiClose();
     const back = () => router.back();
     if (reducedMotion) back();
     else sweep(dialog.current, page.current, line.current, "left", 0.65, back);

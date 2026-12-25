@@ -1,7 +1,6 @@
 "use client";
 
 import { ReactLenis, useLenis, type LenisRef } from "lenis/react";
-import { MotionConfig } from "motion/react";
 import { useRef, type ReactNode } from "react";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -34,7 +33,7 @@ export function Providers({ children }: { children: ReactNode }) {
       }}
     >
       <ScrollTriggerSync />
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      {children}
     </ReactLenis>
   );
 }

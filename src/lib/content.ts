@@ -2,16 +2,9 @@ import "server-only";
 
 import { cache } from "react";
 
-import { dialogues } from "@/content/dialogue";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
-import type {
-  Dialogue,
-  DialogueId,
-  Profile,
-  Project,
-  ProjectCategory,
-} from "@/content/types";
+import type { Profile, Project, ProjectCategory } from "@/content/types";
 
 // The one way components read content. These return the typed seed data for
 // now and will query Payload later without changing their signatures.
@@ -22,8 +15,6 @@ export type {
   CaseStudy,
   CaseStudyBlock,
   Capability,
-  Dialogue,
-  DialogueId,
   EducationEntry,
   ExperienceEntry,
   FileAsset,
@@ -71,8 +62,8 @@ export const getProjectSlugs = cache(async (): Promise<string[]> =>
 );
 
 /**
- * The 3D models, shown at /3d and through the armory in the world: those
- * with a render of Sakif's to show them by.
+ * The 3D models, shown at /3d: those with a render of Sakif's to show them
+ * by.
  */
 export const getModels = cache(async (): Promise<Project[]> =>
   projects.filter((p) => p.category === "3d" && p.cover),
@@ -91,9 +82,4 @@ export const getNextCaseStudy = cache(
     const next = studies[(i + 1) % studies.length];
     return next?.slug === slug ? undefined : next;
   },
-);
-
-/** What signs and Sakif say in the world, by who's speaking. */
-export const getDialogues = cache(
-  async (): Promise<Record<DialogueId, Dialogue>> => dialogues,
 );

@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * /contact opened from inside the site (the header, the menu): the details
- * over the page or the paused world, with the URL of their own page.
+ * over the page, with the URL of their own page.
  */
 export default async function ContactOverlayPage() {
   const profile = await getProfile();

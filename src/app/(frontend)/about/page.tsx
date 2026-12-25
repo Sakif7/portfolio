@@ -15,9 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The character sheet on its own, for a shared link or a refresh. Opened from
- * inside the world (C, or the menu), the same route shows over it instead
- * (see the @overlay slot).
+ * Who he is, for a shared link or a refresh. Opened from inside the site, the
+ * same route shows over the page instead (see the @overlay slot).
  */
 export default async function AboutPage() {
   const profile = await getProfile();

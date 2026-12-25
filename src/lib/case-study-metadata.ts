@@ -6,8 +6,8 @@ import { getProject } from "@/lib/content";
 
 /**
  * A case study's title, description, canonical URL and link preview. Its own
- * page and its overlay over the world share them, so the tab and the history
- * entry name the case study either way.
+ * page and its overlay share them, so the tab and the history entry name the
+ * case study either way.
  */
 export async function caseStudyMetadata(slug: string): Promise<Metadata> {
   const project = await getProject(slug);

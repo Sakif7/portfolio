@@ -1,9 +1,9 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 
-import { RENDER_QUALITY } from "@/components/models/model-list";
 import type { Project } from "@/lib/content";
 
+import { RENDER_QUALITY } from "./models-article";
 import { ProjectRows } from "./project-rows";
 import { SiteLink } from "./site-link";
 

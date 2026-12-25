@@ -2,7 +2,6 @@ import "server-only";
 
 import { cache } from "react";
 
-import { toMilestones } from "@/components/hud/content";
 import type {
   Ending,
   GardenPage,
@@ -10,6 +9,7 @@ import type {
   RoadStone,
 } from "@/components/garden/types";
 import { getProfile, getProjects } from "@/lib/content";
+import { during } from "@/lib/dates";
 
 // Which place in the garden holds what. The words come from the content, so
 // a change there shows on the page of the stamp book too.
@@ -88,12 +88,42 @@ export const getEnding = cache(async (): Promise<Ending> => {
   };
 });
 
-/** The seven stones between the gate and the workshop, oldest first. */
+/**
+ * The seven stones between the gate and the workshop: the degrees, the award
+ * and the jobs, oldest first, each at the year it began. A stone names the
+ * place, then says what and when; a job adds what he did there.
+ */
 export const getRoadStones = cache(async (): Promise<RoadStone[]> => {
-  const profile = await getProfile();
-  return toMilestones(profile).map(({ year, dialogue }) => ({
-    year,
-    title: dialogue.speaker,
-    lines: dialogue.pages,
-  }));
+  const { education, awards, experience } = await getProfile();
+  const entries = [
+    ...education.map((school) => ({
+      start: school.start,
+      title: school.institution,
+      lines: [
+        `${school.degree}${school.note ? ` (${school.note})` : ""}, ${during(school.start, school.end)}.`,
+      ],
+    })),
+    ...awards.map((award) => ({
+      start: String(award.year),
+      title: award.title,
+      lines: [
+        award.detail ? `${award.detail}, ${award.year}.` : `${award.year}.`,
+      ],
+    })),
+    ...experience.map((job) => ({
+      start: job.start,
+      title: job.organization,
+      lines: [
+        `${job.role} in ${job.location}, ${during(job.start, job.end)}.`,
+        job.summary,
+      ],
+    })),
+  ];
+  return entries
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map(({ start, title, lines }) => ({
+      year: start.slice(0, 4),
+      title,
+      lines,
+    }));
 });

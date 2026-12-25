@@ -13,8 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * /3d opened from inside the site (going into the armory, I, the menu): the
- * models over the paused world or the page, with the URL of their own page.
+ * /3d opened from inside the site (the header, the menu): the models over the
+ * page, with the URL of their own page.
  */
 export default async function ModelsOverlayPage() {
   const [profile, models] = await Promise.all([getProfile(), getModels()]);

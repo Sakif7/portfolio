@@ -10,8 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * /about opened from inside the site (C in the world, the menu): the
- * character sheet over the paused world, with the URL of its own page.
+ * /about opened from inside the site (the header, the menu): who he is, over
+ * the page, with the URL of its own page.
  */
 export default async function AboutOverlayPage() {
   const profile = await getProfile();

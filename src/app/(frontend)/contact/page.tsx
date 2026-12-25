@@ -16,8 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * How to get in touch, for a shared link or a refresh. Opened from inside the
- * site, the same route shows over the world or the page instead (see the
- * @overlay slot). Into the world from here starts at the shrine.
+ * site, the same route shows over the page instead (see the @overlay slot).
  */
 export default async function ContactPage() {
   const profile = await getProfile();

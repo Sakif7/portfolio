@@ -28,8 +28,8 @@ export async function generateMetadata({
 }
 
 /**
- * /work/[slug] opened from inside the site (the quest board, the menu): the
- * case study over the paused world, with the URL of its own page.
+ * /work/[slug] opened from inside the site: the case study over the page,
+ * with the URL of its own page.
  */
 export default async function CaseStudyOverlayPage({
   params,

@@ -1,10 +1,15 @@
 import Image from "next/image";
 import { useId } from "react";
 
-import { RENDER_QUALITY } from "@/components/models/model-list";
 import type { Project } from "@/lib/content";
 
 import { EnterGarden } from "./enter-garden";
+
+/**
+ * The renders' image quality: their studio skies and backdrops are smooth
+ * gradients, which band in blocks at the default 75 (allowed in next.config).
+ */
+export const RENDER_QUALITY = 90;
 
 /** The 3D work, on the night side: each render the width of the page. */
 export function ModelsArticle({

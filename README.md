@@ -1,14 +1,14 @@
 # Saadman Sakif — portfolio
 
-Personal site of Saadman Sakif, a software developer in Chattogram, Bangladesh: a 2D site with two sides, and a garden to walk through in 3D.
+Personal site of Saadman Sakif, a software developer in Chattogram, Bangladesh: a 2D site with two sides, and a garden to walk through in 3D. The site before this one, with its 3D island, is on the `legacy` branch.
 
 ## Stack
 
 - [Next.js](https://nextjs.org) 16 (App Router, Turbopack, React Compiler) and React 19
 - Tailwind CSS 4
-- three.js with React Three Fiber, drei and postprocessing
-- GSAP (ScrollTrigger, SplitText), Motion and Lenis for animation and scrolling
-- Zustand for shared client state, Zod for validation
+- three.js for the garden
+- GSAP (ScrollTrigger, SplitText) and Lenis for animation and scrolling
+- Zod for validation
 
 A CMS (Payload, Postgres and Cloudflare R2) and a contact form (Resend and Cloudflare Turnstile) come next.
 
@@ -44,7 +44,6 @@ src/
   app/(garden)/       /garden, the game (its own root layout)
   components/site/    The 2D site: two sides and the cut between them
   components/garden/  The game: engine/ and hero/ in plain three.js, screens/ in React
-  components/canvas/  The first island, still open from the foot of the site
   content/            Typed content; seeds the CMS later
   lib/                Shared helpers; garden.ts says which place holds what
   styles/             globals.css (tokens), site.css (the 2D site)
@@ -80,6 +79,6 @@ node scripts/moves/bake.mjs cut_1                     # only that one (no name: 
 node scripts/moves/bake.mjs --raw sakif-blender.glb   # also a copy for Blender
 ```
 
-It prints how far each wrist bends, leans and turns, and whether an arm falls short or a foot slides. The world's timings (when a cut lands, when the blade leaves the scabbard) are in `combat.ts` and `player.tsx`, next to the names of the clips.
+It prints how far each wrist bends, leans and turns, and whether an arm falls short or a foot slides. The timings (when a cut lands, when the blade leaves the scabbard) are in `components/garden/hero/walker.mjs`, next to the names of the clips.
 
 Walking and running come from recordings of real people: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

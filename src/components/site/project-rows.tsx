@@ -3,10 +3,17 @@
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { toSideQuest } from "@/components/hud/content";
 import { gsap } from "@/lib/gsap";
-import type { Project } from "@/lib/content";
+import type { Project, ProjectLink } from "@/lib/content";
 import { cn } from "@/lib/utils";
+
+/** What each kind of link does, said as the action. */
+const LINK_LABELS: Record<ProjectLink["kind"], string> = {
+  live: "Open live site",
+  video: "Watch the video",
+  repo: "View the code",
+  demo: "Try the demo",
+};
 
 /**
  * Projects as rows of words. Beside them a leaning window keeps level with
@@ -62,40 +69,37 @@ export function ProjectRows({
         data-open={active.now >= 0 || undefined}
       >
         <ul>
-          {projects.map((project, i) => {
-            const quest = toSideQuest(project);
-            return (
-              <li
-                key={project.slug}
-                className="row"
-                onPointerEnter={(event) => look(i, event.currentTarget)}
-              >
-                <p className="row-name text-large">{project.title}</p>
-                <div className="row-words">
-                  <p className="text-plain">
-                    {project.summary}
-                    {quest.inProgress ? " In progress." : null}
+          {projects.map((project, i) => (
+            <li
+              key={project.slug}
+              className="row"
+              onPointerEnter={(event) => look(i, event.currentTarget)}
+            >
+              <p className="row-name text-large">{project.title}</p>
+              <div className="row-words">
+                <p className="text-plain">
+                  {project.summary}
+                  {project.status === "in-progress" ? " In progress." : null}
+                </p>
+                {project.links.length ? (
+                  <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+                    {project.links.map((link) => (
+                      <a
+                        key={link.url}
+                        href={link.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="act text-small"
+                      >
+                        {LINK_LABELS[link.kind]}
+                        <span className="sr-only"> of {project.title}</span>
+                      </a>
+                    ))}
                   </p>
-                  {quest.links.length ? (
-                    <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
-                      {quest.links.map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="act text-small"
-                        >
-                          {link.label}
-                          <span className="sr-only"> of {project.title}</span>
-                        </a>
-                      ))}
-                    </p>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
+                ) : null}
+              </div>
+            </li>
+          ))}
         </ul>
         <div ref={window_} aria-hidden className="rows-window">
           {projects.map((project, i) =>

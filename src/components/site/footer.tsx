@@ -1,8 +1,6 @@
 import { env } from "@/env";
 import { getProfile } from "@/lib/content";
 
-import { FirstIslandLink } from "./first-island-link";
-
 const date = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
@@ -20,7 +18,6 @@ export async function Footer() {
         <p>
           {profile.name}, {profile.location}
         </p>
-        <FirstIslandLink />
         {sha ? (
           <p>
             Build{" "}

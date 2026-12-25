@@ -88,26 +88,12 @@ export interface Project {
   caseStudy?: CaseStudy;
 }
 
-/**
- * Who speaks in the world: Sakif at the gate and in the teahouse, the
- * signpost, and Sakif at the armory's sword stands.
- */
-export type DialogueId =
-  "intro" | "signpost" | "teahouse" | "zangetsu" | "dragon-slayer";
-
-export interface Dialogue {
-  speaker: string;
-  /** Sakif's own lines show his portrait. */
-  portrait: boolean;
-  pages: string[];
-}
-
 export interface Capability {
   name: string;
   skills: string[];
 }
 
-/** Something Sakif is brought in to do, as the quick view's "What I do". */
+/** Something Sakif is brought in to do, as the front page's "What I do". */
 export interface Service {
   title: string;
   body: string;

@@ -16,9 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The 3D work on its own, for a shared link or a refresh. Opened from inside
- * the site (the armory, I, the menu), the same route shows over the world or
- * the page instead (see the @overlay slot). Into the world from here starts
- * at the armory.
+ * the site, the same route shows over the page instead (see the @overlay
+ * slot).
  */
 export default async function ModelsPage() {
   const models = await getModels();
