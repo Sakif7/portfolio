@@ -17,7 +17,7 @@ export function FrontDay({ profile }: { profile: Profile }) {
     <>
       <div className="front-picture">
         <Image
-          src="/images/site/front-day.webp"
+          src="/images/site/front-photo.webp"
           alt={profile.portrait.alt}
           fill
           priority
@@ -26,7 +26,7 @@ export function FrontDay({ profile }: { profile: Profile }) {
           className="object-cover object-[50%_40%] tall:hidden"
         />
         <Image
-          src="/images/site/front-day-tall.webp"
+          src="/images/site/front-photo-tall.webp"
           alt={profile.portrait.alt}
           fill
           priority
