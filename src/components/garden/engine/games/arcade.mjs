@@ -1,6 +1,7 @@
 // One of the two arcade machines in the hall. The lens stands before its tube;
 // what happens on it is drawn point by point, and has its own little music.
 import * as THREE from "three";
+import { Hands, turned } from "../../hero/hands.mjs";
 import { NightRun, Pond } from "./carts.mjs";
 import { Pixels } from "./pixels.mjs";
 
@@ -11,6 +12,22 @@ const soft = (x) => {
   return x * x * x * (x * (6 * x - 15) + 10);
 };
 const CARTS = [NightRun, Pond];
+// The machine's stick and its row of buttons, from the middle of its tube: into
+// the hall, to the player's left, up. The board they are on leans towards him.
+const STICK = [-0.145, 0.17, -0.193];
+const BUTTON = [-0.158, -0.074, -0.274];
+const LEAN = 0.26;
+/** Where he stands, and where his eyes are: from the tube, and up. */
+const STAND = 0.75;
+const EYE = [-0.57, 0.19];
+/** His right hand over the buttons, thumb to little finger (hands.mjs). */
+const OVER = [
+  [4, 12, 10, 10, 14],
+  [26, 34, 14],
+  [28, 36, 16],
+  [30, 38, 18],
+  [32, 42, 20],
+];
 const SILENT = { jump() {}, cut() {}, coin() {}, hit() {}, end() {} };
 
 /** Both machines while nobody plays: each shows what it is. */
@@ -139,28 +156,86 @@ export default class Arcade {
       this.glass.canvas.width,
       this.glass.canvas.height,
     );
-    this.eye = { p: new V(), to: new V(), fov: 42 };
+    this.eye = { p: new V(), to: new V(), fov: 54 };
     this.soft = 2.5;
     this.held = new Set();
+    /** One sees with his eyes: his hands, and nothing else of him. */
+    this.inside = true;
+    this.hands = new Hands(tools.walker);
+    this.over = this.hands.aside(() => ({
+      shape: this.hands.bent("r", OVER),
+      tip: this.hands.pad("r", "index").p,
+    }));
+    this.fit = {
+      body: () => this.hands.bend(13, 0, 0),
+      hands: (dt) => this.lead(dt),
+    };
+    this.push = { x: 0, one: 0, two: 0 };
+  }
+
+  // his metal hand on the stick, the other one over the buttons
+  lead(dt) {
+    const { hands, push, over } = this;
+    const { hall, mover, down } = this.k;
+    const [x, y, z] = hall.meta.arcades[this.i];
+    const own = ([a, left, up]) =>
+      Hands.own(mover, hall.place(x + a, y + left, z + up));
+    const to =
+      (down("KeyA") || down("ArrowLeft") ? 1 : 0) -
+      (down("KeyD") || down("ArrowRight") ? 1 : 0);
+    push.x += (to - push.x) * (1 - Math.exp(-dt * 22));
+    push.one *= Math.exp(-dt * 16);
+    push.two *= Math.exp(-dt * 16);
+
+    const ball = own(STICK);
+    ball.x += 0.011 * push.x;
+    const q = turned([-0.1 - 0.14 * push.x, -0.5, 0.86], [-0.15, -0.88, -0.45]);
+    const palm = new V(0.004, 0.088, -0.047);
+    hands.reach("l", ball.clone().sub(palm.applyQuaternion(q)), q, dt);
+    hands.wrap("l", (p) => p.distanceTo(ball) - 0.024, {
+      least: [16, 24, 10],
+      most: [62, 74, 44],
+    });
+    hands.thumb("l", [10, 26, 22, 26, 2]);
+
+    // the board: a point on it, and which way is up from it
+    const on = own(BUTTON);
+    const up = new V(0, Math.cos(LEAN), -Math.sin(LEAN));
+    const spot = on.clone().addScaledVector(up, 0.004 - 0.009 * push.one);
+    const r = turned([0.12, -0.34, 0.93], [0.08, -0.96, -0.25]);
+    hands.reach("r", spot.sub(over.tip.clone().applyQuaternion(r)), r, dt);
+    hands.fingers("r", over.shape);
+    // the other fingers lie on it, and one of them hits
+    hands.wrap("r", (p) => p.clone().sub(on).dot(up) + 0.004, {
+      least: [22, 28, 10],
+      most: [52, 60, 34],
+    });
+    hands.P.curl("ring1r", 34 + 13 * push.two);
   }
 
   start() {
     const { hall, mover, follow, walker } = this.k;
     const [x, y] = hall.meta.arcades[this.i];
-    const p = hall.place(x - 0.72, y);
+    const p = hall.place(x - STAND, y);
     mover.place(p.x, p.z, hall.heading(-90));
     follow.snap(mover);
+    walker.show(false);
     walker.first = hall.light.first = true;
+    this.hands.swing = { l: null, r: null };
+    walker.begin("arms_crossed", 0);
+    walker.act.fit = this.fit;
     hall.machines.busy = this.i;
     this.cart.best = this.k.best(this.cart.constructor.id);
     this.cart.on = true;
     this.t = 0;
-    this.beat = 0;
     this.again();
   }
 
   again() {
+    const { sound } = this.k;
     this.cart.reset();
+    sound.bleep("start");
+    void sound.tune(this.i);
     this.pad = { jump: false, cut: false };
     this.phase = "play";
     this.k.tell({
@@ -172,8 +247,12 @@ export default class Arcade {
 
   stop() {
     this.k.hall.machines.busy = -1;
+    void this.k.sound.tune(null);
     this.phase = null;
     this.held.clear();
+    const { walker } = this.k;
+    walker.show(false);
+    if (walker.act) walker.begin(null, 0);
   }
 
   dispose() {}
@@ -188,9 +267,17 @@ export default class Arcade {
         this.again();
       return true;
     }
-    if (name === " " || name === "w") this.pad.jump = true;
+    if ([" ", "w", "e", "d", "enter", "k"].includes(name))
+      this.k.sound.button();
+    if (name === " " || name === "w") {
+      this.pad.jump = true;
+      this.push.one = 1;
+    }
     if (name === " ") this.held.add(" ");
-    if (["e", "d", "enter", "k"].includes(name)) this.pad.cut = true;
+    if (["e", "d", "enter", "k"].includes(name)) {
+      this.pad.cut = true;
+      this.push.two = 1;
+    }
     return [" ", "w", "a", "s", "d", "e", "enter", "k"].includes(name);
   }
 
@@ -216,6 +303,7 @@ export default class Arcade {
     }
     if (cart.over && this.phase === "play") {
       this.phase = "over";
+      void this.k.sound.tune(null);
       this.k.tell({
         id: "arcade",
         phase: "over",
@@ -246,26 +334,20 @@ export default class Arcade {
       );
     }
     this.glass.done();
-    // the tune: sixteenths, a little faster as it goes
-    if (this.phase === "play") {
-      const every =
-        60 / (cart instanceof NightRun ? 132 + cart.speed * 0.12 : 84) / 4;
-      this.beat += real;
-      while (this.beat > every) {
-        this.beat -= every;
-        this.k.sound.chip(this.i, (this.note = ((this.note ?? -1) + 1) % 64));
-      }
-    }
+    // the tune gets a little faster as he does
+    if (this.phase === "play" && cart instanceof NightRun)
+      this.k.sound.tempo(0.97 + cart.speed * 0.0005);
   }
 
   look() {
     const { hall } = this.k;
     const [x, y, z] = hall.meta.arcades[this.i];
-    const k = soft(this.t / 1.1);
+    // with his eyes, and a little closer in the first second
+    const k = soft(this.t / 1.3);
     this.eye.p.copy(
-      hall.place(x - 1.35 + 0.55 * k, y + 0.3 * (1 - k), z + 0.3 - 0.18 * k),
+      hall.place(x + EYE[0] - 0.09 * (1 - k), y, z + EYE[1] + 0.03 * (1 - k)),
     );
-    this.eye.to.copy(hall.place(x, y, z - 0.045));
+    this.eye.to.copy(hall.place(x, y, z - 0.075));
     return this.eye;
   }
 

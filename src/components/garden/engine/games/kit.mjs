@@ -3,6 +3,7 @@
 // and presses it on. Every time it's another machine.
 import * as THREE from "three";
 import * as S from "../shaders.mjs";
+import { Table } from "./cutters.mjs";
 import { Facets } from "./facets.mjs";
 import { shape, SIZE } from "./kits.mjs";
 
@@ -14,12 +15,6 @@ const soft = (x) => {
 };
 
 export const moves = "kit";
-const TAKES = ["low", "high"].flatMap((a) =>
-  ["low", "mid", "top"].map((b) => `kit_${a}_${b}`),
-);
-export const once = Object.fromEntries(
-  TAKES.map((n) => [n, { free: 1.2, fade: 0.12 }]),
-);
 
 // On the table, seen from the lens: x to the right, y up from its top, z to
 // the lens. He stands behind it.
@@ -27,23 +22,24 @@ const MODEL = [-0.1, 0.03, -0.12];
 const FRAME = [0.37, 0.045, -0.1];
 const HIM = [-0.1, -0.64];
 /** The frame is so many of a machine's hundredths wide and at most so high. */
-const WIDE = 148;
-const HIGH = 114;
+const WIDE = 142;
+/** Room beside the parts: his hand has to get round the last one. */
+const [LEFT, RIGHT] = [7, 13];
+const HIGH = 107;
 const GAP = 5;
 const PLASTIC = [0.15, 0.155, 0.17, 0];
-
-// when his hand has it, when it's over its place, when it's on
-const CUT = 0.42;
-const OVER = 0.92;
-const ON = 1.02;
-const NEXT = 1.12;
-
-/** Where the pinch of his left hand is, seen from its wrist. */
-const PINCH = new V(0.012, 0.138, -0.05);
 
 const VIEW = {
   build: { p: [0.06, 0.5, 1.58], to: [0.15, 0.297, -0.2], fov: 33.5 },
   done: { p: [0.36, 0.2, 0.98], to: [-0.05, 0.31, -0.2], fov: 36 },
+};
+/** From which side they come to their places. */
+const COMES = {
+  hips: [0, 0.06, -0.02],
+  body: [0, 0.06, -0.025],
+  back: [0, 0.015, -0.07],
+  head: [0, 0.06, -0.015],
+  tool: [0.02, 0.01, -0.07],
 };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
@@ -103,7 +99,7 @@ function pack(parts, seed) {
     const a = at[r.of[0]];
     const b = at[r.of.at(-1)];
     const off = (a.x - a.w / 2 + b.x + b.w / 2) / 2;
-    for (const i of r.of) at[i].x -= off;
+    for (const i of r.of) at[i].x -= off + (RIGHT - LEFT) / 2;
   }
   return { at, k, high: best.high, bars };
 }
@@ -136,6 +132,17 @@ export default class Building {
     this.rack.rotation.x = -0.07;
     this.bench.add(this.model, this.rack);
     this.foot = this.mesh(stand(), this.frame, this.model);
+    /** The shadows on the table come from the lamp above it. */
+    this.cast = new V(-0.5, 0.8, 0.34)
+      .normalize()
+      .transformDirection(this.bench.matrixWorld);
+    this.table = new Table({
+      walker: tools.walker,
+      bench: this.bench,
+      mesh: (list) => this.mesh(plain(list), this.frame, this.bench),
+      plastic: PLASTIC,
+      at: [HIM[0], z, HIM[1]],
+    });
     this.soft = 6;
     this.focus = new V();
     this.eye = { p: new V(), to: new V(), fov: 38 };
@@ -220,6 +227,7 @@ export default class Building {
   dispose() {
     this.clear();
     this.foot.geometry.dispose();
+    this.table.dispose();
     this.paint.dispose();
     this.frame.dispose();
     this.bench.removeFromParent();
@@ -253,6 +261,8 @@ export default class Building {
     void this.order();
     const { at, k, high, bars } = pack(kit.parts, kit.seed);
     const s = SIZE * k;
+    this.bars = bars;
+    this.rack.updateMatrix();
     this.sprue = this.mesh(
       frame(at, bars, high, kit.parts, s),
       this.frame,
@@ -282,6 +292,7 @@ export default class Building {
       return {
         id: part.id,
         twin: part.twin,
+        ...touch(part),
         mesh,
         light,
         mid,
@@ -308,8 +319,11 @@ export default class Building {
     this.phase = "look";
     this.t = 0;
     this.near = 0;
+    this.lens = null;
     this.want = null;
     walker.begin("kit_idle", 0);
+    walker.act.fit = this.table.fit;
+    this.table.rest();
     this.tell({
       phase: "look",
       of: this.parts.length,
@@ -364,15 +378,75 @@ export default class Building {
   }
 
   take(part) {
-    const { walker, mover } = this.k;
     this.part = part;
     this.phase = "fly";
     this.t = 0;
-    const high = part.spot.y * part.s + FRAME[1] > 0.25 ? "high" : "low";
-    const on =
-      part.id === "head" ? "top" : /hips|leg/.test(part.id) ? "low" : "mid";
-    walker.begin(`kit_${high}_${on}`, 0.12);
-    mover.aim = null;
+    this.part.way = this.places(part);
+    this.plan = this.table.take(part.way);
+    this.k.mover.aim = null;
+  }
+
+  // how far the stand turns so that this part's place is on his side
+  towardHim(part) {
+    const { min, max } = part.box(part.light.matrix);
+    const now = Math.atan2(min.x + max.x, min.z + max.z);
+    const turn = Math.atan2(0.4, -0.92) - now;
+    return turn - Math.PI * 2 * Math.round(turn / (Math.PI * 2));
+  }
+
+  /** Where the cutters bite, where his fingers have it, and where it goes. */
+  places(part) {
+    const { spot, s, mesh, light } = part;
+    const { x, y, w, h, row } = spot;
+    const [low, up] = [this.bars[row - 1], this.bars[row]];
+    const [foot, top] = [y - h / 2, y + h / 2];
+    const inRack = (a, b) =>
+      new V(a * s, b * s, 0).applyMatrix4(this.rack.matrix);
+    mesh.updateMatrix();
+    const inFrame = this.rack.matrix.clone().multiply(mesh.matrix);
+    light.updateMatrix();
+    // what it holds in its hand goes on last: for that it turns to him
+    const turn = part.id === "tool" ? this.towardHim(part) : 0;
+    const done = new M4()
+      .makeRotationY(turn)
+      .setPosition(...MODEL)
+      .multiply(light.matrix);
+    const { min, max } = part.box(done);
+    const mid = min.clone().add(max).multiplyScalar(0.5);
+    const side = mid.x - MODEL[0];
+    const edge = inRack(x + Math.min(w / 2, 17), y);
+    const back = {
+      x: mid.x + (max.x - mid.x) * clamp((0.02 - mid.x) * 2.5, -0.3, 0.8),
+      y: mid.y + 0.35 * (max.y - mid.y),
+    };
+    return {
+      cut: [
+        inRack(x, top + Math.min((up - top) / 2, 1.8)),
+        inRack(x, foot - Math.min((foot - low) / 2, 1.8)),
+      ],
+      // by its edge, from behind
+      hold: part.feel(
+        inFrame,
+        (q) => {
+          const [a, b, c] = [q.x - edge.x, q.y - edge.y, q.z - edge.z];
+          return a * a + b * b + 0.15 * c * c;
+        },
+        new V(0, 0, 1),
+        new V(-0.007, 0, 0),
+      ),
+      // by its back, from above
+      put: part.feel(
+        done,
+        (q) => q.z - min.z + 0.4 * Math.hypot(q.x - back.x, q.y - back.y),
+        new V(-0.3, -0.12, 0.95).normalize(),
+        new V(0, 0, 0.004),
+      ),
+      come: COMES[part.id]
+        ? new V(...COMES[part.id])
+        : new V(0.055 * Math.sign(side), 0.01, -0.035),
+      more: turn ? 0.26 : 0,
+      turn,
+    };
   }
 
   again() {
@@ -384,72 +458,88 @@ export default class Building {
 
   // ---- frame by frame
 
-  /** The pinch of his metal hand, on the table. */
-  pinch(out) {
-    const hand = this.k.him.poser.b.handl;
-    hand.updateWorldMatrix(true, false);
-    const p = new V().setFromMatrixPosition(hand.matrixWorld);
-    const q = new Q().setFromRotationMatrix(
-      new M4().extractRotation(hand.matrixWorld),
-    );
-    out.copy(PINCH).applyQuaternion(q).add(p);
-    return this.bench.worldToLocal(out);
-  }
-
   fly(part, t) {
     const { sound } = this.k;
+    const { one, two, free, on } = this.plan;
     const m = part.mesh;
-    if (t >= CUT && part.state === "frame") {
+    const said = part.told_ ?? (part.told_ = {});
+    const once = (what, at, f) => {
+      if (said[what] || t < at) return;
+      said[what] = true;
+      f();
+    };
+    const snip = (k) => {
+      sound.snip();
+      this.rattle = 1;
+      this.table.bits.fall(part.way.cut[k], 1 + k);
+    };
+    once("one", one, () => snip(0));
+    once("two", two, () => snip(1));
+    once("free", free, () => {
       part.state = "hand";
       this.bench.attach(m);
-      part.from = { p: m.position.clone(), q: m.quaternion.clone() };
-      // it's held by its middle
-      part.held = part.mid
-        .clone()
-        .multiplyScalar(part.s)
-        .applyQuaternion(part.from.q);
-      sound.snip();
+      part.from = {
+        q: m.quaternion.clone(),
+        // his fingers may be off by a hair: that goes on the way
+        off: m.position
+          .clone()
+          .sub(this.held(part, m.quaternion, part.way.hold.own, part.s)),
+      };
       this.tell({ phase: "fly", step: this.step, taken: this.taken });
+    });
+    if (part.state !== "hand") return;
+    const { hold, put } = part.way;
+    this.model.updateMatrix();
+    const to = part.light.position.clone().applyMatrix4(this.model.matrix);
+    const facing = this.model.quaternion
+      .clone()
+      .multiply(part.light.quaternion);
+    const turn = soft((t - free - 0.04) / (on - free - 0.16));
+    const size = part.s + (SIZE - part.s) * turn;
+    m.scale.setScalar(size);
+    m.quaternion.slerpQuaternions(part.from.q, facing, turn);
+    const p = this.held(
+      part,
+      m.quaternion,
+      hold.own.clone().lerp(put.own, turn),
+      size,
+    ).addScaledVector(part.from.off, 1 - soft((t - free) / 0.2));
+    m.position.lerpVectors(p, to, soft((t - on + 0.07) / 0.07));
+    if (t < on) return;
+    part.state = "on";
+    this.model.add(m);
+    m.position.copy(part.light.position);
+    m.quaternion.copy(part.light.quaternion);
+    m.scale.setScalar(SIZE);
+    part.flash = 1;
+    this.jolt = 1;
+    sound.click(this.step / (this.parts.length - 1));
+    this.k.shake(0.16);
+  }
+
+  /** He looks at what his hands do. */
+  get head() {
+    const { phase, t, plan, part, table } = this;
+    if (!table || phase === "wait") return null;
+    let at = new V(MODEL[0], 0.24, MODEL[2]);
+    if (phase === "fly" && t < plan.on + 0.12) {
+      const [a, b] = part.way.cut;
+      if (t > plan.free) at = table.fingers;
+      else at = a.clone().lerp(b, t < plan.one ? 0.2 : 0.7);
     }
-    if (part.state === "hand") {
-      const hand = this.pinch(new V());
-      const turn = soft((t - CUT - 0.04) / (OVER - CUT - 0.06));
-      this.model.updateMatrix();
-      const to = part.light.position.clone().applyMatrix4(this.model.matrix);
-      const face = this.model.quaternion
-        .clone()
-        .multiply(part.light.quaternion);
-      m.quaternion.slerpQuaternions(part.from.q, face, turn);
-      const held = part.mid
-        .clone()
-        .multiplyScalar(m.scale.x)
-        .applyQuaternion(m.quaternion);
-      const p = part.from.p
-        .clone()
-        .add(part.held)
-        .lerp(hand, soft((t - CUT) / 0.16));
-      p.sub(held);
-      const k = soft((t - OVER + 0.16) / (ON - OVER + 0.16));
-      m.position.lerpVectors(p, to, k);
-      const grow = part.s + (SIZE - part.s) * turn;
-      m.scale.setScalar(grow);
-      if (t >= ON) {
-        part.state = "on";
-        this.model.add(m);
-        m.position.copy(part.light.position);
-        m.quaternion.copy(part.light.quaternion);
-        m.scale.setScalar(SIZE);
-        part.flash = 1;
-        this.jolt = 1;
-        sound.click(this.step / (this.parts.length - 1));
-        this.k.shake(0.16);
-      }
-    }
+    return table.toward(at, phase === "done");
+  }
+
+  // where a part is when his fingers have this point of it
+  held(part, q, own, size) {
+    return this.table.fingers.sub(
+      own.clone().multiplyScalar(size).applyQuaternion(q),
+    );
   }
 
   update(dt, real) {
     if (!this.parts) return;
-    const { walker, sound, face, hall } = this.k;
+    const { sound, face, hall } = this.k;
     this.t += dt;
     const time = hall.world.u.time.value;
     if (["pick", "fly"].includes(this.phase)) this.clock += real;
@@ -459,7 +549,7 @@ export default class Building {
       this.tell({ phase: "pick", step: 0 });
     } else if (this.phase === "fly") {
       this.fly(this.part, this.t);
-      if (this.t > NEXT && this.part.state === "on" && !this.part.told) {
+      if (this.t > this.plan.next && !this.part.told) {
         this.part.told = true;
         this.step++;
         if (this.step === this.parts.length) this.finish();
@@ -472,17 +562,11 @@ export default class Building {
         }
       }
     }
-    // his hand is back: he goes on holding it
-    if (
-      walker.act?.name.startsWith("kit_") &&
-      walker.act.name !== "kit_idle" &&
-      walker.act.t > 1.4
-    )
-      walker.begin("kit_idle", 0.3);
+    this.table.update(this.t, dt, this.phase, sound);
 
     // ---- light: what comes next, what has just clicked, and at first all of it
     const due =
-      this.phase === "pick" || (this.phase === "fly" && this.t < ON)
+      this.phase === "pick" || (this.phase === "fly" && this.t < this.plan.on)
         ? this.parts[this.order_[this.step]]
         : null;
     const pulse = 0.72 + 0.28 * Math.sin(time * 4.2);
@@ -506,7 +590,7 @@ export default class Building {
     // ---- the stand: it gives a little as something clicks on, and turns when it's done
     this.jolt = (this.jolt ?? 0) * Math.exp(-dt * 9);
     if (this.phase === "done") {
-      const u = this.t - 0.35;
+      const u = this.t - 0.55;
       // the lamps in it catch, drop, and burn
       this.power.value =
         u < 0
@@ -529,12 +613,25 @@ export default class Building {
       const away = soft((this.t - 0.15) / 0.8);
       this.rack.position.x = FRAME[0] + 1.1 * away * away;
       this.rack.visible = away < 1;
-      this.turn += dt * 0.42 * soft((this.t - 1.4) / 1.6);
+      // the last part done, it turns to the lens again, and then slowly on
+      const { turn } = this.part.way;
+      this.slow = (this.slow ?? 0) + dt * 0.42 * soft((this.t - 1.4) / 1.6);
+      this.turn = turn * (1 - soft(this.t / 0.75)) + this.slow;
       this.near += (1 - this.near) * (1 - Math.exp(-dt * 1.9));
     } else {
       this.woke = false;
-      const sway = this.phase === "pick" ? 0.16 * Math.sin(time * 0.7) : 0;
-      this.turn += (sway - this.turn) * (1 - Math.exp(-dt * 3));
+      this.slow = 0;
+      const { turn } = this.phase === "fly" ? this.part.way : { turn: 0 };
+      if (turn) {
+        const { free, on } = this.plan;
+        const k = soft((this.t - free + 0.1) / (on - free - 0.06));
+        this.before ??= this.turn;
+        this.turn = this.before + (turn - this.before) * k;
+      } else {
+        const sway = this.phase === "pick" ? 0.16 * Math.sin(time * 0.7) : 0;
+        this.turn += (sway - this.turn) * (1 - Math.exp(-dt * 3));
+        this.before = null;
+      }
     }
     this.model.rotation.set(
       this.jolt * 0.05 * Math.sin(time * 60),
@@ -542,15 +639,30 @@ export default class Building {
       0,
     );
     this.model.position.y = MODEL[1] - this.jolt * 0.004;
+    // the frame gives as he cuts
+    this.rattle = (this.rattle ?? 0) * Math.exp(-dt * 13);
+    if (this.phase !== "done")
+      this.rack.position.y =
+        FRAME[1] + 0.0022 * this.rattle * Math.sin(time * 95);
+    // the lens comes a little closer while he works on a part
+    const busy = this.phase === "fly" && this.t < this.plan.on + 0.2;
+    this.lens ??= { k: 0, x: 0, y: 0 };
+    this.lens.k += ((busy ? 1 : 0) - this.lens.k) * (1 - Math.exp(-dt * 3.2));
+    if (busy) {
+      const [a, b] = this.part.way.cut;
+      const ease = 1 - Math.exp(-dt * (this.lens.k < 0.05 ? 60 : 4));
+      this.lens.x += ((a.x + b.x) / 2 - this.lens.x) * ease;
+      this.lens.y += ((a.y + b.y) / 2 - this.lens.y) * ease;
+    }
     this.focus.copy(this.place(MODEL[0], 0.25, MODEL[2]));
     void face;
   }
 
   finish() {
-    const { walker, face, sound, kits } = this.k;
+    const { face, sound, kits } = this.k;
     this.phase = "done";
     this.t = 0;
-    walker.begin("arms_crossed", 0.9);
+    this.table.lay();
     face.base = "smile";
     void sound;
     const { seed, name, meaning, code } = this.kit;
@@ -574,6 +686,17 @@ export default class Building {
     const t = this.k.hall.world.u.time.value;
     const p = mix(build.p, done.p, k);
     const to = mix(build.to, done.to, k);
+    // halfway between the part in the frame and its place on the machine
+    const { lens } = this;
+    if (lens) {
+      const near = 0.17 * lens.k * (1 - k);
+      const eye = [0.45 * lens.x, 0.5 * (lens.y + 0.3), to[2]];
+      [0, 1, 2].forEach((i) => {
+        const off = 0.55 * lens.k * (1 - k) * (eye[i] - to[i]);
+        p[i] += off + near * (to[i] - p[i]);
+        to[i] += off;
+      });
+    }
     p[0] += 0.012 * Math.sin(t * 0.31);
     p[1] += 0.008 * Math.sin(t * 0.43 + 1);
     this.eye.p.copy(this.place(...p));
@@ -612,6 +735,51 @@ export default class Building {
   }
 }
 
+/** What a hand has to know of a part: where it can be taken, and how thick it is there. */
+function touch({ p }) {
+  const v = new V();
+  const each = (m, f) => {
+    for (let i = 0; i < p.length; i += 3) f(v.fromArray(p, i).applyMatrix4(m));
+  };
+  return {
+    box(m) {
+      const b = new THREE.Box3();
+      each(m, (q) => b.expandByPoint(q));
+      return b;
+    },
+    /**
+     * @param m       from the part's own axes to the table's
+     * @param far     how little he wants to take it there: the least counts
+     * @param across  from his thumb to his fingers
+     * @param inside  how far they reach over its edge
+     */
+    feel(m, far, across, inside) {
+      const d = new V();
+      const at = new V();
+      let best = Infinity;
+      each(m, (q) => {
+        const k = far(q);
+        if (k < best) {
+          best = k;
+          at.copy(q);
+        }
+      });
+      at.add(inside);
+      let [a, b] = [0, 0];
+      each(m, (q) => {
+        d.subVectors(q, at);
+        const l = d.dot(across);
+        if (d.lengthSq() - l * l > 0.011 ** 2) return;
+        a = Math.min(a, l);
+        b = Math.max(b, l);
+      });
+      const wide = clamp(b - a, 0.008, 0.05);
+      at.addScaledVector(across, a + wide / 2);
+      return { p: at, wide, own: at.clone().applyMatrix4(m.clone().invert()) };
+    },
+  };
+}
+
 /** What they stand on: six sides, a line of light round it. */
 export function stand() {
   const f = new Facets();
@@ -637,7 +805,7 @@ export function stand() {
 // that hold every part
 function frame(at, bars, high, parts, s) {
   const f = new Facets();
-  const W = (WIDE / 2 + 7) * s;
+  const W = ((WIDE + LEFT + RIGHT) / 2) * s;
   const top = high * s;
   const r = 0.0042;
   const bar = (a, b, w = r) =>

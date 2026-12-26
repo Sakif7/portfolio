@@ -418,6 +418,13 @@ function koto(world, light, ground) {
       place,
       /** A point on a string (0 is the furthest from him), so far to his right. */
       string: (s, right) => place(-right - 0.28, high + 0.004, back + line(s)),
+      /** The string itself there, so far to his left. */
+      at: (s, left) =>
+        place(
+          left,
+          high - (0.028 * Math.abs(left - bridge(s))) / run,
+          back + line(s),
+        ),
     },
     /** The one that should come next glows; -1 for none. */
     next: (s) => (due.value = s),

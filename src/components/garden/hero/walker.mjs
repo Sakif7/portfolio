@@ -59,6 +59,8 @@ export const POSES = [
   { name: "by_the_water", label: "Down on one knee", low: true },
 ];
 const POSE = Object.fromEntries(POSES.map((p) => [p.name, p]));
+const BODY = /^(spine|root)/;
+const ARMS = /arm|hand|shoulder|thumb|index|middle|ring|pinky/;
 
 export class Walker {
   /**
@@ -89,6 +91,7 @@ export class Walker {
     // how much of an arm move he makes while his legs keep walking
     this.upper = this.names.map((n) => this.share(P.b[n]));
     this.act = null; // a move or pose that has his whole body
+    this.fit = null; // who leads his hands while he stands
     this.arms = null; // draw or put away while he walks
     this.want = null; // the cut that comes next
     this.out = false; // the sword is in his hand
@@ -359,6 +362,14 @@ export class Walker {
     HOLD.forEach((n, j) => b[n].position.toArray(buf, this.nq + 3 + j * 3));
   }
 
+  // a game has led these: the next move starts from there
+  keep(which) {
+    const { b } = this.P;
+    for (const n of this.names)
+      if (which.test(n)) b[n].quaternion.toArray(this.shown, this.index[n] * 4);
+    if (which === BODY) b.rootx.position.toArray(this.shown, this.nq);
+  }
+
   write(buf) {
     const { P } = this;
     this.names.forEach((n, i) => {
@@ -483,8 +494,19 @@ export class Walker {
     }
     this.shown.set(this.sum);
     this.write(this.shown);
+    // a game may lean him aside and lead his hands: fit = { body, hands },
+    // for one move or for whatever he does
+    const fit = this.act?.fit ?? this.fit;
+    if (fit?.body) {
+      fit.body(dt);
+      this.keep(BODY);
+    }
     this.plant(m.ground, dt, m.speed < 0.02);
     this.watch(m.look, dt);
+    if (fit?.hands) {
+      fit.hands(dt);
+      this.keep(ARMS);
+    }
     this.hang(t, dt, m, place);
     this.touch();
     h.position.copy(place[0]);

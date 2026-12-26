@@ -5,6 +5,7 @@ import * as THREE from "three";
 import * as S from "./shaders.mjs";
 import { SUN_COLOR } from "./him.mjs";
 import { stamp } from "./shapes.mjs";
+import { DOWN, REST, path, upright } from "./stamping.mjs";
 
 const { Vector3: V, Matrix4: M4 } = THREE;
 const soft = (x) => {
@@ -77,7 +78,7 @@ export class Props {
     this.desk = {};
     for (const id in stands7) {
       const frame = new M4().set(...stands7[id].matrix);
-      const rest = new V(0.135, 0.02, 0.013).applyMatrix4(frame);
+      const rest = new V(...REST).applyMatrix4(frame);
       const mesh = world.add(
         shape,
         world.material(S.liveV, S.liveF, {
@@ -89,6 +90,7 @@ export class Props {
         }),
       );
       mesh.position.copy(rest);
+      mesh.quaternion.copy(upright(frame, 0));
       mesh.updateMatrix();
       let print = null;
       if (marks[id]) {
@@ -96,13 +98,13 @@ export class Props {
         map.anisotropy = 8;
         map.needsUpdate = true;
         print = world.add(
-          new THREE.PlaneGeometry(0.172, 0.172),
+          new THREE.PlaneGeometry(0.122, 0.122),
           this.ink(map, [0.62, 0.045, 0.03]),
           { layer: 1, order: 3 },
         );
         print.matrix
           .copy(frame)
-          .multiply(new M4().makeTranslation(-0.085, -0.012, 0.0158))
+          .multiply(new M4().makeTranslation(-0.085, -0.012, 0.0155))
           .multiply(new M4().makeRotationZ(0.07));
       }
       this.desk[id] = { frame, rest, mesh, print };
@@ -115,24 +117,14 @@ export class Props {
     if (p) p.material.uniforms.k.value = on ? 0.93 : 0;
   }
 
-  /** The stamp's way to the paper and back: u in seconds. Down at 0.62. */
+  /** The stamp under way, u seconds after his hand has it (stamping.mjs). */
   press(id, u) {
     const d = this.desk[id];
-    const over = soft(u / 0.42) * (1 - soft((u - 0.98) / 0.42));
-    const down = soft((u - 0.46) / 0.16) * (1 - soft((u - 0.8) / 0.2));
-    const lift = Math.max(
-      soft(u / 0.22) * (1 - soft((u - 1.14) / 0.24)) * 0.1 * (1 - down),
-      0,
-    );
-    const p = new V(
-      0.135 - 0.22 * over,
-      0.02 - 0.032 * over,
-      0.013 + lift + 0.0018 * over,
-    ).applyMatrix4(d.frame);
-    d.mesh.position.copy(p);
-    d.mesh.rotation.z = -0.5 * over * (1 - down) * 0.4;
+    const [x, y, z] = path(u);
+    d.mesh.position.set(x, y, z).applyMatrix4(d.frame);
+    d.mesh.quaternion.copy(upright(d.frame, (x - REST[0]) * 0.8));
     d.mesh.updateMatrix();
-    if (u > 0.62 && d.print) d.print.material.uniforms.k.value = 0.93;
+    if (u > DOWN && d.print) d.print.material.uniforms.k.value = 0.93;
   }
 
   // ---- the bell
@@ -140,7 +132,10 @@ export class Props {
     const { world, light } = this;
     const [x, y, z] = world.meta.places.bell;
     const lit = light.still(x, z - 0.3, -y);
-    this.swing = { a: 0, v: 0, b: 0, w: 0 };
+    this.swing = { a: 0, v: 0, b: 0, w: 0, c: 0, u: 0 };
+    /** How far he pulls the rope to him, in radians. Null: it swings freely. */
+    this.held = null;
+    this.still = 1;
     this.hang = new THREE.Group();
     this.hang.position.set(x, y, z + 0.118);
     world.group.add(this.hang);
@@ -175,9 +170,9 @@ export class Props {
     });
   }
 
-  ring() {
-    this.swing.v += 2.6;
-    this.swing.w += 5.2;
+  ring(k = 1) {
+    this.swing.v += 2.6 * k;
+    this.swing.w += 5.2 * k;
   }
 
   // ---- the years
@@ -396,9 +391,19 @@ export class Props {
     s.a += s.v * dt;
     s.w += (-26 * (s.b - s.a * 0.6) - 0.9 * s.w) * dt;
     s.b += s.w * dt;
+    if (this.held === null) s.u += (-26 * s.c - 1.1 * s.u) * dt;
+    else s.u = dt > 0 ? (this.held - s.c) / dt : 0;
+    s.c += s.u * dt;
     const air = 0.012 * Math.sin(t * 0.9) + 0.008 * Math.sin(t * 1.7 + 1);
-    this.rope[0].rotation.set(s.a * 0.5, s.a * 0.35, 0);
-    this.rope[1].rotation.set(s.b * 0.5 + air, s.b * 0.3 + air * 0.6, 0);
+    // in his hands it moves with them alone
+    const free = this.held === null ? 1 : 0;
+    this.still += (free - this.still) * (1 - Math.exp(-dt * 14));
+    this.rope[0].rotation.set(s.a * 0.5, s.a * 0.35 - s.c * 0.3, 0);
+    this.rope[1].rotation.set(
+      (s.b * 0.5 + air) * this.still,
+      (s.b * 0.3 + air * 0.6) * this.still - s.c,
+      0,
+    );
     this.drift(t, dt);
   }
 

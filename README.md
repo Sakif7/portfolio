@@ -64,14 +64,15 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
 - **Words** come from the content through `lib/garden.ts`: which project lies where, the years on the milestones, the lines of the film at the end.
 - **`engine/game.mjs`** starts everything and runs once a frame. It knows nothing about projects or panels; it reports what happens through `tell`, and `garden.tsx` draws the words.
 - **Light** was worked out once in Blender and lies in the pictures in `public/garden`. What is live: water, haze, plants, his shadow, him. For the evening, `evening/` holds how much brighter or darker every spot gets, so the change runs as one movement.
-- **Places and paths** are in `engine/places.mjs`, the camera in `engine/follow.mjs`, all sound (made in code, no files) in `engine/sound.mjs`, the film's shots in `engine/ending.mjs`.
+- **Places and paths** are in `engine/places.mjs`, the camera in `engine/follow.mjs`, all sound in `engine/sound.mjs`, the film's shots in `engine/ending.mjs`.
+- **What he does with his hands** outside the games: he walks up to it by himself (`engine/errand.mjs`), stamps the sheet on a desk (`engine/stamping.mjs`) or rings the bell at the shrine and bows (`engine/bell.mjs`).
 - **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. Moves only one game needs are in `public/garden/moves/`. What stands about to be played with is in `engine/things.mjs`.
   - Bamboo yard: rows to cut by pressing keys in order, then a man of straw.
   - Pond: fishing, with nine kinds of koi and one thing that is no fish.
   - Smithy in the workshop: heat, hammer and cool a blade. The last three hang on the wall.
   - Potter's wheel beside it: shape the clay with the mouse, pour a glaze over it, fire it. The last six stand on the shelf.
   - Porch: a koto to play freely, or along an old song.
-  - Hall, kit table: a war machine to build, another one every time. `mech.mjs` works each one out from its number (body, armour, weapon, colours, name), so a number is all that has to be remembered. The last twelve stand in the cabinet.
+  - Hall, kit table: a war machine to build, another one every time. He cuts each part out of its frame and presses it on (`cutters.mjs`). `mech.mjs` works each one out from its number (body, armour, weapon, colours, name), so a number is all that has to be remembered. The last twelve stand in the cabinet.
   - Hall, computer: programs for the garden in plain sentences ("When he jumps, it snows."). `wishes.ts` has the words, `engine/wishes.mjs` makes them come true.
   - Hall, two arcade machines: `carts.mjs` holds their games, drawn pixel by pixel.
 - **The hall** lies under the workshop and has a light, a floor and a camera of its own (`engine/hall.mjs`). It's fetched when he comes near the lift (`engine/lift.mjs`). Down there the page changes from cream and amber to ice and red.
@@ -85,7 +86,22 @@ Phones get a picture and the way to the site.
 `public/models/sakif.glb` holds his body, 30 moves and poses (those for the games lie in `public/garden/moves`), 16 movements of his face, and the cut of his coat and cloak. It's made with Blender and scripts that aren't in this repository.
 
 - **Moves**: `hero/walker.mjs` picks and blends them. The timings are there too: when a cut lands, when the blade leaves the scabbard.
+- **Hands**: `hero/hands.mjs` puts them exactly where a thing is and closes his fingers round it, whatever the move under it does. A game hangs itself in with `walker.act.fit`, anything else with `walker.fit`.
 - **Face**: `hero/face.mjs` mixes the 16 movements into ten emotions, blinks, and turns his eyes. `engine/game.mjs` says when he feels what; photo mode lets the visitor choose.
 - **Coat and cloak** are real cloth: `hero/cloth.mjs` works out every point of it live, `hero/dress.mjs` tells it where his body, arms and scabbard are. <kbd>H</kbd> puts the cloak on, then the hood up, then takes both off.
 
 Walking and running come from recordings of real people: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## Sounds
+
+Everything one hears was recorded or composed by somebody, and is cut and packed into `public/garden/sound`. All of it is in the public domain or under CC0, so nothing has to be paid or asked for. Thanks to those who gave it away:
+
+- **Kenney**: Impact Sounds, RPG Audio, Sci-fi Sounds (steps, cloth, books, blades)
+- **rubberduck** on OpenGameArt: 100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, 80 CC0 RPG SFX, 40 CC0 water SFX, 25 CC0 bang and firework SFX, 25 CC0 mud SFX, 30 CC0 SFX loops
+- **Ben Burnes** (abstractionmusic.com): cutters, plastic lids, cubes, knives, keyboards, toolbox, fans, books, swishes; also the hiss of the quenched steel from the MM Retro Arcade Sounds Pack
+- **Versilian Studios** (VCSL, Sam Gossner): the strings of the koto (a đàn tranh), anvil, gongs, bells, claves, slit drum, woodblock, ratchet
+- **Freesound**: bush warbler in Yokohama (warukunai), forest birds at Fujinomiya (florianreichelt), bamboo at Yukinoura (RutgerMuller), crickets (ES335-001), a pond from below (odilonmarcenaro), birds (kvgarlic), stream (gluckose), wind (felix.blume)
+- **OpenGameArt**: fire (PagDev), rain (Ylmir), storm (Luke.RUSTLTD), grass (Fantozzi)
+- **Juhani Junkala**: "Level 1" and "Stage Select" on the two arcade machines, and the noises of their games (512 Sound Effects)
+
+Two things are played by code on those recordings: the melodies of the evening and the koto, and the echo of the garden and the hall.

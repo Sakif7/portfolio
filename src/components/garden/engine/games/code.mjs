@@ -58,7 +58,8 @@ export default class Writing {
 
   /** The program has been changed: it shows on the screens, and holds from now on. */
   write(lines) {
-    const { wishes, hall } = this.k;
+    const { wishes, hall, sound } = this.k;
+    if (this.lines) sound.type();
     this.lines = lines;
     wishes.write(lines);
     hall.screens.program(lines);
@@ -71,7 +72,7 @@ export default class Writing {
     if (!lines.length) return;
     this.phase = "dive";
     this.t = 0;
-    this.k.sound.power();
+    this.k.sound.type(true);
     this.k.veil(() => {
       const { enter, wishes, mover } = this.k;
       this.hides = true;

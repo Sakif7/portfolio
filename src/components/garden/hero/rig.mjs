@@ -323,11 +323,8 @@ export class Poser {
     b.updateMatrixWorld(true);
     this.b["forearm_twist" + s].updateMatrixWorld(true);
   }
-  wristOf(s) {
-    const r = this.N["hand" + s].q
-      .clone()
-      .invert()
-      .multiply(this.b["hand" + s].quaternion);
+  wristOf(s, q = this.b["hand" + s].quaternion) {
+    const r = this.N["hand" + s].q.clone().invert().multiply(q);
     if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w);
     const t = 2 * Math.atan2(r.y, r.w),
       y = Y.clone().applyQuaternion(

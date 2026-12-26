@@ -2,13 +2,14 @@
 // something under it. Hold to swing further out, wait until the float goes
 // under, pull while the fish is tired and let go while it runs.
 import * as THREE from "three";
+import { Hands, THIN, turned } from "../../hero/hands.mjs";
 import { SW } from "../../hero/stance.mjs";
 import { heading } from "../places.mjs";
 import * as S from "../shaders.mjs";
 import { Shapes } from "../shapes.mjs";
 import { at, live, ROD, rodLine } from "../things.mjs";
 import { solid } from "./facets.mjs";
-import { disk, fish, KOI, pick } from "./koi.mjs";
+import { disk, fish, girth, KOI, pick } from "./koi.mjs";
 
 const { Vector3: V, Quaternion: Q } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -31,12 +32,20 @@ const CLOSE = { fly: 0.2, wait: 0.6, bite: 0.8, fight: 0.75, lift: 0.75 };
 const SWIM = S.liveV
   .replace(
     "vec4 w = modelMatrix * vec4(position, 1.);",
-    "vec3 q = position; float k = clamp(.62 - q.x / len, 0., 1.2); q.z += sin(q.x / len * 6. + time * beat) * len * .075 * k * k; vec4 w = modelMatrix * vec4(q, 1.);",
+    "vec3 q = position; float k = clamp(.62 - q.x / len, 0., 1.2); q.z += sin(q.x / len * 6. + time * beat) * len * sway * k * k; vec4 w = modelMatrix * vec4(q, 1.);",
   )
   .replace(
     "uniform mat4 shMat;",
-    "uniform mat4 shMat; uniform float time, beat, len;",
+    "uniform mat4 shMat; uniform float time, beat, len, sway;",
   );
+
+/** Where a fish lies on his palms, seen from the wrists. */
+const PALM = {
+  l: new V(0.002, 0.082, -0.022),
+  r: new V(-0.002, 0.082, -0.022),
+};
+/** The thumbs at its side. */
+const THUMB = [2, 12, 12, 0, 18];
 
 export const moves = "fish";
 export const once = { rod_cast: { free: 1.7, fade: 0.25 } };
@@ -65,6 +74,7 @@ export default class Fishing {
       shine: 0.5,
       beat: { value: 5 },
       len: { value: 0.5 },
+      sway: { value: 0 },
     });
 
     // the rod, held where the sword would be
@@ -75,6 +85,11 @@ export default class Fishing {
     this.hand = him.poser.b.cc_sword;
     this.tip = new V();
     this.bend = new V();
+    this.hands = new Hands(tools.walker);
+    this.edge = {
+      l: this.hands.pinch("l", THIN),
+      r: this.hands.pinch("r", THIN),
+    };
 
     const f = new Shapes();
     const RED = [0.62, 0.03, 0.02, 0.2];
@@ -234,7 +249,7 @@ export default class Fishing {
         o.removeFromParent();
         o.geometry.dispose();
       }
-    this.shape = this.catch = null;
+    this.shape = this.catch = this.held_ = null;
   }
 
   /** Back to the start of a cast. why: what went wrong, for the words. */
@@ -431,14 +446,20 @@ export default class Fishing {
     sound.splash(1);
     veil(() => {
       this.let();
-      const long = kind.paint ? cm / 100 : 0.2;
+      const long = (this.long = kind.paint ? cm / 100 : 0.2);
       this.catch = this.mesh(
         solid(kind.paint ? fish(kind) : disk(), long),
         this.wet,
       );
-      this.wet.uniforms.len.value = kind.paint ? long : 1e3;
+      this.wet.uniforms.len.value = long;
+      this.wet.uniforms.beat.value = 7;
+      // it still moves its tail, if it has one
+      this.wet.uniforms.sway.value = kind.paint ? 0.05 : 0;
       this.rod.visible = this.float.visible = this.cord.visible = false;
       this.k.walker.begin("fish_hold", 0);
+      this.k.walker.act.fit = { hands: (dt) => this.lead(dt) };
+      this.hands.swing = { l: null, r: null };
+      this.easy = {};
       this.k.follow.snap(this.k.mover);
       this.phase = "caught";
       this.t = 0;
@@ -752,34 +773,108 @@ export default class Fishing {
     p.needsUpdate = true;
   }
 
+  // how he holds the catch, in his own axes (his left, up, ahead)
+  hold() {
+    const { t } = this;
+    const real = !!this.come.kind.paint;
+    const flap = Math.max(0, Math.sin(t * 1.3)) ** 6;
+    return {
+      p: new V(
+        real ? 0.075 * this.long : 0,
+        (real ? 1.145 : 1.24) + 0.006 * Math.sin(t * 1.6),
+        real ? 0.4 : 0.38,
+      ),
+      q: new Q().setFromEuler(
+        new THREE.Euler(
+          real ? 0.12 : -0.12,
+          real ? Math.PI : 0,
+          (real ? 0.05 : 0) + 0.07 * flap * Math.sin(t * 19),
+        ),
+      ),
+    };
+  }
+
+  // his hands at it: a fish on his palms, anything else by its edges
+  lead(dt) {
+    const { hands, easy, come, long } = this;
+    const { p, q } = (this.held_ = this.hold());
+    const back = q.clone().invert();
+    const v = new V();
+    const real = !!come.kind.paint;
+    // as it bends in the shader
+    const { beat, sway } = this.wet.uniforms;
+    const time = this.k.world.u.time.value;
+    const bent = (x) =>
+      Math.sin(x * 6 + time * beat.value) *
+      sway.value *
+      clamp(0.62 - x, 0, 1.2) ** 2;
+    // how far a point is from the fish's skin
+    const far = (point) => {
+      v.copy(point).sub(p).applyQuaternion(back).divideScalar(long);
+      v.z -= bent(v.x);
+      const [w, top, low] = girth(0.5 - v.x);
+      const h = (top - low) / 2;
+      const y = v.y - (top + low) / 2;
+      return (Math.hypot(v.z / w, y / h) - 1) * Math.min(w, h) * long;
+    };
+    for (const [s, side] of [
+      ["l", 1],
+      ["r", -1],
+    ]) {
+      const from = hands.P.pos("arm_stretch" + s);
+      if (!real) {
+        const { at, shape } = this.edge[s];
+        const spot = new V(side * 0.084, -0.045, 0).applyQuaternion(q).add(p);
+        easy[s] ??= hands.eased(
+          s,
+          from,
+          spot,
+          at,
+          turned([side * 0.15, 0.25, 0.95], [-side, 0, 0]),
+          26,
+        );
+        hands.reach(
+          s,
+          spot.sub(at.clone().applyQuaternion(easy[s])),
+          easy[s],
+          dt,
+        );
+        hands.fingers(s, shape);
+        continue;
+      }
+      // its head is on his right: one hand behind that, one before its tail
+      const u = s === "l" ? 0.63 : 0.22;
+      const spot = new V(0.5 - u, girth(u)[2], bent(0.5 - u))
+        .multiplyScalar(long)
+        .applyQuaternion(q)
+        .add(p);
+      easy[s] ??= hands.eased(
+        s,
+        from,
+        spot,
+        PALM[s],
+        turned([-side * 0.2, 0.06, 1], [0, 1, -0.06]),
+        28,
+      );
+      hands.reach(
+        s,
+        spot.sub(PALM[s].clone().applyQuaternion(easy[s])),
+        easy[s],
+        dt,
+      );
+      hands.wrap(s, far, { least: [2, 4, 2], most: [44, 56, 30] });
+      hands.thumb(s, THUMB);
+    }
+  }
+
   // the catch lies across his palms
   present() {
     const o = this.catch;
     if (!o) return;
     const { hero } = this.k.him;
-    const t = this.t;
-    const flap = Math.max(0, Math.sin(t * 1.3)) ** 6;
-    this.wet.uniforms.beat.value = 7;
-    const real = !!this.come.kind.paint;
-    o.position
-      .set(
-        real ? 0.02 : 0,
-        (real ? 1.135 : 1.18) + 0.006 * Math.sin(t * 1.6),
-        0.4,
-      )
-      .applyQuaternion(hero.quaternion)
-      .add(hero.position);
-    o.quaternion
-      .copy(hero.quaternion)
-      .multiply(
-        new Q().setFromEuler(
-          new THREE.Euler(
-            real ? 0.12 : -0.12,
-            real ? Math.PI : 0,
-            (real ? 0.05 : 0) + 0.07 * flap * Math.sin(t * 19),
-          ),
-        ),
-      );
+    const { p, q } = this.held_ ?? this.hold();
+    o.position.copy(p).applyQuaternion(hero.quaternion).add(hero.position);
+    o.quaternion.copy(hero.quaternion).multiply(q);
   }
 
   // drops in the air

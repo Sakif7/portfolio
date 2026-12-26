@@ -5,9 +5,11 @@ import * as THREE from "three";
 import rig from "../hero/rig.json";
 import { FACES } from "../hero/face.mjs";
 import { POSES } from "../hero/walker.mjs";
+import { Prayer } from "./bell.mjs";
 import { Controls } from "./controls.mjs";
 import { Cutting } from "./cutting.mjs";
 import { CUES, PIER, SHOTS } from "./ending.mjs";
+import { Errand } from "./errand.mjs";
 import { Lanterns, loadEvening } from "./evening.mjs";
 import { FENCE, Follow, within } from "./follow.mjs";
 import { Ground } from "./ground.mjs";
@@ -19,6 +21,7 @@ import { Picture } from "./picture.mjs";
 import { PLACE, PLACES, START, Ways, heading } from "./places.mjs";
 import { Props } from "./props.mjs";
 import { Sound } from "./sound.mjs";
+import { DAB, DOWN, Stamping } from "./stamping.mjs";
 import { Rack, Shelf, things } from "./things.mjs";
 import { Wishes } from "./wishes.mjs";
 import { World } from "./world.mjs";
@@ -141,7 +144,7 @@ export async function startGame(canvas, o) {
   Object.assign(ground, { fence: FENCE, low: -0.1, name: "garden" });
   /** The garden's map, to come back to. */
   const yard = { ...ground };
-  const sound = new Sound();
+  const sound = new Sound({ base: o.base });
   const camera = new THREE.PerspectiveCamera(TITLE.fov, 1, 0.1, 200);
   camera.layers.enable(1);
   const state = {
@@ -297,6 +300,23 @@ export async function startGame(canvas, o) {
     top: at(yx, yy, ground.height(yx, -yy) + 1.95),
     reach: 0.95,
   });
+  // before he does something with his hands he walks up to it
+  const errand = new Errand(mover, walker);
+  const stamping = new Stamping({ mover, walker });
+  const prayer = new Prayer({
+    mover,
+    walker,
+    props,
+    ring(k) {
+      props.ring(k ? 0.6 : 1);
+      sound.bell(0, k * 3);
+      if (k) return;
+      wishes.hear("bell");
+      tell("bell");
+      soon("calm", 4.4, 0.5);
+    },
+    done: () => walker.pose("bow"),
+  });
   const toys = things(world, light, ground, meta.places.shop);
   const rack = new Rack(world, light, meta.places.shop, o.blades);
   const shelf = new Shelf(world, light, meta.places.shop, o.pots);
@@ -327,7 +347,8 @@ export async function startGame(canvas, o) {
     const p = mover.p;
     let best = null;
     let score = Infinity;
-    if (state.mode === "play" && !state.seq && !walker.airborne)
+    const idle = !state.seq && !errand.on && !prayer.on && !walker.airborne;
+    if (state.mode === "play" && idle)
       for (const s of spots) {
         if ((s.where ?? "garden") !== state.where) continue;
         const d = Math.hypot(s.at.x - p.x, s.at.z - p.z);
@@ -445,7 +466,10 @@ export async function startGame(canvas, o) {
         const v = new V(x, y, z).applyMatrix4(d.frame);
         return at(v.x, v.y, v.z);
       };
-      aim(spot(-0.02, -0.4, 0.56), spot(-0.02, 0.0, 0), 38);
+      aim(spot(-0.02, -0.4, 0.6), spot(-0.02, 0.0, 0.01), 37);
+    } else if (state.beside) {
+      const { p, to, fov } = prayer.view;
+      aim(p, to, camera.aspect < 1 ? fov * 1.35 : fov);
     } else if (mode === "game" && state.game) {
       const e = state.game.look(dt);
       aim(e.p, e.to, e.fov * (camera.aspect < 1 ? 1.35 : 1));
@@ -510,7 +534,14 @@ export async function startGame(canvas, o) {
     const head = new V(mover.p.x, mover.p.y + 1.45, mover.p.z);
     hero.visible =
       !state.game?.hides &&
-      camera.position.distanceTo(head) > (state.seq ? 1.05 : 0.5);
+      (state.game?.inside ||
+        !!state.seq ||
+        camera.position.distanceTo(head) > 0.5);
+    // at a desk one looks with his eyes, and in some games
+    him.eyes(
+      state.game?.inside ||
+        (!!state.seq && camera.position.distanceTo(head) < 0.75),
+    );
   }
 
   // ---- the stamp comes down
@@ -520,7 +551,11 @@ export async function startGame(canvas, o) {
     s.t += dt;
     const u = s.t - 0.62;
     if (u > 0) props.press(s.id, u);
-    if (u > 0.62 && !s.done) {
+    if (u > DAB && !s.dabbed) {
+      s.dabbed = true;
+      sound.dab();
+    }
+    if (u > DOWN && !s.done) {
       s.done = true;
       sound.stamp();
       soon("smile", 2.6, 0.25);
@@ -532,8 +567,9 @@ export async function startGame(canvas, o) {
         all: state.stamps.size === PLACES.length,
       });
     }
-    if (u > 1.75) {
+    if (u > 2.12) {
       state.seq = null;
+      stamping.stop();
       cutTo(0.8);
       open(s.id);
     }
@@ -604,15 +640,11 @@ export async function startGame(canvas, o) {
 
   function act() {
     if (state.mode !== "play" || state.seq || walker.busy) return false;
+    if (errand.on || prayer.on) return false;
     const id = state.near;
     if (!id) return false;
     if (id === "bell") {
-      if (walker.out) walker.sword(false);
-      props.ring();
-      sound.bell();
-      wishes.hear("bell");
-      soon("calm", 3.4, 0.3);
-      tell("bell");
+      errand.start(...prayer.stand, () => prayer.start());
       return true;
     }
     if (id === "lift" || id === "lift-up") {
@@ -623,15 +655,27 @@ export async function startGame(canvas, o) {
       void play(id);
       return true;
     }
-    if (walker.out) walker.sword(false);
-    if (state.stamps.has(id)) open(id);
-    else {
-      state.seq = { id, t: 0, done: false };
-      props.calm();
-      controls.on = false;
-      cutTo(0.62);
-      tell("stamping", id);
+    if (state.stamps.has(id)) {
+      if (walker.out) walker.sword(false);
+      open(id);
+      return true;
     }
+    const desk = props.desk[id];
+    const { x, z, yaw, post } = stamping.stand(desk, ground);
+    props.calm();
+    errand.start(
+      x,
+      z,
+      yaw,
+      () => {
+        state.seq = { id, t: 0, done: false };
+        stamping.start(desk, () => (state.seq?.t ?? 9) - 0.62);
+        controls.on = false;
+        cutTo(0.62);
+        tell("stamping", id);
+      },
+      post,
+    );
     return true;
   }
 
@@ -1102,6 +1146,10 @@ export async function startGame(canvas, o) {
       return true;
     }
     if (mode === "play") {
+      // with the rope in his hands he lets go of it first
+      const hands = ["jump", "sword", "cut", "cloak"].includes(name);
+      if (prayer.on && hands) return (prayer.leave(), true);
+      if (errand.on && hands) return ((errand.on = false), true);
       if (name === "use") return act();
       if (name === "jump") return walker.jump() || true;
       if (name === "sword") return (walker.sword(), true);
@@ -1184,13 +1232,38 @@ export async function startGame(canvas, o) {
     state.t += dt;
     const { t } = state;
     const go = ask ?? controls.read(real);
-    const free = mode === "play" && !state.seq && !state.veil && !state.jump;
+    const led = !!state.seq || errand.on || prayer.on;
+    const free = mode === "play" && !led && !state.veil && !state.jump;
+    const wants = Math.hypot(go.x, go.y) > 0.4;
+    const gone = mode === "photo" || !!state.jump;
+    if (errand.on) {
+      errand.leave(wants);
+      if (mode !== "play" || gone) errand.on = false;
+      errand.update(dt);
+    }
+    if (prayer.seen) {
+      if (wants && prayer.on) prayer.leave();
+      if (gone) prayer.end();
+      prayer.update(dt);
+    }
+    // the lens goes to his side for that, and back behind him
+    const beside = prayer.seen && mode === "play";
+    if (beside !== !!state.beside) {
+      state.beside = beside;
+      if (!beside) follow.snap(mover);
+      if (mode === "play") cutTo(beside ? 0.7 : 0.9);
+    }
     const seen = lookFor();
-    const head = game?.gaze ? toward(game.gaze) : seen;
+    // a game may say what he looks at, or even how he holds his head
+    const head = game?.head ?? (game?.gaze ? toward(game.gaze) : seen);
     mover.update(
       t,
       dt,
-      free ? go : { x: 0, y: 0, pace: "run" },
+      free
+        ? go
+        : errand.on
+          ? errand.go(follow.yaw)
+          : { x: 0, y: 0, pace: "run" },
       follow.yaw,
       head,
     );
@@ -1205,6 +1278,7 @@ export async function startGame(canvas, o) {
     const hall = state.where === "hall" ? under.hall : null;
     (hall?.light ?? light).update(dt, mover.p);
     if (hall) hall.toLamp(mover.p, him.lamp.dir);
+    him.lamp.cast = game?.cast ?? null;
     him.follow();
     if (walker.biting) walker.blade(blade[0], blade[1]);
     if (state.where === "garden")
@@ -1303,14 +1377,24 @@ export async function startGame(canvas, o) {
     const px = 0.2 - mover.p.x;
     const pz = 0.6 - mover.p.z;
     const yaw = follow.yaw;
+    const { x, z } = mover.p;
     sound.update({
       water: Math.max(0, Math.hypot(px / 1.5, pz) - 3.2),
+      bamboo: Math.hypot(x + 11, -z + 10.5),
+      inside: indoors(x, -z),
       side:
         (-px * Math.cos(yaw) + pz * Math.sin(yaw)) /
         Math.max(1, Math.hypot(px, pz)),
       speed: mover.speed,
     });
   }
+  // under the workshop's roof: its own axes, half as wide and half as deep
+  const { at: smithy, turn: aside, W: wide, D: deep } = meta.places.shop;
+  const indoors = (x, y) => {
+    const [a, b] = [x - smithy[0], y - smithy[1]];
+    const [c, s] = [Math.cos(aside), Math.sin(aside)];
+    return Math.abs(a * c + b * s) < wide && Math.abs(b * c - a * s) < deep;
+  };
   const wet = () =>
     state.where === "hall" ||
     Math.hypot((mover.p.x - 0.2) / 5.6, (mover.p.z - 0.6) / 3.7) < 1.55;

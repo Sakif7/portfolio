@@ -25,6 +25,15 @@ const BODY = [
 ];
 const SIDES = 14;
 
+/** Its body so far along from its nose, 0 to 1: how wide, how high, how low. */
+export function girth(s) {
+  let i = 0;
+  while (i < BODY.length - 2 && BODY[i + 1][0] < s) i++;
+  const [a, b] = [BODY[i], BODY[i + 1]];
+  const k = clamp((s - a[0]) / (b[0] - a[0]), 0, 1);
+  return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * k);
+}
+
 const WHITE = [0.78, 0.75, 0.69];
 const RED = [0.68, 0.045, 0.014];
 const BLACK = [0.014, 0.014, 0.019];

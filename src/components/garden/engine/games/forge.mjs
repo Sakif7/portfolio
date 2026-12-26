@@ -2,6 +2,7 @@
 // while it's hot, blow by blow in time; into the fire once more, and then into
 // the water at the right moment. What comes out hangs on the workshop's wall.
 import * as THREE from "three";
+import { aimed, Hands, turned } from "../../hero/hands.mjs";
 import { SW } from "../../hero/stance.mjs";
 import * as S from "../shaders.mjs";
 import { live } from "../things.mjs";
@@ -9,8 +10,12 @@ import { haft, long, NAMES, Steel } from "./blade.mjs";
 import { Facets } from "./facets.mjs";
 import { Sparks } from "./sparks.mjs";
 
-const { Vector3: V, Matrix4: M4 } = THREE;
+const { Vector3: V, Matrix4: M4, Quaternion: Q } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const soft = (x) => {
+  x = clamp(x, 0, 1);
+  return x * x * (3 - 2 * x);
+};
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export const moves = "forge";
@@ -43,6 +48,23 @@ const HIT = [-1.68, 0.78];
 const BLOWS = 6;
 /** Seconds from the key to the blow. */
 const FALL = 0.108;
+
+// The tongs, in his own axes (his left, up, ahead of him): which way they go
+// from the steel to his hand, and how long they are.
+const TONGS = {
+  fire: { way: new V(0.14, 0.36, -0.92).normalize(), long: 0.42 },
+  anvil: { way: new V(0.72, 0.42, -0.56).normalize(), long: 0.36 },
+};
+/** Where something lies on his open hand, seen from its wrist. */
+const PALMED = new V(0.004, 0.1, -0.021);
+/** That hand, thumb to little finger (hands.mjs says how it's meant). */
+const PALM = [
+  [4, 12, 14, 0, 10],
+  [14, 24, 14],
+  [11, 20, 12],
+  [12, 20, 12],
+  [18, 26, 16],
+];
 
 /** Right, good enough, or not: how far off the beat a key may be. */
 const TIGHT = 0.085;
@@ -135,6 +157,15 @@ export default class Forging {
     this.left = him.poser.b.handl;
     this.grip = this.mesh(haft(Facets), this.wood);
 
+    // his hands are led to what they hold: the tongs, and the finished blade
+    this.hands = new Hands(tools.walker);
+    this.fists = {
+      tongs: this.hands.round("l", 0.0125, 48),
+      haft: this.hands.round("r", 0.0155, 24),
+    };
+    this.palm = this.hands.aside(() => this.hands.bent("l", PALM));
+    this.fit = { hands: (dt) => this.lead(dt) };
+
     this.sparks = new Sparks(world.scene, this.up);
     // what the glow does to him
     this.lamp = new THREE.PointLight(0xff6a22, 0, 2.6, 1.6);
@@ -220,6 +251,82 @@ export default class Forging {
     walker.first = light.first = true;
     him.life.reset();
     this.near = 0;
+    this.roll = null;
+    this.hands.swing = { l: null, r: null };
+  }
+
+  /** One of his moves, with his hands led to what he holds. */
+  move(name, sec) {
+    const { walker } = this.k;
+    walker.begin(name, sec);
+    walker.act.fit = this.fit;
+  }
+
+  // ---- his hands, once a frame, from inside his move. All in his own axes.
+
+  lead(dt) {
+    const { hands, stage } = this;
+    if (stage === SHOW) return this.present(dt);
+    const { P } = hands;
+    const fist = this.fists.tongs;
+    let at;
+    let to;
+    if (stage === TUB) {
+      // here the steel hangs from his hand
+      at = new V(0, 0.075, -0.028)
+        .applyQuaternion(P.quat("handl"))
+        .add(P.pos("handl"));
+      to = new V(-0.02, -0.2, 0.13).normalize();
+    } else {
+      const { way, long: l } = stage === FIRE ? TONGS.fire : TONGS.anvil;
+      const end = this.steel.mesh.localToWorld(new V(0.03, 0, 0));
+      at = Hands.own(this.k.mover, end).addScaledVector(way, l);
+      to = way.clone().negate();
+    }
+    this.roll ??= hands.roll("l", fist, at, to);
+    hands.hold("l", fist, at, aimed(to, this.roll), dt);
+  }
+
+  // He holds it out before him, its back on his metal palm and the edge up, and
+  // turns it a little so that the light runs along it.
+  present(dt) {
+    const { hands } = this;
+    const up = soft((this.t - 0.1) / 0.9);
+    const turn = 0.2 + 0.17 * Math.sin(this.t * 0.9) * up;
+    const at = new V(-0.25, 1.13 + 0.09 * up, 0.33 + 0.045 * up);
+    const along = new V(1, 0.05, 0.02).normalize();
+    // which way its back looks: down
+    const back = new V(0, -Math.cos(turn), Math.sin(turn) * -1);
+    this.held = { at, along, back };
+
+    const grip = at.clone().addScaledVector(along, -0.118);
+    this.roll ??= hands.roll("r", this.fists.haft, grip, along);
+    // his fist turns with it
+    const q = aimed(along, this.roll);
+    q.premultiply(new Q().setFromAxisAngle(along, 0.2 - turn));
+    hands.hold("r", this.fists.haft, grip, q, dt);
+
+    const u = 0.7;
+    const rest = at
+      .clone()
+      .addScaledVector(along, this.steel.line(u).x)
+      .addScaledVector(back, this.steel.line(u).y + 0.0145);
+    const open = turned([-0.12, 0.12, 1], [0.05, 1, -0.1]);
+    this.lay_ ??= hands.eased(
+      "l",
+      hands.P.pos("arm_stretchl"),
+      rest,
+      PALMED,
+      open,
+      24,
+    );
+    hands.reach(
+      "l",
+      rest.sub(PALMED.clone().applyQuaternion(this.lay_)),
+      this.lay_,
+      dt,
+    );
+    hands.fingers("l", this.palm);
   }
 
   start() {
@@ -272,11 +379,11 @@ export default class Forging {
 
   /** Into the embers, until he takes it out. */
   fire(first = false) {
-    const { walker, world } = this.k;
+    const { world } = this.k;
     world.take(null);
     this.hammer.removeFromParent();
     this.stand(FIRE);
-    walker.begin("forge_fire", 0);
+    this.move("forge_fire", 0);
     this.heat = first ? 0.12 : 0.34;
     this.phase = "fire";
     this.t = 0;
@@ -290,12 +397,12 @@ export default class Forging {
 
   /** On the anvil, blow by blow. */
   anvil() {
-    const { walker, world } = this.k;
+    const { world } = this.k;
     this.stand(ANVIL);
     world.take(this.box);
     this.hand.add(this.hammer);
     this.hammer.traverse((o) => o.layers.set(1));
-    walker.begin("forge_wait", 0);
+    this.move("forge_wait", 0);
     this.phase = "anvil";
     this.t = 0;
     // a cold bar gives him less time
@@ -316,11 +423,11 @@ export default class Forging {
 
   /** At the tub: it cools, and there is one good moment. */
   tub() {
-    const { walker, world } = this.k;
+    const { world } = this.k;
     world.take(null);
     this.hammer.removeFromParent();
     this.stand(TUB);
-    walker.begin("forge_fire", 0);
+    this.move("forge_fire", 0);
     this.phase = "tub";
     this.t = 0;
     this.heat = Math.min(this.heat, 0.92);
@@ -328,11 +435,12 @@ export default class Forging {
   }
 
   show() {
-    const { walker, face, sound } = this.k;
+    const { face, sound } = this.k;
     this.stand(SHOW);
-    walker.begin("forge_show", 0);
+    this.move("forge_show", 0);
     this.phase = "done";
     this.t = 0;
+    this.lay_ = null;
     this.heat = 0;
     this.goal = this.grown = 1;
     this.steel.u.done.value = 1;
@@ -363,7 +471,7 @@ export default class Forging {
     }
     if (this.phase === "anvil") {
       if (walker.act?.name === "forge_hit" && walker.act.t < 0.3) return true;
-      walker.begin("forge_hit", 0.05);
+      this.move("forge_hit", 0.05);
       this.blow = { t: 0 };
       sound.swing();
       return true;
@@ -374,7 +482,7 @@ export default class Forging {
       this.score(right ? 1 : 0.4);
       this.phase = "dip";
       this.t = 0;
-      walker.begin("forge_dip", 0.2);
+      this.move("forge_dip", 0.2);
       this.tell({ phase: "dip", verdict: this.verdict });
       return true;
     }
@@ -502,7 +610,7 @@ export default class Forging {
       }
     }
     if (walker.act?.name === "forge_hit" && walker.act.t > 0.56)
-      walker.begin("forge_wait", 0.12);
+      this.move("forge_wait", 0.12);
     const { steam } = this;
     steam.material.uniforms.t.value += dt;
     steam.visible = steam.material.uniforms.t.value < 6;
@@ -519,7 +627,6 @@ export default class Forging {
   /** Where the steel is now, and the tongs that hold it. */
   lie(time) {
     const m = this.steel.mesh;
-    const across = new V();
     const set = (at, along, back) => {
       const x = along.normalize();
       const z = x.clone().cross(back).normalize();
@@ -528,8 +635,13 @@ export default class Forging {
       m.quaternion.setFromRotationMatrix(new M4().makeBasis(x, y, z));
     };
     if (this.stage === FIRE)
+      // he moves it about in the embers
       set(
-        this.place(-2.735, 1.62, 0.945),
+        this.place(
+          -2.735 + 0.008 * Math.sin(time * 1.3),
+          1.62 + 0.013 * Math.sin(time * 0.9),
+          0.945 + 0.003 * Math.sin(time * 2.1),
+        ),
         this.way(0.05, 0.98, -0.2),
         this.way(1, 0, 0),
       );
@@ -542,34 +654,36 @@ export default class Forging {
         this.way(0, 1, 0),
       );
     } else if (this.stage === TUB) {
-      const hand = this.fist(across);
+      const hand = this.fist().at;
       set(
         hand.add(this.way(-0.13, 0.02, -0.2)),
         this.way(-0.24, 0.06, -0.95),
         this.way(1, 0, 0.2),
       );
     } else {
-      const tilt = 0.62 + 0.1 * Math.sin(time * 0.8);
+      const { at, along, back } = this.held;
+      const { hero } = this.k.him;
       set(
-        this.place(-1.55 - 0.245, 0.02 - 0.335, 1.212),
-        this.way(1, 0, 0),
-        // its flat side leans towards the lens, and the light runs along it
-        this.way(0, Math.cos(tilt), Math.sin(tilt)),
+        hero.localToWorld(at.clone()),
+        along.clone().transformDirection(hero.matrixWorld),
+        back.clone().transformDirection(hero.matrixWorld),
       );
     }
     m.updateMatrixWorld(true);
     this.grip.position.copy(m.position);
     this.grip.quaternion.copy(m.quaternion);
     if (this.tongs.visible) {
-      const a = this.fist(new V());
-      const b = m.localToWorld(new V(0.03, 0, 0));
-      const l = a.distanceTo(b);
-      this.tongs.position.copy(a);
-      this.tongs.quaternion.setFromUnitVectors(
-        new V(0, 1, 0),
-        b.clone().sub(a).normalize(),
+      const { at, q } = this.fist();
+      const to = m.localToWorld(new V(0.03, 0, 0)).sub(at);
+      this.tongs.scale.set(1, to.length(), 1);
+      this.tongs.position.copy(at);
+      // along the line to the steel, and flat in his fist
+      const x = new V(1, 0, 0).applyQuaternion(q);
+      const y = to.normalize();
+      x.addScaledVector(y, -x.dot(y)).normalize();
+      this.tongs.quaternion.setFromRotationMatrix(
+        new M4().makeBasis(x, y, new V().crossVectors(x, y)),
       );
-      this.tongs.scale.set(1, l, 1);
     }
     const mid = m.localToWorld(this.steel.line(0.55));
     this.focus.copy(mid);
@@ -579,6 +693,9 @@ export default class Forging {
     const blow = this.stage === FIRE ? 0.55 + 0.45 * Math.sin(time * 2.1) : 0;
     const { hearth } = this.k.world.u;
     hearth.value.w += (blow - hearth.value.w) * 0.1;
+    const breath = Math.floor((time * 2.1) / 6.2832 + 0.25);
+    if (this.stage === FIRE && breath !== this.breath) this.k.sound.bellows();
+    this.breath = breath;
     const embers =
       this.stage === FIRE
         ? 1.5 + 0.35 * Math.sin(time * 9) * Math.sin(time * 5.3)
@@ -587,10 +704,14 @@ export default class Forging {
     this.lamp.color.setRGB(1, 0.24 + 0.3 * h, 0.06 + 0.14 * h * h);
   }
 
-  /** The hollow of his metal hand. */
-  fist(out) {
+  /** The middle of his metal fist on the page, and how what he holds is turned. */
+  fist() {
     this.left.updateWorldMatrix(true, false);
-    return out.set(0, 0.075, -0.028).applyMatrix4(this.left.matrixWorld);
+    const [at, q] = [new V(), new Q()];
+    this.left.matrixWorld.decompose(at, q, new V());
+    const { wrist, q: own } = this.fists.tongs;
+    q.multiply(own.clone().invert());
+    return { at: at.sub(wrist.clone().applyQuaternion(q)), q };
   }
 
   look() {

@@ -172,13 +172,22 @@ function halves(buffer) {
 }
 
 const CUBE = /* glsl */ `
-uniform vec3 amb[6]; uniform float ambK, ambS, grain, rim, close;
+uniform vec3 amb[6]; uniform float ambK, ambS, grain, rim, close, eyes; varying float vLimb;
 vec3 cube(vec3 n) { vec3 q = n * n; ivec3 s = ivec3(n.x < 0. ? 1 : 0, n.y < 0. ? 1 : 0, n.z < 0. ? 1 : 0); return q.x * amb[s.x] + q.y * amb[s.y + 2] + q.z * amb[s.z + 4]; }`;
 
 // The light round him in his materials. Colours of the points are not colours
 // but how much light his own folds leave there.
 const lit = (own) => (shader) => {
   Object.assign(shader.uniforms, own);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      "#include <common>\nattribute float limb; varying float vLimb;",
+    )
+    .replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvLimb = limb;",
+    );
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", `#include <common>\n${CUBE}`)
     .replace(
@@ -198,10 +207,29 @@ const lit = (own) => (shader) => {
     .replace(
       "#include <clipping_planes_fragment>",
       `#include <clipping_planes_fragment>
-      float near = length(vViewPosition);
-      if (near < .95 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))) > smoothstep(.4, .95, near) + close) discard;`,
+      float near = length(vViewPosition), dot_ = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715))));
+      if (near < .95 && dot_ > smoothstep(.4, .95, near) + close) discard;
+      // with his own eyes one sees his arms and hands, and nothing else of him
+      if (eyes > .5 && vLimb < .5) discard;`,
     );
 };
+
+// which of his corners belong to his arms
+function limbs(mesh) {
+  const { geometry: g, skeleton } = mesh;
+  const arm = skeleton.bones.map((b) =>
+    /^(arm_|forearm_|hand|thumb|index|middle|ring|pinky)/.test(b.name),
+  );
+  const { skinIndex: i, skinWeight: w } = g.attributes;
+  const out = new Uint8Array(i.count);
+  for (let v = 0; v < i.count; v++) {
+    let sum = 0;
+    for (let k = 0; k < 4; k++)
+      if (arm[i.getComponent(v, k)]) sum += w.getComponent(v, k);
+    out[v] = sum > 0.5 ? 1 : 0;
+  }
+  g.setAttribute("limb", new THREE.BufferAttribute(out, 1));
+}
 
 // a cloth as it lies in the file: its cut and how it behaves
 function cut(mesh) {
@@ -271,6 +299,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     rim: { value: 1.35 },
     grain: world.u.grain,
     close: world.u.close,
+    eyes: { value: 0 },
   };
   const ready = (m) => {
     if (m.userData.ready) return m;
@@ -293,6 +322,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     else {
       part[o.name] = o;
       ready(o.material);
+      if (o.name === "body") limbs(o);
     }
   });
   const poser = new Poser(hero, rig);
@@ -405,9 +435,13 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   sun.layers.enableAll();
   sun.shadow.camera.layers.enableAll();
   world.scene.add(sun, sun.target);
-  /** Where the light stands that throws his shadow, and its colour. */
+  /**
+   * Where the light on him stands, and its colour. cast: where the light stands
+   * that throws the shadows round him, if that's another one.
+   */
   const lamp = {
     dir: SUN.clone(),
+    cast: null,
     color: (rgb) => sun.color.setRGB(...rgb),
   };
 
@@ -451,7 +485,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     sun.target.position.copy(mid);
     sun.position.copy(mid).addScaledVector(lamp.dir, 8);
     sun.intensity = (lamp.strength ?? light.strength) * light.u.sunK.value;
-    eye.position.copy(sun.position);
+    eye.position.copy(mid).addScaledVector(lamp.cast ?? lamp.dir, 8);
     eye.lookAt(mid);
     eye.updateMatrixWorld();
     world.u.shMat.value
@@ -497,7 +531,12 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
       }
     });
   };
+  /** With his own eyes: only his arms are to be seen. */
+  const eyes = (on) => {
+    own.eyes.value = on ? 1 : 0;
+  };
   return {
+    eyes,
     hero,
     poser,
     life,

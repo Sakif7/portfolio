@@ -1,6 +1,7 @@
 // At the potter's wheel: hold and shape it, in, out and up; then a glaze, and
 // into the kiln. The last six stand on the workshop's shelf.
 import * as THREE from "three";
+import { Hands, turned } from "../../hero/hands.mjs";
 import { inShop } from "../things.mjs";
 import { Clay, GLAZES, kind, LOW, lump, N, press, TALL } from "./clay.mjs";
 
@@ -18,6 +19,12 @@ const VIEW = {
   glaze: { p: [2.98, -3.26, 1.0], to: [2.52, -1.7, 0.6], fov: 37 },
 };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+/** Where his palms touch the clay, seen from their wrists. */
+const PALM = {
+  l: new V(0.002, 0.078, -0.022),
+  r: new V(-0.002, 0.078, -0.022),
+};
+const THUMB = [6, 22, 20, 14, 4];
 
 export default class Throwing {
   constructor(tools) {
@@ -40,6 +47,47 @@ export default class Throwing {
     this.eye = { p: new V(), to: new V(), fov: 34 };
     this.focus = this.mid.clone().setY(this.mid.y + 0.12);
     this.soft = 4;
+    this.hands = new Hands(tools.walker);
+    this.fit = { hands: (dt) => this.lead(dt) };
+  }
+
+  // his palms on the clay, left and right, and his fingers round it
+  lead(dt) {
+    const { hands, hand, shape } = this;
+    const mid = Hands.own(this.k.mover, this.mid);
+    const wall = (y) => {
+      const i = clamp((y / shape.h) * (N - 1), 0, N - 1.001);
+      const a = Math.floor(i);
+      return shape.r[a] + (shape.r[a + 1] - shape.r[a]) * (i - a);
+    };
+    // his little fingers stay above the wheel
+    const y = Math.max(hand.y, 0.05);
+    const off = hand.r - wall(hand.y);
+    const far = (p) => {
+      const up = p.y - mid.y;
+      const r = Math.hypot(p.x - mid.x, p.z - mid.z) - off;
+      if (up > shape.h) return Math.hypot(up - shape.h, r - wall(shape.h));
+      return r - wall(Math.max(0, up));
+    };
+    // from above while it's low, level when it's high
+    const down = 0.62 - 1.5 * y;
+    for (const [s, side] of [
+      ["l", 1],
+      ["r", -1],
+    ]) {
+      const a = 0.2;
+      const out = new V(side * Math.cos(a), 0, -Math.sin(a));
+      const ahead = new V(side * Math.sin(a), -down, Math.cos(a));
+      const q = turned(ahead.toArray(), out.clone().negate().toArray());
+      const at = mid
+        .clone()
+        .addScaledVector(out, wall(y) + off)
+        .setY(mid.y + y)
+        .sub(PALM[s].clone().applyQuaternion(q));
+      hands.reach(s, at, q, dt);
+      hands.wrap(s, far, { least: [2, 4, 2] });
+      hands.thumb(s, THUMB);
+    }
   }
 
   start() {
@@ -90,7 +138,9 @@ export default class Throwing {
     this.touched = false;
     this.hand = { y: 0.09, r: 0.09 };
     this.goal = { ...this.hand };
+    this.hands.swing = { l: null, r: null };
     walker.begin(HANDS[1], 0);
+    walker.act.fit = this.fit;
     // four moves at once: how far up his hands are, and how far apart
     walker.act.of = () => {
       const up = clamp((WHEEL[2] + this.hand.y - 0.455) / 0.225, 0, 1);
