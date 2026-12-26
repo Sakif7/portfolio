@@ -908,7 +908,7 @@ export class Sound {
     if (!this.ready) return;
     this.set(this.engine, on > 0.02 ? -39 + 9 * on + 4 * jet : -90, 0.25);
     this.speed(this.engine, 0.72 + 0.16 * on + 0.22 * jet + 0.1 * fast);
-    this.set(this.thrust, jet > 0.03 ? -38 + 17 * jet : -90, 0.09);
+    this.set(this.thrust, jet > 0.03 ? -33.5 + 17 * jet : -90, 0.09);
     this.speed(this.thrust, 0.7 + 0.35 * jet, 0.1);
     this.set(this.flames, fire > 0.02 ? -52 + 22 * fire : -90, 0.4);
   }

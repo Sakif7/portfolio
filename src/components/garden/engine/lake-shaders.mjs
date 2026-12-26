@@ -32,7 +32,9 @@ void main() {
   // along the ray: where it goes through the cloth it sees what is there. If that's only sky between the trees, or a thing that is much
   // further off than the cloth, it goes on, and comes back to it if there's nothing else
   if (d.y < .75) {
-    float s = 5., was = 0., b0 = -1., wet = d.y < -.0002 ? -(o.y + from.y) / d.y : 1e6;
+    float s = 5., was = 0., b0 = -1., high = o.y + from.y, wet = d.y < -.0002 ? -high / d.y : 1e6;
+    // seen from under the water, for what it mirrors, it all begins where the ray comes out of it
+    if (high < 0.) { s = max(1., -high / max(d.y, .0002)); was = s; s *= 1.04; wet = 1e6; }
     for (int i = 0; i < 34; i++) {
       s = min(s, wet); float b = behind(o + d * s);
       if (b > 0. && b0 <= 0.) {
