@@ -894,6 +894,8 @@ export async function startGame(canvas, o) {
     down: (code) => controls.held(code),
     /** Where keys or stick push: { x, y }, right and up. */
     push: (what) => controls.push(what),
+    /** What he is steered with: "keys", "pad", or "ps" for a PlayStation's. */
+    by: () => controls.by,
     /** The best score so far, as the page remembers it. */
     best: (game) => o.best?.(game) ?? 0,
     ground,
@@ -1003,6 +1005,7 @@ export async function startGame(canvas, o) {
         words: o.words ?? (() => ({ say: [], code: [] })),
       });
       hall.screens.program(o.wishes ?? []);
+      hall.machines.by = controls.by;
       hall.floor.material.uniforms.refl.value = film.mirror.texture;
       lift.reach(hall);
       const up = lift.hall;
@@ -1457,7 +1460,10 @@ export async function startGame(canvas, o) {
 
   // in a game the letters are only letters
   const letter = (key) => state.mode === "game" && !!state.game?.key(key);
-  const controls = new Controls(canvas, press, letter, (by) => tell("by", by));
+  const controls = new Controls(canvas, press, letter, (by) => {
+    if (under.hall) under.hall.machines.by = by;
+    tell("by", by);
+  });
   const off = new AbortController();
   addEventListener(
     "pointermove",

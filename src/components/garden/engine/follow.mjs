@@ -23,7 +23,7 @@ export const FENCE = [
     return [nx, -ny, nx * x0 + ny * y0];
   }),
 ];
-const OUTSIDE = 1.7;
+export const OUTSIDE = 1.7;
 
 /** How far the lens may go from p along the direction d, given a fence. */
 export function within(p, d, t, fence = FENCE) {

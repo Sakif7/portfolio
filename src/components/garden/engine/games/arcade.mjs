@@ -28,12 +28,21 @@ const OVER = [
   [30, 38, 18],
   [32, 42, 20],
 ];
+/** What one presses for one more round, and what the machine says until then. */
+const MORE = { keys: "SPACE", pad: "A", ps: "X" };
+const COME = {
+  keys: "PRESS E TO PLAY",
+  pad: "PRESS Y TO PLAY",
+  ps: "YOUR TURN",
+};
 const SILENT = { jump() {}, cut() {}, coin() {}, hit() {}, end() {} };
 
 /** Both machines while nobody plays: each shows what it is. */
 export class Machines {
   constructor(hall) {
     this.hall = hall;
+    /** What he is steered with: the machines name the button. */
+    this.by = "keys";
     this.list = hall.screens.tubes.map((glass, i) => {
       const cart = new CARTS[i](SILENT);
       return {
@@ -56,13 +65,13 @@ export class Machines {
       if (m.wait > 0) return;
       const step = near < 5 ? 1 / 24 : 1 / 6;
       m.wait = step;
-      idle(m, step);
+      idle(m, step, COME[this.by]);
     });
   }
 }
 
 // it plays by itself, badly, under its name
-function idle(m, dt) {
+function idle(m, dt, come) {
   const { cart, pixels: p, glass } = m;
   const { title } = cart.constructor;
   if (cart.over > 1) cart.reset();
@@ -101,7 +110,7 @@ function idle(m, dt) {
     p.name(word, p.w / 2, y, i ? "#ff3b30" : "#e9eef3", k);
   });
   if (Math.floor(m.t * 1.6) % 2)
-    p.text("PRESS E TO PLAY", p.w / 2, p.h - 14, "#e9eef3", 1, 0);
+    p.text(come, p.w / 2, p.h - 14, "#e9eef3", 1, 0);
   glass.done();
 }
 
@@ -323,7 +332,7 @@ export default class Arcade {
         0,
       );
       p.text(
-        cart.over > 0.7 ? "SPACE FOR ONE MORE" : "",
+        cart.over > 0.7 ? `${MORE[this.k.by()]} FOR ONE MORE` : "",
         p.w / 2,
         88,
         "#8a94a3",

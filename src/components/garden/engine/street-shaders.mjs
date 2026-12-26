@@ -1,7 +1,7 @@
 // What only the festival street needs: people in robes by the dozen, paper
 // lanterns on their strings, banners, wind chimes and paper windmills, the
 // letters on the stalls, and fireworks.
-import { NOISE } from "./shaders.mjs";
+import { LENS, NOISE } from "./shaders.mjs";
 
 /** How a place's light falls on something that stands in it: from six sides. */
 const CUBE = /* glsl */ `
@@ -244,8 +244,15 @@ export const cordF = `void main() { gl_FragColor = vec4(.0045, .0042, .005, 1.);
 export const signV = /* glsl */ `
 attribute vec4 color; varying vec3 vL, vW, vN; varying vec2 vUv; void main() { vUv = uv; vL = pow(color.rgb, vec3(2.6)) * 5.; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const signF = /* glsl */ `
-uniform sampler2D map; uniform float clip, low; varying vec3 vL, vW, vN; varying vec2 vUv; ${FLASH}
-void main() { if (clip > .5 && vW.y < low) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 c = pow(texture2D(map, vUv).rgb, vec3(2.2)); gl_FragColor = vec4(c * (vL + burstlight(n)), 1.); }`;
+uniform sampler2D map; uniform float clip, low; varying vec3 vL, vW, vN; varying vec2 vUv; ${FLASH} ${LENS}
+void main() {
+  if (clip > .5) { if (vW.y < low) discard; }
+  else if (cameraPosition.x * vW.x > 0.) { // with his back to a stall the lens is behind its cloth
+    float k = smoothstep(-.3, -.05, abs(cameraPosition.x) - abs(vW.x)) * smoothstep(1.9, 1.1, distance(cameraPosition, vW));
+    if (dots() < k - close) discard;
+  }
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 c = pow(texture2D(map, vUv).rgb, vec3(2.2)); gl_FragColor = vec4(c * (vL + burstlight(n)), 1.);
+}`;
 export const bannerV = /* glsl */ `
 attribute vec4 iP; attribute vec2 iK; attribute vec3 iL, iM; uniform float time; varying vec3 vW, vN, vL; varying vec2 vUv;
 void main() {
@@ -253,9 +260,10 @@ void main() {
   vW = vec3(iP.x + x * .52 * s, iP.y - y * iP.w, iP.z + a); vN = normalize(vec3(-d * s, 0., 1.)); vUv = vec2((iK.x + (s > 0. ? x : 1. - x)) / 4., 1. - y); vL = mix(iL, iM, y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
 }`;
 export const bannerF = /* glsl */ `
-uniform sampler2D map; uniform float clip, low; varying vec3 vW, vN, vL; varying vec2 vUv; ${FLASH}
+uniform sampler2D map; uniform float clip, low; varying vec3 vW, vN, vL; varying vec2 vUv; ${FLASH} ${LENS}
 void main() { // it is printed on both sides
-  if (clip > .5 && vW.y < low) discard; vec3 n = normalize(vN); vec2 u = vUv; if (!gl_FrontFacing) { n = -n; u.x = (2. * floor(u.x * 4.) + 1.) / 4. - u.x; } vec3 c = pow(texture2D(map, u).rgb, vec3(2.2)); gl_FragColor = vec4(c * (vL * (.80 + .55 * n.x) + burstlight(n)), 1.);
+  if (clip > .5) { if (vW.y < low) discard; } else { lens(.2, .7); between(); }
+  vec3 n = normalize(vN); vec2 u = vUv; if (!gl_FrontFacing) { n = -n; u.x = (2. * floor(u.x * 4.) + 1.) / 4. - u.x; } vec3 c = pow(texture2D(map, u).rgb, vec3(2.2)); gl_FragColor = vec4(c * (vL * (.80 + .55 * n.x) + burstlight(n)), 1.);
 }`;
 
 // ---- the night over the town: the sky with its stars, the land before it, the river that shows the fireworks once more

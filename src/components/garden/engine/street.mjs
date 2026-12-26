@@ -2,6 +2,7 @@
 // lane of stalls between old houses, and at its end a round square by the
 // river with the drum tower. It has rained, so all of it is there twice.
 import * as THREE from "three";
+import { OUTSIDE } from "./follow.mjs";
 import { Fireworks } from "./fireworks.mjs";
 import { Tub } from "./goldfish.mjs";
 import { MaskRack } from "./mask-rack.mjs";
@@ -63,6 +64,11 @@ const GATE = { in: [0, 50.9, 180], out: [8.35, -11.2, 0] };
 /** How far a stall's front stands from the middle of the lane. */
 const FRONT = 2.65;
 const LANTERN = 0.5;
+/**
+ * Between the stalls the lens stays in the lane, for behind their signs it
+ * would look over a counter; only when he has a stall at his back it steps in.
+ */
+const LANE = { from: -19.4, half: 1.85, back: 1.4 };
 
 /** A place at a stall: along it, how far behind its front, the way one looks (0: at the visitor). */
 const stall = (side, y, a, b, deg = 0) =>
@@ -190,6 +196,7 @@ export default class Street extends Site {
       r: 0.2,
       on: true,
     }));
+    this.ground.fence = [1, -1].map((x) => [x, 0, 99]);
     this.tub = new Tub(this, this.places.tub);
     const { sound, camera } = tools;
     /** From which side something is heard, -1 to 1. */
@@ -530,7 +537,14 @@ export default class Street extends Site {
       this.people.beat +=
         Math.abs(near) > 1.5 ? near : near * Math.min(1, dt * 3);
     }
-    if (him) this.hear(him, dt);
+    if (him) {
+      this.hear(him, dt);
+      const lane = him.z < LANE.from;
+      for (const line of this.ground.fence)
+        line[2] = lane
+          ? Math.max(LANE.half, him.x * line[0] + LANE.back) - OUTSIDE
+          : 99;
+    }
     this.people.update(dt, him ?? null);
     this.people.all.forEach(({ at }, i) => {
       const post = this.ground.posts[i];
