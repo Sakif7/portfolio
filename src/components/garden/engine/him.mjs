@@ -37,6 +37,8 @@ export class Light {
     this.gain = { value: 0.8 };
     this.extra = 0;
     this.less = 0;
+    /** Clouds before the sun. */
+    this.cloud = 0;
     this.first = true;
     this.eve = 0;
     this.fixed = [];
@@ -150,7 +152,10 @@ export class Light {
     let sun = 0;
     for (const h of [0.35, 0.85, 1.3, 1.7])
       sun += this.sunAt(p.x + SUN.x * 0.15, p.y + h, p.z + SUN.z * 0.15) / 4;
-    sun = clamp((sun - 0.06) / 0.72, 0, 1) * (1 - this.eve) * (1 - this.less);
+    sun =
+      clamp((sun - 0.06) / 0.72, 0, 1) *
+      (1 - this.eve) *
+      (1 - Math.max(this.less, this.cloud));
     const k = this.first ? 1 : 1 - Math.exp(-dt * 6);
     this.u.amb.value.forEach((v, i) => v.lerp(this.now[i], k));
     this.u.sunK.value += (sun - this.u.sunK.value) * k;
@@ -167,7 +172,7 @@ function halves(buffer) {
 }
 
 const CUBE = /* glsl */ `
-uniform vec3 amb[6]; uniform float ambK, ambS, grain, rim;
+uniform vec3 amb[6]; uniform float ambK, ambS, grain, rim, close;
 vec3 cube(vec3 n) { vec3 q = n * n; ivec3 s = ivec3(n.x < 0. ? 1 : 0, n.y < 0. ? 1 : 0, n.z < 0. ? 1 : 0); return q.x * amb[s.x] + q.y * amb[s.y + 2] + q.z * amb[s.z + 4]; }`;
 
 // The light round him in his materials. Colours of the points are not colours
@@ -194,7 +199,7 @@ const lit = (own) => (shader) => {
       "#include <clipping_planes_fragment>",
       `#include <clipping_planes_fragment>
       float near = length(vViewPosition);
-      if (near < .95 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))) > smoothstep(.4, .95, near)) discard;`,
+      if (near < .95 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))) > smoothstep(.4, .95, near) + close) discard;`,
     );
 };
 
@@ -265,6 +270,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     ambS: world.u.envK,
     rim: { value: 1.35 },
     grain: world.u.grain,
+    close: world.u.close,
   };
   const ready = (m) => {
     if (m.userData.ready) return m;
@@ -399,6 +405,11 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   sun.layers.enableAll();
   sun.shadow.camera.layers.enableAll();
   world.scene.add(sun, sun.target);
+  /** Where the light stands that throws his shadow, and its colour. */
+  const lamp = {
+    dir: SUN.clone(),
+    color: (rgb) => sun.color.setRGB(...rgb),
+  };
 
   // the shadow he throws on stone and grass: a small picture from the sun's side
   const eye = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 3, 14);
@@ -438,8 +449,8 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     mid.copy(hero.position);
     mid.y += 0.95;
     sun.target.position.copy(mid);
-    sun.position.copy(mid).addScaledVector(SUN, 8);
-    sun.intensity = light.strength * light.u.sunK.value;
+    sun.position.copy(mid).addScaledVector(lamp.dir, 8);
+    sun.intensity = (lamp.strength ?? light.strength) * light.u.sunK.value;
     eye.position.copy(sun.position);
     eye.lookAt(mid);
     eye.updateMatrixWorld();
@@ -498,6 +509,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     },
     show,
     sun,
+    lamp,
     follow,
     cast,
     dispose,

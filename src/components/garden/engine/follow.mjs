@@ -24,9 +24,9 @@ export const FENCE = [
 ];
 const OUTSIDE = 1.7;
 
-/** How far the lens may go from p along the direction d, given the fence. */
-export function within(p, d, t) {
-  for (const [x, z, c] of FENCE) {
+/** How far the lens may go from p along the direction d, given a fence. */
+export function within(p, d, t, fence = FENCE) {
+  for (const [x, z, c] of fence) {
     const k = d.x * x + d.z * z;
     if (k > 1e-3) t = Math.min(t, (c + OUTSIDE - p.x * x - p.z * z) / k);
   }
@@ -45,6 +45,8 @@ export class Follow {
     this.at = new THREE.Vector3();
     this.idle = 9; // seconds since somebody moved the camera
     this.fov = 44;
+    /** For visitors who asked for less motion: speed doesn't widen the view. */
+    this.calm = false;
     this.shake = 0;
     this.eye = new THREE.Vector3();
     this.aim = new THREE.Vector3();
@@ -124,7 +126,7 @@ export class Follow {
     );
     pivot.addScaledVector(right, side);
     const back = new THREE.Vector3(-sin * cp, -sp, -cos * cp);
-    const full = within(pivot, back, far + 0.2);
+    const full = within(pivot, back, far + 0.2, ground.fence);
     const goal = pivot.clone().addScaledVector(back, full);
     // four feelers side by side, further apart than a trunk is wide: only a wall
     // stops three of them. What is thinner fades when it is in front of him.
@@ -147,7 +149,7 @@ export class Follow {
     // with little room behind him it looks over his head instead
     pivot.y += 0.46 * clamp((1.75 - this.now) / 1.1, 0, 1);
     eye.copy(pivot).addScaledVector(back, this.now);
-    const low = Math.max(ground.height(eye.x, eye.z), -0.1) + 0.28;
+    const low = Math.max(ground.height(eye.x, eye.z), ground.low) + 0.28;
     if (eye.y < low) eye.y = low;
     camera.position.copy(eye);
     camera.up.set(0, 1, 0);
@@ -156,7 +158,7 @@ export class Follow {
       pivot.y + sp * 4,
       pivot.z + cos * cp * 4,
     );
-    const fov = this.fov + 5 * fast;
+    const fov = this.fov + (this.calm ? 0 : 5 * fast);
     if (Math.abs(camera.fov - fov) > 0.02) {
       camera.fov += (fov - camera.fov) * ease(dt, 4);
       camera.updateProjectionMatrix();

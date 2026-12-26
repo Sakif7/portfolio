@@ -6,7 +6,16 @@ import * as THREE from "three";
 import { read, texture } from "./load.mjs";
 import * as S from "./shaders.mjs";
 
-const SHEETS = ["house", "roof", "work", "yard", "rocks", "ground", "stands"];
+const SHEETS = [
+  "house",
+  "roof",
+  "work",
+  "shed",
+  "yard",
+  "rocks",
+  "ground",
+  "stands",
+];
 
 /** @returns the second light, ready for World.dusk() and Light.dusk() */
 export async function loadEvening({
@@ -47,7 +56,7 @@ export async function loadEvening({
 
 // Boxes of wood and paper, put together to one shape. A box: middle, size,
 // colour, how much it glows, and how much narrower it is at the top.
-function boxes(list) {
+export function boxes(list) {
   const pos = [];
   const nrm = [];
   const col = [];

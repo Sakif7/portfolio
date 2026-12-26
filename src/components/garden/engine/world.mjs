@@ -12,6 +12,9 @@ const GRASS = [
 const v3 = (a) => new THREE.Vector3(...a);
 const bright = (i) => 6 * Math.pow(i / 255, 2.2); // a plant's light, from a byte
 
+// puts everything outside the box
+const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(9, 9, 9);
+
 export class World {
   /**
    * @param meta      meta.json
@@ -83,9 +86,22 @@ export class World {
       cuts: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) },
       gate: { value: 0 },
       grain: { value: 0 },
+      /** Under this nothing is drawn into a mirror: the water, or a floor. */
+      low: { value: -0.1 },
       /** 1 while the lens goes close on purpose: then nothing dissolves. */
       close: { value: 0 },
       chest: { value: new THREE.Vector3(0, -99, 0) },
+      /** A box that is cut out of what stands there; the page's axes to its own. */
+      gone: { value: NOTHING.clone() },
+      /** The forge's embers: where, and how hard they are blown at, 0 to 1. */
+      hearth: { value: new THREE.Vector4(0, -99, 0, 0) },
+      hearthTo: { value: new THREE.Vector2(1, 0) },
+      /** How wet it is, how much snow lies, how hard it rains on the water. */
+      wet: { value: 0 },
+      snow: { value: 0 },
+      rain: { value: 0 },
+      /** The heights of all that is solid, seen from above; see skylight(). */
+      cover: { value: null },
     };
     this.cells = [];
     this.solids();
@@ -169,6 +185,7 @@ export class World {
       "house",
       "roof",
       "work",
+      "shed",
       "yard",
       "rocks",
       "ground",
@@ -176,7 +193,10 @@ export class World {
     ])
       if (name === "rocks") this.squares(this.shape(name), baked(name));
       else this.add(this.shape(name), baked(name));
+    this.hard = [...this.group.children];
     this.boat = this.add(this.shape("boat"), baked("boat", "yard"));
+    /** The cage of the lift in the workshop. */
+    this.cage = this.add(this.shape("lift"), baked("lift", "work"));
     this.thin = this.squares(
       this.shape("corner"),
       this.material(S.cornerV, S.cornerF),
@@ -493,7 +513,7 @@ export class World {
       this.material(
         S.smokeV,
         S.smokeF,
-        { org: { value: v3([7, 4.15, 4.35]) } },
+        { org: { value: v3(this.meta.places.shop.spots.vent) } },
         { transparent: true, depthWrite: false },
       ),
       { layer: 1, order: 8 },
@@ -523,6 +543,52 @@ export class World {
       const iD = new THREE.InstancedBufferAttribute(c, 3);
       for (const g of shapes) g.setAttribute("iD", iD);
     }
+  }
+
+  /**
+   * Looks down on the garden once and keeps how high everything is: rain and
+   * snow stay out from under the roofs by it.
+   */
+  skylight(R) {
+    if (this.cover) return;
+    const size = 1024;
+    this.cover = new THREE.WebGLRenderTarget(size, size, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+    });
+    // x to the right in the picture, and z up in it
+    const eye = new THREE.OrthographicCamera(-20, 20, -20, 20, 0, 14);
+    eye.position.set(0, 12, 0);
+    eye.up.set(0, 0, -1);
+    eye.lookAt(0, 0, 0);
+    const flat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      side: THREE.DoubleSide,
+    });
+    const scene = new THREE.Scene();
+    for (const o of this.hard) {
+      const m = new THREE.Mesh(o.geometry, flat);
+      m.frustumCulled = false;
+      m.matrixAutoUpdate = false;
+      m.matrix.makeRotationX(-Math.PI / 2);
+      scene.add(m);
+    }
+    const clear = R.getClearColor(new THREE.Color());
+    const alpha = R.getClearAlpha();
+    R.setRenderTarget(this.cover);
+    R.setClearColor(0xffffff, 1);
+    R.clear();
+    R.render(scene, eye);
+    R.setRenderTarget(null);
+    R.setClearColor(clear, alpha);
+    flat.dispose();
+    this.u.cover.value = this.cover.texture;
+  }
+
+  /** Cuts a box out of what stands there. m: from its own axes, where it is 1 each way, to the page's. */
+  take(m) {
+    if (m) this.u.gone.value.copy(m).invert();
+    else this.u.gone.value.copy(NOTHING);
   }
 
   /** A ring on the water, at a place in Blender axes. */
@@ -602,5 +668,6 @@ export class World {
     for (const t of Object.values(this.pictures)) t.dispose();
     for (const t of Object.values(this.evening ?? {})) t.dispose();
     this.vis.dispose();
+    this.cover?.dispose();
   }
 }

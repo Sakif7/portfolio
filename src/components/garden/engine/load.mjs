@@ -6,6 +6,7 @@ export const PICTURES = [
   "house",
   "roof",
   "work",
+  "shed",
   "yard",
   "rocks",
   "ground",

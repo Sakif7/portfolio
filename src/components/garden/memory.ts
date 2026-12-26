@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-import type { Wear } from "./engine/game.mjs";
+import type { Pot, Wear } from "./engine/game.mjs";
 import type { PlaceId } from "./types";
+import type { Wish } from "./wishes";
 
 // What the garden remembers on this computer: the stamps, the best scores,
 // whether sound is wanted, the time of day, and what he wears.
@@ -13,6 +14,16 @@ export interface Memory {
   row: number | null;
   /** What came out of the pond, by kind, and how long it was. */
   fish: Partial<Record<string, number>>;
+  /** The model kits in the cabinet, by their numbers, the oldest first. */
+  kits: number[];
+  /** The blades on the workshop's wall, by their numbers, the oldest first. */
+  blades: number[];
+  /** The pots on the shelf by the wheel, the oldest first. */
+  pots: Pot[];
+  /** The best scores in the arcade machines, by game. */
+  arcade: Partial<Record<string, number>>;
+  /** What was written at the computer; null before the first time. */
+  wishes: Wish[] | null;
   sound: boolean;
   /** The film for the full book has been shown. */
   ended: boolean;
@@ -27,6 +38,11 @@ const NOTHING: Memory = {
   stamps: [],
   row: null,
   fish: {},
+  kits: [],
+  blades: [],
+  pots: [],
+  arcade: {},
+  wishes: null,
   sound: true,
   ended: false,
   evening: false,

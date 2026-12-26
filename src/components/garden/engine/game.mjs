@@ -9,16 +9,18 @@ import { Controls } from "./controls.mjs";
 import { Cutting } from "./cutting.mjs";
 import { CUES, PIER, SHOTS } from "./ending.mjs";
 import { Lanterns, loadEvening } from "./evening.mjs";
-import { Follow, within } from "./follow.mjs";
+import { FENCE, Follow, within } from "./follow.mjs";
 import { Ground } from "./ground.mjs";
-import { Light, WEAR, loadHim } from "./him.mjs";
+import { Light, SUN, SUN_COLOR, WEAR, loadHim } from "./him.mjs";
+import { Lift } from "./lift.mjs";
 import { loadGarden, read, texture } from "./load.mjs";
 import { Mover, wrap } from "./mover.mjs";
 import { Picture } from "./picture.mjs";
 import { PLACE, PLACES, START, Ways, heading } from "./places.mjs";
 import { Props } from "./props.mjs";
 import { Sound } from "./sound.mjs";
-import { things } from "./things.mjs";
+import { Rack, Shelf, things } from "./things.mjs";
+import { Wishes } from "./wishes.mjs";
 import { World } from "./world.mjs";
 
 export { FACES, PLACES, POSES };
@@ -37,6 +39,13 @@ const at = (x, y, z) => new V(x, z, -y);
 const GAMES = {
   ring: () => import("./games/row.mjs"),
   pond: () => import("./games/fish.mjs"),
+  kit: () => import("./games/kit.mjs"),
+  forge: () => import("./games/forge.mjs"),
+  pot: () => import("./games/pot.mjs"),
+  koto: () => import("./games/koto.mjs"),
+  code: () => import("./games/code.mjs"),
+  "run-game": () => import("./games/arcade.mjs"),
+  "pond-game": () => import("./games/arcade.mjs"),
 };
 /** The opening picture: from the lawn, over the pond, to the house. */
 const TITLE = { from: at(-0.9, -11.8, 1.5), to: at(0.6, 4.6, 3.2), fov: 44 };
@@ -65,7 +74,16 @@ function picture(url) {
  * @param o.tell      (what, detail) for everything that happens
  * @param o.resume    { x, y, deg }: where he was when the visitor left
  * @param o.evening   opens in the evening
+ * @param o.kits      the numbers of the model kits he has built, oldest first
+ * @param o.blades    the numbers of the blades he has forged, oldest first
+ * @param o.pots      the pots he has made, oldest first: { r, h, g }
+ * @param o.wishes    the program for the garden: [[when, then], ...]
+ * @param o.best      (game) => the best score so far in one of the arcade games
+ * @param o.words     (lines) => { say, code }: a program in words, for the
+ *                    screens in the hall
  * @param o.wear      "off", "cloak" or "hood": what he wears over his coat
+ * @param o.calm      for visitors who asked for less motion: the camera cuts
+ *                    instead of flying, and nothing sways or shakes
  * @param o.signal    stops loading
  * @param o.manual    no loop of its own: call step(dt) for each picture
  */
@@ -120,6 +138,9 @@ export async function startGame(canvas, o) {
   world.u.envm.value = mirrors[0].soft.texture;
   const light = new Light(meta, numbers, o.sun ?? 10);
   const ground = new Ground(numbers.ground, meta.ground);
+  Object.assign(ground, { fence: FENCE, low: -0.1, name: "garden" });
+  /** The garden's map, to come back to. */
+  const yard = { ...ground };
   const sound = new Sound();
   const camera = new THREE.PerspectiveCamera(TITLE.fov, 1, 0.1, 200);
   camera.layers.enable(1);
@@ -135,9 +156,12 @@ export async function startGame(canvas, o) {
     all: 0,
     seq: null,
     still: 0,
+    /** Where he is: in the garden, or in the hall under the workshop. */
+    where: "garden",
   };
 
   let mover;
+  let wishes;
   const him = await loadHim(data.hero, rig, {
     world,
     light,
@@ -148,8 +172,14 @@ export async function startGame(canvas, o) {
         sound.step(ground.kind(p.x, p.z), d.speed, d.foot);
       else if (what === "land" && p) sound.land(ground.kind(p.x, p.z));
       else if (what === "swing") sound.swing();
+      else if (what === "leave") mover?.leaves();
       else if (what === "draw") sound.draw();
       else if (what === "sheathe") sound.sheathe();
+      if (state.where === "garden") {
+        if (what === "leave") wishes?.hear("jump");
+        else if (what === "swing") wishes?.hear("cut");
+        else if (what === "draw") wishes?.hear("draw");
+      }
       tell(what, d);
     },
   });
@@ -158,6 +188,7 @@ export async function startGame(canvas, o) {
   him.wear(o.wear);
   mover = new Mover(ground, walker);
   const follow = new Follow(camera, ground);
+  const calm = (follow.calm = !!o.calm);
   world.u.cuts.value = follow.cuts;
   const ways = new Ways(ground);
   for (const p of PLACES)
@@ -194,6 +225,21 @@ export async function startGame(canvas, o) {
   const film = new Picture(R, world, meta, numbers, { samples: weak ? 2 : 4 });
 
   const late = { t: 0, to: 0, sec: 10, ready: false, loading: null };
+  /** What the visitor wrote at the computer. */
+  wishes = new Wishes({
+    R,
+    world,
+    light,
+    props,
+    sound,
+    film,
+    mover,
+    walker,
+    meta,
+    bridge: ({ x, z }) =>
+      ground.kind(x, z) === "wood" && x > -6 && x < -1.7 && z > -3.7 && z < 1.2,
+  });
+  if (o.wishes) wishes.write(o.wishes);
 
   // ---- how he feels: a mood that comes in a moment and stays for a while
   let feel = null;
@@ -251,8 +297,18 @@ export async function startGame(canvas, o) {
     top: at(yx, yy, ground.height(yx, -yy) + 1.95),
     reach: 0.95,
   });
-  const toys = things(world, light, ground);
+  const toys = things(world, light, ground, meta.places.shop);
+  const rack = new Rack(world, light, meta.places.shop, o.blades);
+  const shelf = new Shelf(world, light, meta.places.shop, o.pots);
   spots.push(...toys);
+  const lift = new Lift(world, light, sound, meta.places.shop);
+  const cage = lift.shop.place(0, 0, 0);
+  spots.push({
+    id: "lift",
+    at: cage.clone().add(new V(0, 1.1, 0)),
+    top: lift.shop.place(0, 2.02, 0.8),
+    reach: 1.35,
+  });
   const stones = meta.places.stones.map((s) =>
     at(s.at[0], s.at[1], s.at[2] + 0.5),
   );
@@ -273,6 +329,7 @@ export async function startGame(canvas, o) {
     let score = Infinity;
     if (state.mode === "play" && !state.seq && !walker.airborne)
       for (const s of spots) {
+        if ((s.where ?? "garden") !== state.where) continue;
         const d = Math.hypot(s.at.x - p.x, s.at.z - p.z);
         if (d > s.reach + (state.near === s.id ? 0.35 : 0)) continue;
         const off = Math.abs(
@@ -286,7 +343,7 @@ export async function startGame(canvas, o) {
       tell("near", state.near);
     }
     let stone = null;
-    if (state.mode === "play")
+    if (state.mode === "play" && state.where === "garden")
       stones.forEach((s, k) => {
         const d = Math.hypot(s.x - p.x, s.z - p.z);
         if (
@@ -324,7 +381,11 @@ export async function startGame(canvas, o) {
   };
   function wind(id) {
     const p = id ? PLACE[id] : goal();
-    // no need to be led to where he already stands
+    // no need to be led to where he already stands, and no wind underground
+    if (state.where !== "garden") {
+      if (id) tell("wind", "up");
+      return false;
+    }
     if (!p || props.gust || p.id === state.near) return false;
     const map = ways.to(p.id, p.stand[0], p.stand[1]);
     props.blow(
@@ -342,9 +403,15 @@ export async function startGame(canvas, o) {
   const now = { p: new V(), q: new Q(), fov: TITLE.fov };
   const from = { p: new V(), q: new Q(), fov: TITLE.fov, t: 1, sec: 1 };
   const eye = new THREE.Object3D();
-  const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
+  const pointer = { x: 0, y: 0, sx: 0, sy: 0, moved: 0 };
   const photo = { yaw: 0, pitch: -0.05, far: 2.6, x: 0, h: 1.2, fov: 40 };
   function cutTo(sec) {
+    // through black instead of through the air
+    if (calm) {
+      if (sec > 0.5) state.dim = 0;
+      from.t = from.sec;
+      return;
+    }
     from.p.copy(camera.position);
     from.q.copy(camera.quaternion);
     from.fov = camera.fov;
@@ -366,8 +433,10 @@ export async function startGame(canvas, o) {
       pointer.sx += (pointer.x - pointer.sx) * (1 - Math.exp(-dt * 1.6));
       pointer.sy += (pointer.y - pointer.sy) * (1 - Math.exp(-dt * 1.6));
       const p = TITLE.from.clone();
-      p.x += 0.1 * Math.sin(t * 0.21) + pointer.sx * 0.34;
-      p.y += 0.04 * Math.sin(t * 0.33 + 1) - pointer.sy * 0.14;
+      if (!calm) {
+        p.x += 0.1 * Math.sin(t * 0.21) + pointer.sx * 0.34;
+        p.y += 0.04 * Math.sin(t * 0.33 + 1) - pointer.sy * 0.14;
+      }
       aim(p, TITLE.to, camera.aspect < 1 ? 56 : TITLE.fov);
     } else if (state.film?.on) shot(state.film.t);
     else if (state.seq) {
@@ -390,13 +459,13 @@ export async function startGame(canvas, o) {
         -Math.sin(photo.pitch),
         -Math.cos(photo.yaw) * Math.cos(photo.pitch),
       );
-      const far = within(mid, back, photo.far + 0.2);
+      const far = within(mid, back, photo.far + 0.2, ground.fence);
       const free =
         ground.clear(mid, mid.clone().addScaledVector(back, far)) - 0.2;
       const p = mid
         .clone()
         .addScaledVector(back, Math.max(0.6, Math.min(photo.far, free)));
-      p.y = Math.max(p.y, Math.max(-0.1, ground.height(p.x, p.z)) + 0.2);
+      p.y = Math.max(p.y, Math.max(ground.low, ground.height(p.x, p.z)) + 0.2);
       aim(p, mid, photo.fov);
     } else {
       if (mode === "play") {
@@ -420,6 +489,7 @@ export async function startGame(canvas, o) {
       camera.quaternion.copy(now.q);
       camera.fov = now.fov;
     }
+    if (calm) follow.shake = 0;
     if (follow.shake > 0) {
       const s = follow.shake * follow.shake * 0.02;
       camera.position.x += s * Math.sin(t * 91);
@@ -429,14 +499,18 @@ export async function startGame(canvas, o) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     follow.open(dt);
-    // at the desk and in a photo nothing fades: there he turns the view himself
+    // at the desk and in a photo nothing fades: there he turns the view himself;
+    // and on the lift the lens has no room to stay away from him
     const { close } = world.u;
-    const whole = state.seq || mode === "photo" || mode === "game" ? 1 : 0;
+    const narrow = Math.hypot(mover.p.x - cage.x, mover.p.z - cage.z) < 1.25;
+    const whole = state.seq || mode === "photo" || mode === "game" || narrow;
     close.value = clamp(close.value + (whole ? dt : -dt) * 3, 0, 1);
     world.u.chest.value.set(mover.p.x, mover.p.y + 1.05, mover.p.z);
     // he steps aside when the lens is where his head is
     const head = new V(mover.p.x, mover.p.y + 1.45, mover.p.z);
-    hero.visible = camera.position.distanceTo(head) > (state.seq ? 1.05 : 0.5);
+    hero.visible =
+      !state.game?.hides &&
+      camera.position.distanceTo(head) > (state.seq ? 1.05 : 0.5);
   }
 
   // ---- the stamp comes down
@@ -536,8 +610,13 @@ export async function startGame(canvas, o) {
       if (walker.out) walker.sword(false);
       props.ring();
       sound.bell();
+      wishes.hear("bell");
       soon("calm", 3.4, 0.3);
       tell("bell");
+      return true;
+    }
+    if (id === "lift" || id === "lift-up") {
+      ride();
       return true;
     }
     if (GAMES[id]) {
@@ -569,6 +648,7 @@ export async function startGame(canvas, o) {
     j.t += dt;
     if (!j.done && state.dim < 0.02) {
       j.done = true;
+      enter("garden");
       walker.pose(null);
       const [x, y] = free(j.p.arrive[0], j.p.arrive[1]);
       mover.place(x, -y, heading(j.p.arrive[2]));
@@ -591,7 +671,7 @@ export async function startGame(canvas, o) {
     state.veil = fn;
     state.dimTo = 0;
   }
-  function lift() {
+  function unveil() {
     if (!state.veil || state.dim > 0.03) return;
     const fn = state.veil;
     state.veil = null;
@@ -604,7 +684,31 @@ export async function startGame(canvas, o) {
   const games = {};
   const tools = {
     world,
-    light,
+    get light() {
+      return state.where === "hall" ? under.hall.light : light;
+    },
+    /** What is only there underground. */
+    get hall() {
+      return under.hall;
+    },
+    get kits() {
+      return under.kits;
+    },
+    shelve: (seed) => under.cabinet.add(seed),
+    enter: (where) => enter(where),
+    wishes,
+    title: TITLE,
+    /** A finished blade goes onto its pegs. */
+    hang: (seed) => rack.add(seed),
+    /** A fired pot goes onto the shelf. */
+    put: (pot) => shelf.add(pot),
+    pointer,
+    /** The visitor asked for less motion. */
+    calm,
+    /** Is this key held just now? */
+    down: (code) => controls.keys.has(code),
+    /** The best score so far, as the page remembers it. */
+    best: (game) => o.best?.(game) ?? 0,
     ground,
     sound,
     props,
@@ -631,13 +735,14 @@ export async function startGame(canvas, o) {
         ),
         once,
       );
-    return new Game({ ...tools, thing: toys.find((x) => x.id === id) });
+    return new Game({ ...tools, id, thing: toys.find((x) => x.id === id) });
   }
   async function play(id) {
     if (state.game || state.wait || state.veil) return;
     state.wait = true;
     try {
       games[id] ??= await fetchGame(id);
+      await games[id].ready?.();
     } finally {
       state.wait = false;
     }
@@ -662,6 +767,163 @@ export async function startGame(canvas, o) {
       void controls.catch();
       follow.snap(mover);
       from.t = from.sec;
+    });
+  }
+  /** Out of a game without a cut: the lens glides back behind him. */
+  function finish(sec) {
+    if (!state.game) return;
+    cutTo(sec);
+    state.game = null;
+    face.held = null;
+    mover.lift = null;
+    setMode("play");
+    void controls.catch();
+    follow.snap(mover);
+  }
+
+  // ---- the hall under the workshop, and the way down
+  const under = { hall: null, loading: null, kits: null, cabinet: null };
+  /** Fetches the hall, once, and hands it to the card bit by bit. */
+  function dig() {
+    under.loading ??= (async () => {
+      const [{ Hall, loadHall }, { Kits }, { Cabinet }] = await Promise.all([
+        import("./hall.mjs"),
+        import("./games/kits.mjs"),
+        import("./games/cabinet.mjs"),
+      ]);
+      const data = await loadHall({
+        base: o.base ?? "/garden/",
+        signal: off.signal,
+        half: weak,
+        aniso,
+        get: o.get,
+      });
+      for (const t of Object.values(data.pictures)) {
+        R.initTexture(t);
+        if (!o.manual) await new Promise((done) => setTimeout(done, 50));
+        off.signal.throwIfAborted();
+      }
+      const hall = new Hall(R, world, data, shine(R, data.numbers.env), light, {
+        font: o.font ?? "serif",
+        words: o.words ?? (() => ({ say: [], code: [] })),
+      });
+      hall.screens.program(o.wishes ?? []);
+      hall.floor.material.uniforms.refl.value = film.mirror.texture;
+      lift.reach(hall);
+      const up = lift.hall;
+      spots.push({
+        id: "lift-up",
+        where: "hall",
+        at: up.place(0, 1.1, 0),
+        top: up.place(0, 2.02, 0.8),
+        reach: 1.35,
+      });
+      spots.push(...hall.spots());
+      under.kits = new Kits();
+      under.cabinet = new Cabinet(hall, under.kits, o.kits);
+      // its shaders are made ready while he still walks about upstairs
+      hall.show(true);
+      if (!o.manual) await R.compileAsync(hall.group, camera, world.scene);
+      hall.show(state.where === "hall");
+      under.hall = hall;
+    })();
+    under.loading.catch(() => {
+      if (!off.signal.aborted) under.loading = null; // then once more next time
+    });
+    return under.loading;
+  }
+  /** From the garden into the hall, or back. Nobody sees it: it is dark then. */
+  function enter(where) {
+    if (where === state.where) return;
+    const { hall } = under;
+    const down = where === "hall";
+    state.where = where;
+    lift.now = down ? "hall" : "shop";
+    if (down) {
+      state.away = world.scene.children.filter(
+        (c) => c.visible && c !== hero && c !== hall.group && !c.isLight,
+      );
+      for (const c of state.away) c.visible = false;
+      props.calm();
+    } else for (const c of state.away) c.visible = true;
+    hall.show(down);
+    ground.enter(down ? hall.ground : yard);
+    film.hall = down ? hall : null;
+    const m = down ? hall.mirror : mirrors[world.u.eve.value > 0.93 ? 1 : 0];
+    world.scene.environment = m.env.texture;
+    world.u.envm.value = m.soft.texture;
+    him.lamp.color(down ? hall.beam.color : SUN_COLOR);
+    him.lamp.strength = down ? hall.beam.strength : undefined;
+    if (!down) him.lamp.dir.copy(SUN);
+    light.first = hall.light.first = true;
+    if (down) {
+      light.gain.value = hall.beam.gain;
+      wishes.hush();
+    } else light.more(light.extra, light.less);
+    look2(down);
+    sound.below(down);
+    tell("where", where);
+    walker.first = true;
+    him.life.reset();
+  }
+  // the film look of each place: how much it glows, how dark its corners are
+  function look2(down) {
+    const k = world.u.eve.value;
+    const f = film.m.out.uniforms;
+    f.glow.value = down ? 0.105 : 0.064 + 0.056 * k;
+    f.vig.value = down ? 0.6 : 0.66 - 0.08 * k;
+  }
+  /** Puts him into the cage, facing its gate. */
+  function aboard(stop) {
+    const p = stop.place(0, 0, 0);
+    mover.place(p.x, p.z, stop.yaw);
+    mover.lift = p.y;
+    mover.p.y = p.y;
+    follow.snap(mover);
+  }
+  const journey = {
+    soft: 3,
+    start: () =>
+      lift.go({
+        place: aboard,
+        level: (up) => (mover.lift = up || state.game ? lift.height(up) : null),
+        enter,
+        ready: () => !!under.hall,
+        // unless he skips the ride: then it's going dark for that
+        dark: (on) => {
+          if (!state.veil) state.dimTo = on ? 0 : 1;
+        },
+        isDark: () => state.dim < 0.03,
+        wake: (on) => {
+          if (!on) under.hall.dark();
+          else if (lift.ride) under.hall.wake((i) => sound.lamps(i));
+          else under.hall.bright();
+        },
+        shake: (k) => (follow.shake = Math.max(follow.shake, k)),
+        done: finish,
+      }),
+    stop: () => {
+      lift.skip();
+      mover.lift = null;
+      state.dimTo = 1;
+    },
+    update: (dt) => lift.update(dt),
+    look: () =>
+      lift.look(mover.lift === null ? 0 : mover.lift - lift.height(0)),
+    key(name) {
+      if ([" ", "e", "enter", "back"].includes(name)) leave();
+      return true;
+    },
+    dispose() {},
+  };
+  function ride() {
+    if (state.game || state.wait || state.veil) return;
+    void dig();
+    if (walker.out) walker.sword(false);
+    veil(() => {
+      state.game = journey;
+      setMode("game");
+      journey.start();
     });
   }
   // the nearest spot with room for him
@@ -725,16 +987,16 @@ export async function startGame(canvas, o) {
     if (k === world.u.eve.value) return;
     world.u.eve.value = k;
     light.turn(k);
+    const down = state.where === "hall";
+    if (down) light.gain.value = under.hall.beam.gain;
     late.lamps?.show(late.t);
     for (const p of late.posts ?? []) p.on = late.t > 0.5;
     // what the metal mirrors changes over when the morning is almost gone
     const m = mirrors[k > 0.93 ? 1 : 0];
-    world.scene.environment = m.env.texture;
+    if (!down) world.scene.environment = m.env.texture;
     world.u.envm.value = m.soft.texture;
     world.u.envK.value = k > 0.93 ? 1 : 1 - 0.93 * k;
-    const f = film.m.out.uniforms;
-    f.glow.value = 0.064 + 0.056 * k;
-    f.vig.value = 0.66 - 0.08 * k;
+    look2(down);
     sound.evening(late.t);
   }
 
@@ -754,6 +1016,7 @@ export async function startGame(canvas, o) {
     if (!f.on) {
       if (state.dim > 0.02) return; // first it goes dark
       f.on = true;
+      enter("garden");
       walker.pose(null);
       if (walker.out) walker.sword(false);
       const [x, y] = free(...PIER.at);
@@ -807,14 +1070,16 @@ export async function startGame(canvas, o) {
     let i = 0;
     while (i < SHOTS.length - 1 && t >= SHOTS[i].sec) t -= SHOTS[i++].sec;
     const s = SHOTS[i];
-    const u = t / s.sec;
+    const u = calm ? 1 : t / s.sec;
     // it sets off slowly and never quite stops
     const k = u < 1 ? u * u * (3 - 2 * u) : 1;
     const mid = (a, b, n) => a + (b - a) * n;
     const p = (pair) => at(...pair[0].map((v, j) => mid(v, pair[1][j], k)));
     const lens = p(s.lens);
-    lens.x += 0.05 * Math.sin(state.t * 0.23);
-    lens.y += 0.03 * Math.sin(state.t * 0.31 + 1);
+    if (!calm) {
+      lens.x += 0.05 * Math.sin(state.t * 0.23);
+      lens.y += 0.03 * Math.sin(state.t * 0.31 + 1);
+    }
     aim(
       lens,
       p(s.look),
@@ -860,6 +1125,7 @@ export async function startGame(canvas, o) {
   // a cut goes to the bamboo in reach, with a step
   function strike() {
     const q =
+      state.where === "garden" &&
       Math.hypot(mover.p.x - cutting.middle.x, mover.p.z - cutting.middle.z) < 5
         ? cutting.aim(mover.p, mover.yaw)
         : null;
@@ -878,6 +1144,7 @@ export async function startGame(canvas, o) {
     (e) => {
       pointer.x = (e.clientX / innerWidth) * 2 - 1;
       pointer.y = (e.clientY / innerHeight) * 2 - 1;
+      pointer.moved++;
     },
     { signal: off.signal },
   );
@@ -910,13 +1177,13 @@ export async function startGame(canvas, o) {
   const ahead = new V();
   let anchor = null;
   let slots = null;
-  function step(real, wishes) {
+  function step(real, ask) {
     const { mode, game } = state;
     // a game may slow him and all that moves; the visitor's time runs on
     const dt = real * (game?.time?.() ?? 1);
     state.t += dt;
     const { t } = state;
-    const go = wishes ?? controls.read(real);
+    const go = ask ?? controls.read(real);
     const free = mode === "play" && !state.seq && !state.veil && !state.jump;
     const seen = lookFor();
     const head = game?.gaze ? toward(game.gaze) : seen;
@@ -935,17 +1202,34 @@ export async function startGame(canvas, o) {
       mode === "photo" || game?.meets ? camera.position : null,
     );
     turn(dt);
-    light.update(dt, mover.p);
+    const hall = state.where === "hall" ? under.hall : null;
+    (hall?.light ?? light).update(dt, mover.p);
+    if (hall) hall.toLamp(mover.p, him.lamp.dir);
     him.follow();
     if (walker.biting) walker.blade(blade[0], blade[1]);
-    cutting.update(dt, walker.biting ? blade : null);
+    if (state.where === "garden")
+      cutting.update(dt, walker.biting ? blade : null);
     game?.update(dt, real);
-    world.update(t);
-    props.update(t, dt);
+    if (hall) {
+      world.u.time.value = t;
+      hall.update(t, dt, mover.p);
+    } else {
+      world.update(t);
+      props.update(t, dt);
+      for (const x of toys) x.update?.(dt);
+      wishes.update(t, dt);
+      // near the workshop the hall is fetched, so that the lift need not wait
+      if (
+        !under.loading &&
+        mode === "play" &&
+        Math.hypot(mover.p.x - cage.x, mover.p.z - cage.z) < 7
+      )
+        void dig();
+    }
     stampSeq(dt);
     jump(dt);
     reel(dt);
-    lift();
+    unveil();
     look(real, go);
 
     // now and then the wind comes by itself
@@ -1028,6 +1312,7 @@ export async function startGame(canvas, o) {
     });
   }
   const wet = () =>
+    state.where === "hall" ||
     Math.hypot((mover.p.x - 0.2) / 5.6, (mover.p.z - 0.6) / 3.7) < 1.55;
   function draw() {
     if (state.resize) {
@@ -1035,7 +1320,7 @@ export async function startGame(canvas, o) {
       size();
     }
     R.info.reset();
-    if (world.u.eve.value < 0.99) him.cast(R);
+    if (state.where === "hall" || world.u.eve.value < 0.99) him.cast(R);
     film.draw(camera, wet() && hero.visible ? hero : null);
   }
 
@@ -1114,13 +1399,20 @@ export async function startGame(canvas, o) {
     go,
     wind,
     /** Where he is on the map, and which way he faces. */
-    where: () => ({
-      x: mover.p.x,
-      y: -mover.p.z,
-      deg: (((((Math.PI - mover.yaw) * 180) / Math.PI) % 360) + 360) % 360,
-    }),
+    where: () => {
+      // from underground he comes back to the lift
+      const p = state.where === "hall" ? lift.shop.place(0, 0, 1.3) : mover.p;
+      return {
+        x: p.x,
+        y: -p.z,
+        deg: (((((Math.PI - mover.yaw) * 180) / Math.PI) % 360) + 360) % 360,
+      };
+    },
     pose: (name) => walker.pose(name),
     faces: FACES,
+    /** A new program for the garden, [[when, then], ...]; and to see it happen. */
+    wishes: (lines) => games.code?.write(lines),
+    run: () => games.code?.run(),
     /** An emotion for a photo; null: as he feels. */
     face: (name) => (face.held = name),
     wear,
@@ -1160,6 +1452,11 @@ export async function startGame(canvas, o) {
       controls,
       R,
       photo,
+      lift,
+      under,
+      dig,
+      enter,
+      wishes,
     },
     stop() {
       R.setAnimationLoop(null);
@@ -1168,7 +1465,14 @@ export async function startGame(canvas, o) {
       controls.dispose();
       sound.dispose();
       for (const g of Object.values(games)) g.dispose();
+      lift.dispose();
+      under.cabinet?.dispose();
+      under.kits?.dispose();
+      under.hall?.dispose();
       cutting.dispose();
+      rack.dispose();
+      shelf.dispose();
+      wishes.dispose();
       props.dispose();
       late.lamps?.dispose();
       him.dispose();

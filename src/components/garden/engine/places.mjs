@@ -20,8 +20,8 @@ export const PLACES = [
   {
     id: "workshop",
     name: "The workshop",
-    stand: [7.62, 2.3, 200],
-    arrive: [6.75, 0.9, 10],
+    stand: [7.98, 1.64, 195],
+    arrive: [7.9, -0.4, 12],
   },
   {
     id: "pier",

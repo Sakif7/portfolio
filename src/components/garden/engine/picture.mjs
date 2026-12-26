@@ -105,6 +105,7 @@ export class Picture {
         dim: v(1),
         warm: v(0),
         glow: v(0.064),
+        cool: v(0),
       }),
     };
     this.mirrored = new THREE.PerspectiveCamera();
@@ -115,6 +116,8 @@ export class Picture {
     this.pond = new THREE.Sphere(new THREE.Vector3(0.2, -0.1, 0.6), 6.6);
     this.frustum = new THREE.Frustum();
     this.pv = new THREE.Matrix4();
+    /** Another place than the garden: its floor mirrors, its air is its own. */
+    this.hall = null;
     /** Soft focus: { focus, wide, all }, in metres and in pixels at 1080 lines. */
     this.lens = { focus: 3, wide: 0, all: 0 };
     this.frame = 0;
@@ -156,7 +159,10 @@ export class Picture {
         camera.matrixWorldInverse,
       ),
     );
-    if (!this.frustum.intersectsSphere(this.pond)) return;
+    const { hall } = this;
+    if (!hall && !this.frustum.intersectsSphere(this.pond)) return;
+    // what mirrors: the water, ten centimetres below zero, or a floor at zero
+    this.flip.setPosition(0, hall ? 0 : -0.2, 0);
     const { u } = world;
     u.clip.value = 1;
     u.shOn.value = 0;
@@ -204,19 +210,22 @@ export class Picture {
     world.u.grain.value = this.frame % 64;
     this.reflect(camera, him);
     world.u.res.value.set(main.width, main.height);
-    world.see(camera);
+    const { hall } = this;
+    if (!hall) world.see(camera);
     R.setRenderTarget(main);
     R.clear();
     R.render(world.scene, camera);
     this.info = { tris: R.info.render.triangles, calls: R.info.render.calls };
 
-    m.fog.uniforms.inv.value.multiplyMatrices(
+    const air = hall?.fog ?? m.fog;
+    air.uniforms.tD.value = main.depthTexture;
+    air.uniforms.inv.value.multiplyMatrices(
       camera.matrixWorld,
       camera.projectionMatrixInverse,
     );
-    m.fog.uniforms.cam.value.copy(camera.position);
-    m.fog.uniforms.frame.value = this.frame % 8;
-    this.pass(m.fog, fog);
+    air.uniforms.cam.value.copy(camera.position);
+    air.uniforms.frame.value = this.frame % 8;
+    this.pass(air, fog);
     m.join.uniforms.fpx.value.set(1 / fog.width, 1 / fog.height);
     this.pass(m.join, hdr);
 

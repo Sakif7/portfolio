@@ -49,7 +49,100 @@ export interface FishState {
   of: number;
 }
 
-export type GameState = RowState | FishState;
+/** A model kit: which parts are out of their frame, and what it's called. */
+export interface KitState {
+  id: "kit";
+  phase: "look" | "pick" | "wrong" | "fly" | "done";
+  /** How many parts are on, of how many. */
+  step: number;
+  of: number;
+  /** The numbers (from 0) that are gone from the frame. */
+  taken: number[];
+  /** How many were tried in vain, and which was the last. */
+  wrong: number;
+  at: number;
+  seed: number;
+  name: string;
+  meaning: string;
+  code: string;
+  time: number;
+}
+
+/** The computer: the page writes on it, or what's written comes true. */
+export interface CodeState {
+  id: "code";
+  phase: "write" | "show";
+  /** Which line comes true just now. */
+  line: number;
+  /** It has been seen to work. */
+  ran?: boolean;
+}
+
+/** One of the arcade machines. */
+export interface ArcadeState {
+  id: "arcade";
+  phase: "play" | "over";
+  game: "run" | "pond";
+  score: number;
+  /** Better than ever before. */
+  fresh: boolean;
+}
+
+/** Forging: at the fire, on the anvil, at the tub, and what came out. */
+export interface ForgeState {
+  id: "forge";
+  phase: "fire" | "anvil" | "tub" | "dip" | "done";
+  round: number;
+  /** How hot it was when he took it out, or put it into the water. */
+  verdict: "cold" | "right" | "hot" | null;
+  /** Which blow is next, of how many, and how the last one was. */
+  beat: number;
+  of: number;
+  how: "tight" | "good" | "off" | null;
+  name: string;
+  meaning: string;
+  seed: number;
+  /** How much of it was right, 0 to 1. */
+  share: number;
+}
+
+/** A pot: 26 radii from the foot to the rim, its height, and its glaze. */
+export interface Pot {
+  r: number[];
+  h: number;
+  g: number;
+}
+
+/** At the wheel: the clay, then a glaze, then the kiln. */
+export interface PotState {
+  id: "pot";
+  phase: "shape" | "glaze" | "done";
+  /** His hands have been on it. */
+  touched: boolean;
+  glaze: number;
+  /** What it has become: a bowl, a vase, a cup. */
+  what: string;
+  pot: Pot;
+}
+
+/** The koto on the porch. */
+export interface KotoState {
+  id: "koto";
+  phase: "play" | "done";
+  /** The string that comes next in the song, and how much of it is played. */
+  next: number;
+  share: number;
+}
+
+export type GameState =
+  | RowState
+  | FishState
+  | KitState
+  | CodeState
+  | ArcadeState
+  | ForgeState
+  | PotState
+  | KotoState;
 
 /** What changed in a game; the rest stays as it was. */
 export type GameNews = {
@@ -60,14 +153,17 @@ export type GameNews = {
 export interface Happenings {
   begin: undefined;
   mode: Mode;
-  /** The thing he could use now: a place, "bell", "ring", or nothing. */
+  /** The thing he could use now: a place, "bell", "lift", or nothing. */
   near: string | null;
   /** The milestone he stands by, counted from the gate. */
   stone: number | null;
+  /** Up in the garden, or in the hall under the workshop. */
+  where: "garden" | "hall";
   stamping: string;
   stamped: { id: string; count: number; all: boolean };
   open: string;
   arrived: string;
+  /** The way to a place; "up": first he has to leave the hall. */
   wind: string;
   bell: undefined;
   game: GameNews;
@@ -105,6 +201,10 @@ export interface Game {
   /** His emotions, for photos. */
   faces: Pose[];
   face(name: string | null): void;
+  /** The program at the computer: [[when, then], ...]. It holds from now on. */
+  wishes(lines: readonly (readonly [string, string])[]): void;
+  /** Goes up into the garden to see it happen. */
+  run(): void;
   /** Without a word: the cloak on, then its hood up, then both off. */
   wear(what?: Wear): void;
   lens(blur: number): void;
@@ -139,6 +239,22 @@ export interface GameOptions {
   /** Opens in the evening. */
   evening?: boolean;
   wear?: Wear;
+  /** For visitors who asked for less motion: cuts instead of flights. */
+  calm?: boolean;
+  /** The numbers of the model kits he has built, the oldest first. */
+  kits?: number[];
+  /** The numbers of the blades he has forged, the oldest first. */
+  blades?: number[];
+  /** The pots he has made, the oldest first. */
+  pots?: Pot[];
+  /** The program for the garden, and how to put one into words and code. */
+  wishes?: readonly (readonly [string, string])[];
+  words?: (lines: readonly (readonly string[])[]) => {
+    say: string[][];
+    code: string[];
+  };
+  /** The best score so far in one of the arcade games. */
+  best?: (game: string) => number;
   signal?: AbortSignal;
   progress?: (share: number) => void;
   tell?: (...news: News) => void;

@@ -18,11 +18,17 @@ export function Stamp({ id, className }: { id: string; className?: string }) {
   );
 }
 
-/** Out of a panel, back to the garden. */
-export function Close({ onClose }: { onClose: () => void }) {
+/** Out of a panel, back to the garden, or to where he is. */
+export function Close({
+  to = "garden",
+  onClose,
+}: {
+  to?: string;
+  onClose: () => void;
+}) {
   return (
     <button type="button" className={css.close} onClick={onClose}>
-      Back to the garden
+      Back to the {to}
       <Key>Esc</Key>
     </button>
   );

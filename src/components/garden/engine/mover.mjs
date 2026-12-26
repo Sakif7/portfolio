@@ -22,11 +22,17 @@ export class Mover {
     this.push = new THREE.Vector3();
     this.was = new THREE.Vector3();
     this.turned = 0;
+    /** How much higher than anyone he can jump: 1 is nothing, 2 is far up. */
+    this.spring = 1;
+    this.leap = false;
+    /** On a lift, or on a seat: how high its floor is. Null anywhere else. */
+    this.lift = null;
     /** A cut's target: he turns to it and closes the distance. { x, z, after } */
     this.aim = null;
     this.under = (x, z) => {
       const c = Math.cos(this.yaw);
       const s = Math.sin(this.yaw);
+      if (this.lift !== null) return 0;
       return (
         this.ground.height(this.p.x + x * c + z * s, this.p.z + z * c - x * s) -
         this.p.y
@@ -73,7 +79,9 @@ export class Mover {
     const far = this.speed * dt + (lunge ?? this.carried(dt));
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    ground.slide(p, sin * far, cos * far, WIDTH);
+    // (on a lift, or sitting where nobody could stand, nothing pushes him)
+    if (this.lift === null || far > 1e-5)
+      ground.slide(p, sin * far, cos * far, WIDTH);
     const went = Math.hypot(p.x - x0, p.z - z0);
     /** At full speed into something that does not give way. */
     this.bumped = false;
@@ -85,8 +93,21 @@ export class Mover {
     }
 
     // down with gravity, up as a step
-    const floor = ground.height(p.x, p.z);
-    if (p.y > floor + 0.1) {
+    const floor = this.lift ?? ground.height(p.x, p.z);
+    if (this.lift !== null) {
+      this.drop = 0;
+      p.y = floor;
+      this.leap = false;
+    } else if (this.leap) {
+      // the earth hardly holds him
+      this.drop += 6.4 * dt;
+      p.y -= this.drop * dt;
+      if (this.drop > 0 && p.y <= floor) {
+        p.y = floor;
+        this.drop = 0;
+        this.leap = false;
+      }
+    } else if (p.y > floor + 0.1) {
       this.drop += 9.8 * dt;
       p.y = Math.max(floor, p.y - this.drop * dt);
     } else {
@@ -148,6 +169,20 @@ export class Mover {
     const far = this.step || 0;
     this.step = 0;
     return dt > 0 ? far : 0;
+  }
+
+  /** He leaves the ground. As long as he's up, his legs wait with landing. */
+  leaves() {
+    const { walker } = this;
+    if (this.spring < 1.05) {
+      walker.float = 1;
+      return;
+    }
+    const up = 5.1 * (this.spring - 1);
+    this.leap = true;
+    this.drop = -up;
+    const { leave, land } = walker.once.jump;
+    walker.float = (land - leave) / Math.max(land - leave, (2 * up) / 6.4);
   }
 
   /** Puts his body where he is, leaning into the turn. */

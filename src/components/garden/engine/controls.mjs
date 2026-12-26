@@ -156,6 +156,8 @@ export class Controls {
       t.closest("input, textarea, select, [contenteditable]")
     )
       return;
+    // a game may ask which keys are down
+    if (this.playing) this.keys.add(e.code);
     const plain = /^(?:Key|Digit)(.)$/.exec(e.code) ?? ARROWS[e.code];
     if (plain && !e.repeat && this.letter(plain[1].toLowerCase())) {
       e.preventDefault();

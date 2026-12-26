@@ -7,7 +7,8 @@ import { heading } from "../places.mjs";
 import * as S from "../shaders.mjs";
 import { Shapes } from "../shapes.mjs";
 import { at, live, ROD, rodLine } from "../things.mjs";
-import { disk, fish, KOI, pick, solid } from "./koi.mjs";
+import { solid } from "./facets.mjs";
+import { disk, fish, KOI, pick } from "./koi.mjs";
 
 const { Vector3: V, Quaternion: Q } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));

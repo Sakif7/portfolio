@@ -377,22 +377,6 @@ export function disk() {
   return list;
 }
 
-/** Triangles as a geometry. */
-export function solid(list, scale = 1) {
-  const g = new THREE.BufferGeometry();
-  const put = (name, size, f) =>
-    g.setAttribute(
-      name,
-      new THREE.Float32BufferAttribute(list.flatMap(f), size),
-    );
-  put("position", 3, ({ p }) =>
-    p.flatMap((q) => [q.x * scale, q.y * scale, q.z * scale]),
-  );
-  put("normal", 3, ({ n }) => [0, 1, 2].flatMap(() => [n.x, n.y, n.z]));
-  put("color", 4, ({ c }) => [0, 1, 2].flatMap(() => c));
-  return g;
-}
-
 /** Which one comes: rare ones rather further out. far: 0 to 1. */
 export function pick(far, r = Math.random) {
   const w = KOI.map((k) => k.often + clamp(far, 0, 1) * (10 - k.often) * 0.55);

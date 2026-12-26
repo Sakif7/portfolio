@@ -22,6 +22,15 @@ export class Ground {
     this.block = new Uint8Array(buffer, n * 4);
     /** Round things that come and go, such as standing bamboo: { x, z, r, on }. */
     this.posts = [];
+    /** Lines the lens may not cross, and how low it may go: see follow.mjs. */
+    this.fence = [];
+    this.low = 0;
+  }
+
+  /** Becomes the map of another place; everyone who holds it goes along. */
+  enter(place) {
+    Object.assign(this, place);
+    return this;
   }
 
   sample(map, x, z) {

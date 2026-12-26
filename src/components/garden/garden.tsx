@@ -24,7 +24,13 @@ import css from "./garden.module.css";
 import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
 import { Book } from "./screens/book";
 import { Film } from "./screens/film";
+import { Arcade } from "./screens/games/arcade";
+import { Code } from "./screens/games/code";
 import { Fish } from "./screens/games/fish";
+import { Forge } from "./screens/games/forge";
+import { Kit } from "./screens/games/kit";
+import { Koto } from "./screens/games/koto";
+import { Pot } from "./screens/games/pot";
 import { Row } from "./screens/games/row";
 import { Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
@@ -32,6 +38,7 @@ import { Menu } from "./screens/menu";
 import { Close } from "./screens/parts";
 import { Photo } from "./screens/photo";
 import type { Ending, GardenPage, PlaceId, RoadStone } from "./types";
+import { FIRST, known, type Wish, words as inWords } from "./wishes";
 
 const SMALL = "(pointer: coarse) and (max-width: 900px)";
 /** What he can use that isn't a place. */
@@ -39,7 +46,22 @@ const THINGS: Record<string, string> = {
   bell: "Ring the bell",
   ring: "Cut the bamboo",
   pond: "Fish in the pond",
+  forge: "Forge a blade",
+  pot: "Shape a pot",
+  koto: "Play the koto",
+  lift: "Take the lift down",
+  "lift-up": "Take the lift up",
+  kit: "Build a model kit",
+  code: "Write a program for the garden",
+  "run-game": "Play Night Run",
+  "pond-game": "Play Pond",
 };
+/** How many model kits the cabinet has room for. */
+const CABINET = 12;
+/** How many blades hang on the workshop's wall. */
+const PEGS = 3;
+/** How many pots the shelf by the wheel has room for. */
+const SHELF = 6;
 
 function onSmallChange(notify: () => void) {
   const query = matchMedia(SMALL);
@@ -96,7 +118,10 @@ export function Garden({
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [film, setFilm] = useState(-1);
-  const { stamps, fish, sound, ended, evening, wear } = useMemory();
+  const [below, setBelow] = useState(false);
+  const [built, setBuilt] = useState(false);
+  const { stamps, fish, sound, ended, evening, wear, wishes, blades, pots } =
+    useMemory();
 
   const show = (next: Mode) => {
     if (next === "map" && game.current) setHim(game.current.where());
@@ -188,6 +213,24 @@ export function Garden({
       if (cm === null || news.cm > cm)
         remember({ fish: { ...all, [news.kind]: news.cm } });
     }
+    if (news.id === "arcade" && news.game && news.score !== undefined) {
+      const { arcade } = recall();
+      if (news.score > (arcade[news.game] ?? 0))
+        remember({ arcade: { ...arcade, [news.game]: news.score } });
+    }
+    if (news.id === "forge" && news.seed !== undefined)
+      remember({ blades: [...recall().blades, news.seed].slice(-PEGS) });
+    if (news.id === "pot" && news.pot)
+      remember({ pots: [...recall().pots, news.pot].slice(-SHELF) });
+    if (news.id === "kit" && news.seed !== undefined) {
+      setBuilt(true);
+      remember({ kits: [...recall().kits, news.seed].slice(-CABINET) });
+    }
+  };
+  const program = known(wishes ?? FIRST);
+  const write = (lines: Wish[]) => {
+    remember({ wishes: lines });
+    game.current?.wishes(lines);
   };
   const onSlots = useCallback(
     (element: HTMLElement | null) => game.current?.slots(element),
@@ -225,12 +268,18 @@ export function Garden({
       }
       case "open":
         return setPage(detail as PlaceId);
+      case "where":
+        return setBelow(detail === "hall");
       case "wind":
-        return setLine(`To ${name(detail).replace(/^The/, "the")}`);
+        return setLine(
+          detail === "up"
+            ? "No wind comes down here. Take the lift up first."
+            : `To ${name(detail).replace(/^The/, "the")}`,
+        );
       case "arrived":
         return setLine(name(detail));
       case "game":
-        if (detail.phase === "done" || detail.phase === "caught") score(detail);
+        if (["done", "caught", "over"].includes(detail.phase)) score(detail);
         return setPlaying(
           (was) =>
             ({
@@ -278,6 +327,13 @@ export function Garden({
         resume: takeSpot(),
         evening: recall().evening,
         wear: recall().wear,
+        calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        kits: recall().kits,
+        blades: recall().blades,
+        pots: recall().pots,
+        wishes: known(recall().wishes ?? []),
+        words: inWords,
+        best: (id) => recall().arcade[id] ?? 0,
         tell: (...news) => onNews(...news),
       });
     };
@@ -366,6 +422,7 @@ export function Garden({
       ref={root}
       className={css.garden}
       data-ready={phase === "ready" ? "" : undefined}
+      data-below={below ? "" : undefined}
     >
       <h1 className={css.hidden}>Sakif&apos;s garden</h1>
       <div ref={host} className={css.host} />
@@ -388,11 +445,55 @@ export function Garden({
       {mode === "game" && playing ? (
         <>
           <div className={css.foot} aria-hidden />
-          <Close onClose={() => game.current?.leave()} />
+          <Close
+            to={below ? "hall" : undefined}
+            onClose={() => game.current?.leave()}
+          />
           {playing.id === "row" ? (
             <Row
               state={playing}
               before={before}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "forge" ? (
+            <Forge
+              state={playing}
+              first={blades.length === 0}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "pot" ? (
+            <Pot
+              state={playing}
+              first={pots.length === 0}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "koto" ? (
+            <Koto
+              state={playing}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "arcade" ? (
+            <Arcade state={playing} />
+          ) : playing.id === "code" ? (
+            <Code
+              state={playing}
+              lines={program}
+              onLines={write}
+              onRun={() => {
+                // what stands there counts, even if nothing was changed
+                write(program);
+                game.current?.run();
+              }}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "kit" ? (
+            <Kit
+              state={playing}
+              first={!built}
               onSlots={onSlots}
               onKey={(key) => game.current?.press(key)}
             />

@@ -278,6 +278,15 @@ export class Walker {
     for (let i = this.nq; i < out.length; i++) out[i] += buf[i] * w;
   }
 
+  // more than one move at once, each with its share: act.of() => [[name, share], ...]
+  several({ of, t }) {
+    of().forEach(([name, w], i) => {
+      this.read(name, t, this.one);
+      this.mix(this.sum, this.one, w, i === 0);
+    });
+    this.settle(this.sum);
+  }
+
   settle(out) {
     for (let i = 0; i < this.nq; i += 4) {
       const l = Math.hypot(out[i], out[i + 1], out[i + 2], out[i + 3]) || 1;
@@ -459,7 +468,8 @@ export class Walker {
     const a = this.act;
     if (a) carried = this.advance(a, dt, m.speed);
     const now = this.act;
-    if (now) this.read(now.name, now.t, this.sum);
+    if (now?.of) this.several(now);
+    else if (now) this.read(now.name, now.t, this.sum);
     else this.moving(t, dt, this.sum);
     if (this.arms) this.overlay(dt);
     if (this.first) this.fade.t = this.fade.sec;
@@ -488,7 +498,8 @@ export class Walker {
     const o = this.once[a.name];
     const c = this.clips[a.name];
     const was = a.t;
-    a.t += dt;
+    // the longer he's in the air, the slower
+    a.t += this.airborne ? dt * (this.float ?? 1) : dt;
     const once = (key, at, ...rest) => {
       if (!a.told[key] && a.t >= at) {
         a.told[key] = true;

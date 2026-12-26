@@ -25,6 +25,18 @@
   user-select: none;
 }
 
+/* Under the workshop the site's three colours hold: black, ice and red. */
+.garden[data-below] {
+  --cream: #e9eef3;
+  --soft: rgb(233 238 243 / 0.8);
+  --faint: rgb(233 238 243 / 0.34);
+  --line: rgb(233 238 243 / 0.22);
+  --amber: #ff3b30;
+  --wrong: #ff3b30;
+  --night: #050506;
+  --lift: 0 1px 18px rgb(0 0 0 / 0.8), 0 0 4px rgb(0 0 0 / 0.6);
+}
+
 .garden :focus-visible {
   outline: 2px solid var(--amber);
   outline-offset: 0.35rem;
@@ -216,6 +228,20 @@
 .lines .first {
   font-size: clamp(1.35rem, 2vw, 1.85rem);
   line-height: 1.25;
+}
+
+/* which keys there are: said once, then out of the way */
+.passing {
+  animation:
+    appear 0.6s ease-out both,
+    leave 1s 6s ease-in forwards;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 .lines .year {
@@ -433,6 +459,137 @@
   scale: 1.18;
 }
 
+/* forging: a ring that closes on the place of the next blow */
+.beat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transition: opacity 0.12s;
+
+  & > * {
+    --size: clamp(3rem, 7.5vh, 6rem);
+
+    position: absolute;
+    top: calc(var(--size) / -2);
+    left: calc(var(--size) / -2);
+    box-sizing: border-box;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+  }
+
+  & > span {
+    border: 2px solid rgb(251 240 218 / 0.75);
+  }
+
+  & > i {
+    border: 3px solid var(--amber);
+    box-shadow: 0 0 26px rgb(233 174 102 / 0.6);
+    scale: calc(1 + 2.1 * var(--left, 1));
+    opacity: calc(1.15 - 0.75 * var(--left, 1));
+  }
+}
+
+/* pottery: six glazes to choose from */
+.glazes {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(2rem, 7vh, 4.25rem);
+  left: var(--edge);
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  text-align: center;
+  text-shadow: var(--lift);
+  animation: appear 0.6s ease-out both;
+
+  & p {
+    margin: 0;
+    font-size: clamp(1.35rem, 2vw, 1.85rem);
+    line-height: 1.25;
+  }
+
+  & > div {
+    display: flex;
+    gap: 0.9rem;
+  }
+
+  & [role="radio"] {
+    --size: clamp(2.2rem, 5vh, 3.2rem);
+
+    width: var(--size);
+    height: var(--size);
+    padding: 0;
+    border-radius: 50%;
+    background: linear-gradient(205deg, var(--from) 28%, var(--to) 80%);
+    box-shadow:
+      inset 0 0.2rem 0.3rem rgb(255 255 255 / 0.28),
+      0 0.25rem 0.9rem rgb(0 0 0 / 0.45);
+    outline: 2px solid transparent;
+    outline-offset: 4px;
+    transition: outline-color 0.15s;
+  }
+
+  & [role="radio"]:hover {
+    outline-color: var(--faint);
+  }
+
+  & [role="radio"][aria-checked="true"] {
+    outline-color: var(--cream);
+  }
+
+  & [data-enter] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 0.3rem;
+  }
+}
+
+/* the koto: a letter on every string */
+.garden .string {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+
+  & > span {
+    --size: clamp(1.45rem, 3vh, 2.2rem);
+
+    position: absolute;
+    top: calc(var(--size) / -2);
+    left: calc(var(--size) / -2);
+    display: grid;
+    place-content: center;
+    box-sizing: border-box;
+    width: var(--size);
+    height: var(--size);
+    border: 1.5px solid var(--faint);
+    border-radius: 50%;
+    background: rgb(28 14 7 / 0.72);
+    font-size: calc(var(--size) * 0.5);
+    line-height: 1;
+    transition:
+      border-color 0.12s,
+      background 0.12s,
+      color 0.12s;
+  }
+
+  &:hover > span {
+    border-color: var(--cream);
+  }
+
+  &[data-next] > span {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--night);
+  }
+}
+
 .now[data-runs] {
   color: #ffb39b;
 }
@@ -452,8 +609,235 @@
   text-align: left;
 }
 
+.score.beside {
+  bottom: 50%;
+  left: auto;
+  justify-items: start;
+  max-width: 24rem;
+  text-align: left;
+  translate: 0 50%;
+}
+
 .quietly {
   opacity: 0.8;
+}
+
+/* the computer: this page lies exactly on its middle screen, and all its
+   sizes are shares of that */
+.glass {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 33%;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--cream);
+  pointer-events: auto;
+  container-type: size;
+
+  &[hidden] {
+    visibility: hidden;
+  }
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 3cqh;
+  padding: 7cqh 0 0 5cqw;
+}
+
+.program {
+  display: grid;
+  gap: 2.6cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4cqh 1cqw;
+    font-size: 5.3cqh;
+    line-height: 1.2;
+  }
+
+  & button {
+    padding: 0 0.35em 0.08em;
+    border-bottom: 0.35cqh solid var(--line);
+    transition:
+      border-color 0.15s,
+      background 0.15s;
+  }
+
+  & button:hover {
+    border-color: var(--cream);
+  }
+
+  & button[aria-pressed="true"] {
+    border-color: var(--amber);
+    background: rgb(255 59 48 / 0.2);
+  }
+
+  & .out {
+    border: 0;
+    color: var(--faint);
+  }
+
+  & .out:hover {
+    color: var(--amber);
+  }
+}
+
+.garden .more {
+  align-self: start;
+  padding: 0 0.35em;
+  color: var(--soft);
+  font-size: 3.6cqh;
+}
+
+.garden .more:hover {
+  color: var(--cream);
+}
+
+.garden .source {
+  display: grid;
+  gap: 0.7cqh;
+  margin-top: auto;
+  color: var(--soft);
+  font:
+    400 2.55cqh/1.45 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+
+  & code {
+    font: inherit;
+    opacity: 0.55;
+    transition: opacity 0.2s;
+  }
+
+  & [data-now] {
+    opacity: 1;
+  }
+
+  & em {
+    color: var(--amber);
+    font-style: normal;
+  }
+
+  & i {
+    opacity: 0.6;
+    font-style: normal;
+  }
+}
+
+.choices {
+  display: grid;
+  align-content: center;
+  margin: 0;
+  padding: 5cqh 3cqw 0 2cqw;
+  list-style: none;
+
+  & button {
+    width: 100%;
+    padding: 1.15cqh 1cqw;
+    border-left: 0.35cqh solid transparent;
+    color: var(--soft);
+    font-size: 3.6cqh;
+    line-height: 1.25;
+  }
+
+  & button:hover {
+    color: var(--cream);
+    background: rgb(233 238 243 / 0.07);
+  }
+
+  & button[aria-pressed="true"] {
+    border-color: var(--amber);
+    color: var(--cream);
+    background: rgb(255 59 48 / 0.16);
+  }
+}
+
+.start {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding: 4cqh 5cqw 5.5cqh;
+  font-size: 3.6cqh;
+
+  & p {
+    margin: 0;
+    color: var(--soft);
+  }
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    font-size: 4.4cqh;
+    white-space: nowrap;
+  }
+
+  & button:hover .key {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--night);
+  }
+}
+
+/* a model kit: every part in its frame can be clicked, and has a number */
+.garden .part {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-radius: 0.5rem;
+  pointer-events: auto;
+  transition: background 0.15s;
+
+  & > span {
+    --size: clamp(1.7rem, 3.6vh, 2.7rem);
+
+    position: absolute;
+    top: calc(var(--size) / -2.6);
+    left: calc(var(--size) / -2.6);
+    display: grid;
+    place-content: center;
+    box-sizing: border-box;
+    width: var(--size);
+    height: var(--size);
+    border: 1.5px solid var(--faint);
+    border-radius: 50%;
+    background: rgb(8 8 10 / 0.72);
+    font-size: calc(var(--size) * 0.52);
+    font-variant-numeric: lining-nums;
+    line-height: 1;
+    transition:
+      border-color 0.15s,
+      background 0.15s;
+    animation: appear 0.4s ease-out both;
+  }
+
+  &:hover {
+    background: rgb(233 238 243 / 0.08);
+
+    & > span {
+      border-color: var(--cream);
+    }
+  }
+
+  &[data-wrong] > span {
+    border-color: var(--wrong);
+    background: var(--wrong);
+    animation: shake 0.34s linear;
+  }
 }
 
 /* how it went */

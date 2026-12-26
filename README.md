@@ -49,7 +49,7 @@ src/
   styles/             globals.css (tokens), site.css (the 2D site)
   env.ts              Validated environment variables
 public/images/site/   The front's pictures, day and night
-public/garden/        The garden's shapes and baked light; evening/ is fetched late
+public/garden/        The garden's shapes and baked light; evening/ and hall/ are fetched late
 backup/               His earlier models: old moves, and before he was refined
 ```
 
@@ -68,13 +68,21 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
 - **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. Moves only one game needs are in `public/garden/moves/`. What stands about to be played with is in `engine/things.mjs`.
   - Bamboo yard: rows to cut by pressing keys in order, then a man of straw.
   - Pond: fishing, with nine kinds of koi and one thing that is no fish.
+  - Smithy in the workshop: heat, hammer and cool a blade. The last three hang on the wall.
+  - Potter's wheel beside it: shape the clay with the mouse, pour a glaze over it, fire it. The last six stand on the shelf.
+  - Porch: a koto to play freely, or along an old song.
+  - Hall, kit table: a war machine to build, another one every time. `mech.mjs` works each one out from its number (body, armour, weapon, colours, name), so a number is all that has to be remembered. The last twelve stand in the cabinet.
+  - Hall, computer: programs for the garden in plain sentences ("When he jumps, it snows."). `wishes.ts` has the words, `engine/wishes.mjs` makes them come true.
+  - Hall, two arcade machines: `carts.mjs` holds their games, drawn pixel by pixel.
+- **The hall** lies under the workshop and has a light, a floor and a camera of its own (`engine/hall.mjs`). It's fetched when he comes near the lift (`engine/lift.mjs`). Down there the page changes from cream and amber to ice and red.
+- **Less motion**: whoever asks their computer for it gets cuts instead of camera flights, and nothing sways or shakes.
 - **What a visitor found** stays in their browser (`memory.ts`). To start over: `localStorage.removeItem("sakif-garden")`.
 
 Phones get a picture and the way to the site.
 
 ## Him
 
-`public/models/sakif.glb` holds his body, 30 moves and poses, 16 movements of his face, and the cut of his coat and cloak. It's made with Blender and scripts that aren't in this repository.
+`public/models/sakif.glb` holds his body, 30 moves and poses (those for the games lie in `public/garden/moves`), 16 movements of his face, and the cut of his coat and cloak. It's made with Blender and scripts that aren't in this repository.
 
 - **Moves**: `hero/walker.mjs` picks and blends them. The timings are there too: when a cut lands, when the blade leaves the scabbard.
 - **Face**: `hero/face.mjs` mixes the 16 movements into ten emotions, blinks, and turns his eyes. `engine/game.mjs` says when he feels what; photo mode lets the visitor choose.
