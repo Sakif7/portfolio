@@ -1293,6 +1293,7 @@ export async function startGame(canvas, o) {
     const k = (1 - Math.exp(-4.4 * late.t)) / (1 - Math.exp(-4.4));
     if (k === world.u.eve.value) return;
     world.u.eve.value = k;
+    world.lamps(k);
     light.turn(k);
     const place = here();
     if (place) light.gain.value = place.beam.gain;

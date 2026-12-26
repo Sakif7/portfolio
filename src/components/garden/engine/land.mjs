@@ -173,12 +173,13 @@ export class Land {
       a[j * 4 + 3] = (rec[q + 9] / 255) * 4;
       b[j * 4 + 3] = rec[q + 10] + ((i * 0.61803) % 1);
     });
+    this.glow?.(name, a, c);
     const at = {
       iA: new THREE.InstancedBufferAttribute(a, 4),
       iB: new THREE.InstancedBufferAttribute(b, 4),
       iC: new THREE.InstancedBufferAttribute(c, 3),
     };
-    const lot = { from: d.at / RECORD, use, at };
+    const lot = { name, from: d.at / RECORD, use, at };
     this.lots.push(lot);
     const make = (shape) => {
       const ig = new THREE.InstancedBufferGeometry();

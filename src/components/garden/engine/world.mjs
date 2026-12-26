@@ -18,6 +18,16 @@ const v3 = (a) => new THREE.Vector3(...a);
 // puts everything outside the box
 const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(9, 9, 9);
 
+/** The lanterns at the small gates, in the north-west and in the west, in Blender's axes. */
+const LAMPS = [
+  [-9.765, 12.74, 1.782],
+  [-7.675, 12.74, 1.782],
+  [-12.38, 1.555, 1.769],
+  [-12.38, 3.645, 1.769],
+];
+/** How bright they are, in the morning and in the evening. */
+const LIT = [0.1, 0.34];
+
 export class World extends Land {
   /**
    * @param meta      meta.json
@@ -84,9 +94,12 @@ export class World extends Land {
       wet: { value: 0 },
       snow: { value: 0 },
       rain: { value: 0 },
+      /** The lanterns at the two small gates; their light isn't in the pictures. */
+      fires: { value: LAMPS.map(([x, y, z]) => new THREE.Vector4(x, z, -y)) },
       /** The heights of all that is solid, seen from above; see skylight(). */
       cover: { value: null },
     };
+    this.lamps(0);
     this.solids();
     this.plants();
     this.water();
@@ -108,9 +121,13 @@ export class World extends Land {
       "ground",
       "stands",
       "ways",
-    ])
-      if (name === "rocks") this.squares(this.shape(name), baked(name));
-      else this.add(this.shape(name), baked(name));
+    ]) {
+      const m = baked(name);
+      if (["rocks", "ground", "ways"].includes(name))
+        m.defines = { FIRES: LAMPS.length };
+      if (name === "rocks") this.squares(this.shape(name), m);
+      else this.add(this.shape(name), m);
+    }
     this.hard = [...this.group.children];
     this.boat = this.add(this.shape("boat"), baked("boat", "yard"));
     /** The cage of the lift in the workshop. */
@@ -269,6 +286,29 @@ export class World extends Land {
     );
   }
 
+  /** The lanterns at the small gates burn brighter the darker it is. */
+  lamps(k) {
+    for (const f of this.u.fires.value) f.w = LIT[0] + (LIT[1] - LIT[0]) * k;
+  }
+
+  /** What they lend the plants around them. name: which; places: x, y, z and a size for each. */
+  glow(name, places, light, w = LIT[0]) {
+    // blossoms are pale and hang close by
+    w *= ["grass", "tall", "bush"].includes(name) ? 2.4 : 0.35;
+    for (const [x, y, z] of LAMPS)
+      for (let i = 0, j = 0; j < light.length; i += 4, j += 3) {
+        const far =
+          (places[i] - x) ** 2 +
+          (places[i + 1] - y) ** 2 +
+          (places[i + 2] - z) ** 2;
+        if (far > 20) continue;
+        const l = (0.8 * w * (1 - far / 20)) / (1.1 + 0.8 * far);
+        light[j] += l;
+        light[j + 1] += l * 0.5;
+        light[j + 2] += l * 0.2;
+      }
+  }
+
   /** Lays the evening's light beside the morning's; `eve` then goes between them. */
   dusk({ pictures, M, corner, points }) {
     this.evening = pictures;
@@ -284,12 +324,13 @@ export class World extends Land {
     this.outside.dusk(pictures, M);
     const color2 = new THREE.BufferAttribute(corner, 4, true);
     for (const m of this.thin) m.geometry.setAttribute("color2", color2);
-    for (const { from, use, shapes } of this.lots) {
+    for (const { name, from, use, shapes } of this.lots) {
       const c = new Float32Array(use.length * 3);
       use.forEach((i, j) => {
         for (let x = 0; x < 3; x++)
           c[j * 3 + x] = this.light[points[(from + i) * 3 + x]];
       });
+      this.glow(name, shapes[0].attributes.iA.array, c, LIT[1]);
       const iD = new THREE.InstancedBufferAttribute(c, 3);
       for (const g of shapes) g.setAttribute("iD", iD);
     }
