@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { Pot, Wear } from "./engine/game.mjs";
+import type { Float, Pot, Wear } from "./engine/game.mjs";
 import type { PlaceId } from "./types";
 import type { Wish } from "./wishes";
 
@@ -20,6 +20,8 @@ export interface Memory {
   duels: number[];
   /** The stone lanterns in the lake that burn, by their numbers. */
   lit: number[];
+  /** The paper lanterns on the lake with the visitor's words, the oldest first. */
+  floats: Float[];
   /** The blades on the workshop's wall, by their numbers, the oldest first. */
   blades: number[];
   /** The pots on the shelf by the wheel, the oldest first. */
@@ -45,6 +47,7 @@ const NOTHING: Memory = {
   kits: [],
   duels: [],
   lit: [],
+  floats: [],
   blades: [],
   pots: [],
   arcade: {},

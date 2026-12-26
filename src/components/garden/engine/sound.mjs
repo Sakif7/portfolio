@@ -905,6 +905,7 @@ export class Sound {
    * fast: 0 to 1; fire: how close the nearest burning lantern is, 0 to 1.
    */
   machine(on, jet, fast, fire) {
+    this.loud = on > 0.02;
     if (!this.ready) return;
     this.set(this.engine, on > 0.02 ? -39 + 9 * on + 4 * jet : -90, 0.25);
     this.speed(this.engine, 0.72 + 0.16 * on + 0.22 * jet + 0.1 * fast);
@@ -930,8 +931,36 @@ export class Sound {
     });
   }
 
-  // an owl calls, on one side or the other
+  // ---- in the rowing boat
+
+  /** How near the water is: 0 on the bank, 1 in the boat. */
+  afloat(k) {
+    if (this.ready) this.set(this.laps, -40 + 8 * k, 0.8);
+  }
+
+  /** The oar goes over to the other side. k: how hard; side: -1 or 1. */
+  scull(k, side) {
+    const o = { pan: 0.12 * side, air: 0.5 };
+    this.play("creak", {
+      ...o,
+      loud: rnd(-37, -42) + 3 * k,
+      rate: rnd(1.02, 0.86),
+      free: 0.3,
+    });
+    this.play("stroke", {
+      ...o,
+      loud: rnd(-28, -32) + 3 * k,
+      rate: rnd(1.1, 0.88),
+      at: 0.08,
+      free: 0.3,
+    });
+  }
+
+  // an owl calls, on one side or the other; and when no machine drowns it, a
+  // string is plucked now and then
   calls(t) {
+    if (t > this.next.note)
+      this.next.note = t + (this.loud ? 6 : this.phrase() + rnd(24, 11));
     if (t < this.next.owl) return;
     this.next.owl = t + rnd(48, 20);
     this.play("owl", { loud: rnd(-33, -39), pan: rnd(0.8, -0.8), air: 1.6 });

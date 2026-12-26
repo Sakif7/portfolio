@@ -188,7 +188,30 @@ export interface TitanState {
   lantern?: number;
 }
 
+/** A paper lantern on the lake: what stands on it, and where it swims. */
+export interface Float {
+  t: string;
+  x: number;
+  z: number;
+}
+
+/** In the rowing boat, and on the islet in the lake. */
+export interface BoatState {
+  id: "boat";
+  /** write: words for a lantern; set, after: it goes into the water; rest: on the bench. */
+  phase: "row" | "write" | "set" | "after" | "rest";
+  /** What he could do here. */
+  near: "jetty" | "islet" | "lantern" | null;
+  /** What has been done already: "go". */
+  tried: string[];
+  /** How many letters a lantern has room for. */
+  room: number;
+  /** His lanterns, once there's one more. */
+  floats?: Float[];
+}
+
 export type GameState =
+  | BoatState
   | DuelState
   | TitanState
   | RowState
@@ -264,6 +287,8 @@ export interface Game {
   /** His emotions, for photos. */
   faces: Pose[];
   face(name: string | null): void;
+  /** What stands on the paper lantern in his hands; done: it may swim. */
+  write(text: string, done: boolean): void;
   /** The program at the computer: [[when, then], ...]. It holds from now on. */
   wishes(lines: readonly (readonly [string, string])[]): void;
   /** Goes up into the garden to see it happen. */
@@ -310,6 +335,8 @@ export interface GameOptions {
   duels?: number[];
   /** The stone lanterns in the lake that burn, by their numbers. */
   lit?: number[];
+  /** The paper lanterns that swim there, the oldest first. */
+  floats?: Float[];
   /** The numbers of the blades he has forged, the oldest first. */
   blades?: number[];
   /** The pots he has made, the oldest first. */

@@ -42,6 +42,8 @@ export class Light {
     this.first = true;
     this.eve = 0;
     this.fixed = [];
+    /** Small flames near him: { at, tone, k }, k is how strong at one metre. */
+    this.glows = [];
   }
 
   /** The second light, for the evening. */
@@ -149,6 +151,15 @@ export class Light {
   update(dt, p) {
     this.now ??= this.u.amb.value.map((v) => v.clone());
     this.sides(p.x, p.z, this.now);
+    for (const { at, tone, k } of this.glows) {
+      const d = [at.x - p.x, at.y - p.y - 1.15, at.z - p.z];
+      const far = Math.hypot(...d);
+      const much = k / (0.35 + far * far);
+      this.now.forEach((v, i) => {
+        const to = (d[i >> 1] / (far || 1)) * (i & 1 ? -1 : 1);
+        if (to > 0) v.addScaledVector(tone, to * much);
+      });
+    }
     let sun = 0;
     for (const h of [0.35, 0.85, 1.3, 1.7])
       sun += this.sunAt(p.x + SUN.x * 0.15, p.y + h, p.z + SUN.z * 0.15) / 4;

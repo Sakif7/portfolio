@@ -1146,6 +1146,83 @@
   fill: #ffb45e;
 }
 
+/* ---- in the boat, and what is written on a paper lantern */
+.boat {
+  --bar: 8vh;
+
+  display: contents;
+}
+
+.garden .boat .near {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+}
+
+.words {
+  position: absolute;
+  bottom: clamp(1.6rem, 5vh, 3.2rem);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: min(34rem, calc(100% - 2 * var(--edge)));
+  text-align: center;
+  text-shadow: var(--lift);
+  translate: -50%;
+  animation: appear 0.9s 0.5s ease-out both;
+}
+
+.words label {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  color: var(--soft);
+}
+
+.words input {
+  width: 100%;
+  padding: 0.3rem 0 0.55rem;
+  border: 0;
+  border-bottom: 1px solid var(--faint);
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  font-size: clamp(1.45rem, 2.1vw, 1.95rem);
+  text-align: center;
+  text-shadow: inherit;
+  caret-color: var(--amber);
+  user-select: text;
+}
+
+.garden .words input:focus-visible {
+  outline: none;
+  border-color: var(--amber);
+}
+
+.words p {
+  margin: 0;
+}
+
+.words button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.words [data-off] {
+  opacity: 0.45;
+}
+
 .steer {
   display: flex;
   flex-wrap: wrap;

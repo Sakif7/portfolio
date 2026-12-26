@@ -69,6 +69,11 @@ export class Water {
       deep: { value: new V(...tone.deep) },
       crest: { value: new V(...tone.crest) },
       foamC: { value: new V(...tone.foam) },
+      /** Where the boat is, and the way it points: there's no water in it. */
+      hull: { value: new V4(999, 999, 0, 1) },
+      /** Something of light that swims under it: x, z and its way; how bright. */
+      koi: { value: new V4(0, 0, 1, 0) },
+      koiK: { value: new V2(0, 0) },
     };
     const material = (lift) =>
       site.material(L.lakeV, L.lakeF, { ...this.u, lift: { value: lift } });

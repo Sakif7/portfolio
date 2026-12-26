@@ -52,6 +52,7 @@ const GAMES = {
   "pond-game": () => import("./games/arcade.mjs"),
   duel: () => import("./games/duel.mjs"),
   titan: () => import("./games/wade.mjs"),
+  boat: () => import("./games/boat.mjs"),
 };
 /** Places beyond the fence. Each is fetched when he comes near the way there. */
 const BEYOND = {
@@ -59,7 +60,7 @@ const BEYOND = {
   lake: () => import("./lake.mjs"),
 };
 /** Where the ways there begin in the garden: x, y, and which way he goes. */
-const WAYS = { dojo: [-8.72, 12.2, 0] };
+const WAYS = { dojo: [-8.72, 12.2, 0], lake: [-12.02, 2.6, 270] };
 /** Where he stands before the big machine: in the hall's own axes. */
 const FOOT = [0, 12.1];
 /** The opening picture: from the lawn, over the pond, to the house. */
@@ -338,10 +339,13 @@ export async function startGame(canvas, o) {
   const cage = lift.shop.place(0, 0, 0);
   for (const [name, [x, y, deg]] of Object.entries(WAYS)) {
     const h = ground.height(x, -y);
+    const a = (deg * Math.PI) / 180;
+    const on = (far, up) =>
+      at(x + Math.sin(a) * far, y + Math.cos(a) * far, h + up);
     spots.push({
       id: `way-${name}`,
-      at: at(x, y + 0.5, h + 1.1),
-      top: at(x, y + 0.35, h + 1.95),
+      at: on(0.5, 1.1),
+      top: on(0.35, 1.95),
       reach: 1.35,
       goal: [x, y, heading(deg)],
     });
@@ -636,17 +640,20 @@ export async function startGame(canvas, o) {
     return wrap(best.yaw);
   }
 
+  function steers(roams, mode = state.mode) {
+    controls.on = mode === "play" || mode === "photo" || roams;
+    controls.hold = mode === "play" || roams;
+    controls.playing = mode === "game" && !roams;
+    controls.keys.clear();
+    if (mode !== "play" && !roams) controls.release();
+  }
   function setMode(mode) {
     if (state.mode === mode) return;
     const was = state.mode;
     state.mode = mode;
     // there is a game in which one goes about as one does on foot
     const roams = mode === "game" && !!state.game?.roam;
-    controls.on = mode === "play" || mode === "photo" || roams;
-    controls.hold = mode === "play" || roams;
-    controls.playing = mode === "game" && !roams;
-    controls.keys.clear();
-    if (mode !== "play" && !roams) controls.release();
+    steers(roams, mode);
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
     if (was === "photo") {
       walker.pose(null);
@@ -766,6 +773,7 @@ export async function startGame(canvas, o) {
   }
 
   // ---- the games
+  let inkwell = null;
   const games = {};
   const built = [...(o.kits ?? [])];
   const duels = [...(o.duels ?? [])];
@@ -793,8 +801,12 @@ export async function startGame(canvas, o) {
     /** The machines he has built, and those he has beaten; one more of these. */
     built,
     duels,
-    /** The lanterns that burn in the lake. */
+    /** The lanterns that burn in the lake, and those of paper that swim there. */
     lit,
+    floats: o.floats ?? [],
+    /** What one writes on them with: fetched when somebody does. */
+    brush: () =>
+      (inkwell ??= pens(`${o.base ?? "/garden/"}pens/`, o.font ?? "serif")),
     beat(seed) {
       if (!duels.includes(seed)) duels.push(seed);
       here()?.hang?.(seed);
@@ -836,6 +848,11 @@ export async function startGame(canvas, o) {
     follow,
     camera,
     veil,
+    /** The keys and the mouse steer now, or the letters are only letters. */
+    roams: (on) => {
+      steers(on);
+      if (on) void controls.catch();
+    },
     tell: (news) => tell("game", news),
     shake: (k) => (follow.shake = Math.max(follow.shake, k)),
   };
@@ -1340,7 +1357,11 @@ export async function startGame(canvas, o) {
       return false;
     }
     if (mode === "game") {
-      if (name === "back" || name === "menu") return (leave(), true);
+      if (name === "back" || name === "menu") {
+        // some games have a step back of their own
+        if (!state.game?.back?.()) leave();
+        return true;
+      }
       return state.game?.key(name) ?? false;
     }
     if (name === "cloak") return mode === "photo" && (wear(), true);
@@ -1432,6 +1453,7 @@ export async function startGame(canvas, o) {
       if (!beside) follow.snap(mover);
       if (mode === "play") cutTo(beside ? 0.7 : 0.9);
     }
+    game?.before?.(dt);
     const seen = lookFor();
     // a game may say what he looks at, or even how he holds his head
     const head = game?.head ?? (game?.gaze ? toward(game.gaze) : seen);
@@ -1562,7 +1584,7 @@ export async function startGame(canvas, o) {
       const s = spots.find((x) => x.id === state.near);
       if (s) {
         ahead.copy(s.top).project(camera);
-        const x = clamp((ahead.x * 0.5 + 0.5) * W, 90, W - 90);
+        const x = clamp((ahead.x * 0.5 + 0.5) * W, 90, Math.max(90, W - 280));
         const y = clamp((-ahead.y * 0.5 + 0.5) * H, 70, H - 90);
         anchor.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       }
@@ -1694,6 +1716,11 @@ export async function startGame(canvas, o) {
     /** A new program for the garden, [[when, then], ...]; and to see it happen. */
     wishes: (lines) => games.code?.write(lines),
     run: () => games.code?.run(),
+    /** What stands on the paper lantern in his hands; done: it may swim. */
+    write(text, done) {
+      state.game?.write?.(text);
+      if (done) state.game?.set?.();
+    },
     /** An emotion for a photo; null: as he feels. */
     face: (name) => (face.held = name),
     wear,
@@ -1829,4 +1856,21 @@ function card(R) {
       ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL)
       : gl.getParameter(gl.RENDERER),
   );
+}
+
+// two brushes: one for Latin letters, one for Bangla
+async function pens(from, rest) {
+  const list = [
+    ["Lantern", "brush"],
+    ["Lantern Bangla", "bangla"],
+  ].map(async ([family, file]) => {
+    const f = new FontFace(family, `url(${from}${file}.woff2)`);
+    document.fonts.add(await f.load());
+    return `"${family}"`;
+  });
+  const got = await Promise.allSettled(list);
+  return [
+    ...got.filter((g) => g.status === "fulfilled").map((g) => g.value),
+    rest,
+  ].join(", ");
 }

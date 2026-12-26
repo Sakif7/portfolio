@@ -2,6 +2,8 @@
 // seven stone lanterns that nobody has lit for a long time, an islet with an
 // old cherry tree, and the jetty on the garden's side.
 import * as THREE from "three";
+import { Boat } from "./boat.mjs";
+import { Floats } from "./floats.mjs";
 import * as L from "./lake-shaders.mjs";
 import { heading } from "./places.mjs";
 import { Site } from "./site.mjs";
@@ -9,11 +11,13 @@ import { Spray } from "./spray.mjs";
 import { Water } from "./water.mjs";
 
 const { Vector3: V, Vector4: V4 } = THREE;
-const LANTERNS = 7;
-/** The eighth light is what the war machine throws out behind it. */
+/** After the seven lanterns two more lights: the war machine's jets, and the boat's. */
 const JET = 7;
+const BOW = 8;
+const LIGHTS = 9;
 /** The same light it was built in: see Blender. Directions in degrees. */
 const FAR = 52; // metres it may go from the middle, where the lake is open
+const OPEN = 64; // and a boat
 const LOOK = {
   name: "lake",
   sun: { az: 83, el: 20, color: [0.6, 0.76, 1], strength: 1.9 },
@@ -49,19 +53,23 @@ const LOOK = {
   low: -0.02,
   solid: ["shore"],
   sky: L.nightF,
-  defines: { FIRES: LANTERNS + 1 },
+  defines: { FIRES: LIGHTS },
   uniforms: () => ({
     fires: {
-      value: Array.from({ length: LANTERNS + 1 }, () => new V4(0, -99, 0, 0)),
+      value: Array.from({ length: LIGHTS }, () => new V4(0, -99, 0, 0)),
     },
   }),
   film: { glow: 0.1, vig: 0.62 },
 };
 /** Where he comes in, and where he comes out in the garden: x, y, heading. */
-const GATE = { in: [60.3, -32.9, 272], out: [-11.9, 2.6, 90] };
+const GATE = { in: [57.7, -32.7, 272], out: [-11.9, 2.6, 90] };
+/** Where the boat lies: beside the end of the jetty, its bow to the lake. */
+const BERTH = { x: 44.35, z: 29.84, yaw: heading(270) };
+/** Where he is when he gets out of it: x, z, heading. */
+const STEP = [44, 31, heading(0)];
 
 export default class Lake extends Site {
-  constructor(R, world, data, mirror, light, { lit = [] } = {}) {
+  constructor(R, world, data, mirror, light, { lit = [], floats = [] } = {}) {
     super(R, world, data, mirror, light, LOOK);
     const { places } = data.meta;
     this.arrive = GATE.in;
@@ -91,8 +99,19 @@ export default class Lake extends Site {
     this.stones = places.rocks
       .filter(([, , r]) => r > 0.8)
       .map(([x, y, r]) => [x, -y, r * 0.45 - 0.5]);
+    /** The same for a rowing boat, as thick as it is, and the small ones too. */
+    this.knobs = [
+      ...places.gate.pillars.map(([x, y, r]) => [x, -y, r * 0.95]),
+      ...places.lanterns.map(({ at: [x, y], r }) => [x, -y, r * 0.9]),
+      ...places.rocks.map(([x, y, r]) => [x, -y, r * 0.8]),
+      [ix, -iy, ir],
+    ];
     this.lanterns = places.lanterns.map((o, i) => this.lantern(o, i));
     for (const i of lit) this.kindle(i, true);
+    this.boat = new Boat(this, data.pictures.boat, BERTH);
+    /** Where he stands on the jetty when he gets out of it. */
+    this.ashore = STEP;
+    this.floats = new Floats(this, floats);
   }
 
   /** Its water needs the picture seen from below. */
@@ -185,17 +204,63 @@ export default class Lake extends Site {
     this.u.fires.value[JET].set(at.x, at.y - 0.4, at.z, 2.2 * k);
   }
 
+  /** The light of the lantern at the boat's bow. */
+  glim(at, k) {
+    this.u.fires.value[BOW].set(at.x, at.y, at.z, k);
+  }
+
   // ---- where something as large as the machine can go
 
-  /** Metres from a point to the shore, over the water. */
-  shore(x, z) {
+  /** Metres from a point to the bank, over the water. */
+  coast(x, z) {
     const { rim, mid } = this.places;
     const a = x - mid[0];
     const b = -z - mid[1];
     const at = ((Math.atan2(a, b) / (2 * Math.PI) + 1) % 1) * rim.length;
     const i = Math.floor(at);
     const [r0, r1] = [rim[i % rim.length], rim[(i + 1) % rim.length]];
-    return Math.min(FAR, r0 + (r1 - r0) * (at - i)) - Math.hypot(a, b);
+    return r0 + (r1 - r0) * (at - i) - Math.hypot(a, b);
+  }
+
+  /** The same, but the lake ends where it isn't open any more. */
+  shore(x, z) {
+    const { mid } = this.places;
+    const far = FAR - Math.hypot(x - mid[0], -z - mid[1]);
+    return Math.min(this.coast(x, z), far);
+  }
+
+  /** The way to where the bank is further away. */
+  inward(x, z, how = (a, b) => this.coast(a, b)) {
+    const nx = how(x + 0.5, z) - how(x - 0.5, z);
+    const nz = how(x, z + 0.5) - how(x, z - 0.5);
+    const l = Math.hypot(nx, nz) || 1;
+    return [nx / l, nz / l];
+  }
+
+  /**
+   * How something small that swims has to give way: which way, how far.
+   * r: how thick it is
+   */
+  nudge(x, z, r) {
+    const worst = [0, 0, 0];
+    const push = (nx, nz, deep) => {
+      if (deep > worst[2]) worst.splice(0, 3, nx, nz, deep);
+    };
+    const round = (a, b, wide) => {
+      const d = Math.hypot(x - a, z - b);
+      if (d < wide + r && d > 0.01)
+        push((x - a) / d, (z - b) / d, wide + r - d);
+    };
+    for (const k of this.knobs) round(...k);
+    const { a: land, b: end, w } = this.places.jetty;
+    round(Math.max(end[0], Math.min(land[0], x)), -end[1], w / 2);
+    const left = this.coast(x, z) - r;
+    if (left < 1.4) push(...this.inward(x, z), 1.4 - left);
+    const { mid } = this.places;
+    const [a, b] = [x - mid[0], z + mid[1]];
+    const far = Math.hypot(a, b);
+    if (far > OPEN) push(-a / far, -b / far, far - OPEN);
+    return worst;
   }
 
   /** How high above the bottom it may be: the rope of the great gate hangs low. */
@@ -228,11 +293,8 @@ export default class Lake extends Site {
     }
     const left = this.shore(p.x, p.z);
     if (left < 9) {
-      // the way back is where the shore gets further away
-      const nx = this.shore(p.x + 0.5, p.z) - this.shore(p.x - 0.5, p.z);
-      const nz = this.shore(p.x, p.z + 0.5) - this.shore(p.x, p.z - 0.5);
-      const l = Math.hypot(nx, nz) || 1;
-      push(nx / l, nz / l, (9 - left) * 0.5);
+      const way = this.inward(p.x, p.z, (a, b) => this.shore(a, b));
+      push(...way, (9 - left) * 0.5);
     }
   }
 
@@ -245,17 +307,33 @@ export default class Lake extends Site {
         reach: 1.35,
         goal: [60.55, -32.9, heading(90)],
       },
+      {
+        id: "boat",
+        at: this.place(44.0, -30.5, 1.3),
+        top: this.place(44.0, -30.3, 2.1),
+        reach: 1.5,
+      },
     ].map((s) => ({ ...s, where: this.name }));
+  }
+
+  show(on) {
+    super.show(on);
+    this.boat?.show(on);
   }
 
   update(t, dt) {
     this.clock += dt;
     this.burn(dt);
+    // on the boat a game says where it goes: see games/boat.mjs
+    if (this.boat.moored) this.boat.update(dt);
+    this.floats.update(dt);
     this.water.update(dt);
     this.spray.update(dt);
   }
 
   dispose() {
+    this.boat.dispose();
+    this.floats.dispose();
     this.water.dispose();
     this.spray.dispose();
     for (const o of this.lanterns) {

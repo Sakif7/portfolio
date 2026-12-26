@@ -457,6 +457,7 @@ export default class Wade {
       }
     } else titan.steer(dt, { x: 0, z: 0 });
     titan.update(dt);
+    this.site.floats.part(titan.p.x, titan.p.z, 3.4, titan.v.x, titan.v.z);
     this.surge.update(dt);
     this.dragon?.update(dt, (what) => this.answers(what));
     this.hum();

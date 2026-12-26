@@ -27,6 +27,7 @@ import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
 import { Book } from "./screens/book";
 import { Film } from "./screens/film";
 import { Arcade } from "./screens/games/arcade";
+import { Boat } from "./screens/games/boat";
 import { Code } from "./screens/games/code";
 import { Duel } from "./screens/games/duel";
 import { Titan } from "./screens/games/titan";
@@ -61,7 +62,9 @@ const THINGS: Record<string, string> = {
   "pond-game": "Play Pond",
   duel: "Fight a machine",
   titan: "Climb in",
+  boat: "Take the boat",
   "way-dojo": "Up to the dojo",
+  "way-lake": "Down to the lake",
   "way-garden": "Back to the garden",
 };
 /** The places beyond the fence. */
@@ -249,6 +252,7 @@ export function Garden({
       if (!lit.includes(news.lantern))
         remember({ lit: [...lit, news.lantern] });
     }
+    if (news.id === "boat" && news.floats) remember({ floats: news.floats });
     if (news.id === "kit" && news.seed !== undefined) {
       setBuilt(true);
       remember({ kits: [...recall().kits, news.seed].slice(-CABINET) });
@@ -314,7 +318,11 @@ export function Garden({
             : name(detail) || null,
         );
       case "game":
-        if (["done", "caught", "over", "won", "light"].includes(detail.phase))
+        if (
+          ["done", "caught", "over", "won", "light", "set"].includes(
+            detail.phase,
+          )
+        )
           score(detail);
         return setPlaying(
           (was) =>
@@ -367,6 +375,7 @@ export function Garden({
         kits: recall().kits,
         duels: recall().duels,
         lit: recall().lit,
+        floats: recall().floats,
         blades: recall().blades,
         pots: recall().pots,
         wishes: known(recall().wishes ?? []),
@@ -489,8 +498,16 @@ export function Garden({
         <>
           <div className={css.foot} aria-hidden />
           <Close
-            to={playing.id === "titan" ? "hall" : where}
-            onClose={() => game.current?.leave()}
+            to={
+              playing.id === "titan"
+                ? "hall"
+                : playing.id !== "boat"
+                  ? where
+                  : playing.phase === "row"
+                    ? "jetty"
+                    : "boat"
+            }
+            onClose={() => game.current?.press("back")}
           />
           {playing.id === "row" ? (
             <Row
@@ -525,6 +542,13 @@ export function Garden({
               state={playing}
               onSlots={onSlots}
               onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "boat" ? (
+            <Boat
+              state={playing}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+              onWrite={(text, done) => game.current?.write(text, done)}
             />
           ) : playing.id === "arcade" ? (
             <Arcade state={playing} />
