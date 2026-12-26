@@ -980,6 +980,7 @@ export async function startGame(canvas, o) {
       // one of them at a time: each fills a good part of a small card
       for (const other of Object.keys(beyond))
         if (other !== name && other !== state.where) forget(other);
+      sound.bring(name);
       const { default: Place } = await BEYOND[name]();
       const data = await loadSite({
         base: o.base ?? "/garden/",
