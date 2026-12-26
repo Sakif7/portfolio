@@ -54,6 +54,9 @@ export class Hall {
    */
   constructor(R, world, { meta, numbers, pictures }, mirror, light, o) {
     Object.assign(this, { world, meta, pictures, mirror, beam: BEAM });
+    /** Its floor shows what stands on it. */
+    this.mirrors = true;
+    this.film = { glow: 0.105, vig: 0.6 };
     this.group = new THREE.Group();
     this.group.visible = false;
     world.scene.add(this.group);

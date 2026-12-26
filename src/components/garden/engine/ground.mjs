@@ -11,9 +11,13 @@ export class Ground {
   /**
    * @param buffer  heights (16 bit), room to the nearest edge (8 bit), kind
    *                (8 bit), then the coarse blocks that stop the camera
-   * @param meta    { nx, ny, x0, y0, cell, solid: { nx, ny, nz, z0, cell } }
+   * @param meta    { nx, ny, x0, y0, cell, base, span, solid: { nx, ny, nz,
+   *                z0, cell } }
    */
   constructor(buffer, meta) {
+    /** The lowest height in the map, and how far it reaches from there. */
+    this.base = -0.5;
+    this.span = 2;
     Object.assign(this, meta);
     const n = this.nx * this.ny;
     this.h = new Uint16Array(buffer, 0, n);
@@ -48,7 +52,7 @@ export class Ground {
   }
 
   height(x, z) {
-    return (this.sample(this.h, x, z) / 65535) * 2 - 0.5;
+    return (this.sample(this.h, x, z) / 65535) * this.span + this.base;
   }
 
   /** Metres to the nearest edge he cannot cross; below zero he is past it. */

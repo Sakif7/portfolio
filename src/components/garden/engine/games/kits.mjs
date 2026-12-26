@@ -56,7 +56,8 @@ export class Kits {
       // without the worker it goes slower, but it goes
       this.hand.onerror = () => {
         this.hand = null;
-        for (const { seed, done } of this.waits.values()) done(lay(seed));
+        for (const { seed, moving, done } of this.waits.values())
+          done(lay(seed, moving));
         this.waits.clear();
       };
     } catch {
@@ -66,17 +67,22 @@ export class Kits {
 
   /** The machine of a number, sooner or later. */
   get(seed) {
-    if (!this.kept.has(seed))
-      this.kept.set(
-        seed,
-        new Promise((done) => {
-          if (!this.hand) return done(lay(seed));
-          const id = this.n++;
-          this.waits.set(id, { seed, done });
-          this.hand.postMessage({ id, seed });
-        }),
-      );
+    if (!this.kept.has(seed)) this.kept.set(seed, this.ask(seed, false));
     return this.kept.get(seed);
+  }
+
+  /** The same machine in the pieces it moves with. */
+  limbs(seed) {
+    return this.ask(seed, true);
+  }
+
+  ask(seed, moving) {
+    return new Promise((done) => {
+      if (!this.hand) return done(lay(seed, moving));
+      const id = this.n++;
+      this.waits.set(id, { seed, moving, done });
+      this.hand.postMessage({ id, seed, moving });
+    });
   }
 
   /** Not needed any more. */

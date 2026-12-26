@@ -1,21 +1,23 @@
 // The garden itself: buildings, stones, plants, water, woods. It is built once
 // and then only told the time, where the camera is and where he stands.
 import * as THREE from "three";
-import { geometry } from "./load.mjs";
+import { Land } from "./land.mjs";
 import * as S from "./shaders.mjs";
 
-const RECORD = 14; // bytes for one plant or petal
-const GRASS = [
+const GREEN = [
+  [0.82, 0.92, 0.8],
+  [1.12, 1.06, 0.92],
+];
+const LEAVES = [
   [0.032, 0.058, 0.024],
   [0.15, 0.186, 0.1],
 ];
 const v3 = (a) => new THREE.Vector3(...a);
-const bright = (i) => 6 * Math.pow(i / 255, 2.2); // a plant's light, from a byte
 
 // puts everything outside the box
 const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(9, 9, 9);
 
-export class World {
+export class World extends Land {
   /**
    * @param meta      meta.json
    * @param numbers   the .bin files, unpacked
@@ -23,26 +25,8 @@ export class World {
    * @param gain      how bright each kind of plant is
    */
   constructor(meta, numbers, pictures, gain = {}) {
-    Object.assign(this, { meta, numbers, pictures });
-    this.gain = {
-      grass: 1.2,
-      tall: 0.55,
-      iris: 1.2,
-      bush: 0.6,
-      flower: 1.1,
-      petal: 1,
-      air: 1,
-      tree: 0.72,
-      far: 1,
-      spray: 1,
-      lily: 0.55,
-      koi: 0.5,
-      ...gain,
-    };
+    super({ meta, numbers, pictures, gain });
     this.scene = new THREE.Scene();
-    // holds everything that is in Blender axes
-    this.group = new THREE.Group();
-    this.group.rotation.x = -Math.PI / 2;
     this.scene.add(this.group);
     const vis = new THREE.Data3DTexture(
       new Uint8Array(numbers.sunvis),
@@ -53,9 +37,6 @@ export class World {
     vis.unpackAlignment = 1;
     vis.needsUpdate = true;
     this.vis = vis;
-    /** What has a second picture for the evening, by the picture's name. */
-    this.lit = {};
-    this.lots = [];
     const V4 = (list) => list.map((a) => new THREE.Vector4(...a));
     // shared by every material: change it once, all of them see it
     this.u = {
@@ -103,83 +84,16 @@ export class World {
       /** The heights of all that is solid, seen from above; see skylight(). */
       cover: { value: null },
     };
-    this.cells = [];
     this.solids();
     this.plants();
     this.water();
     this.around();
   }
 
-  material(vertexShader, fragmentShader, uniforms = {}, options = {}) {
-    return new THREE.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      uniforms: { ...this.u, ...uniforms },
-      side: THREE.DoubleSide,
-      toneMapped: false,
-      ...options,
-    });
-  }
-
-  shape(name) {
-    return geometry(this.meta, this.numbers.geo, name);
-  }
-
-  /** The material of a solid with its light in a picture. */
-  baked(map, more = {}) {
-    const m = this.material(S.bakedV, S.bakedF, {
-      map: { value: this.pictures[map] },
-      M: { value: this.meta.M[map] },
-      eveMap: { value: null },
-      eveM: { value: 1 },
-      ...more,
-    });
-    (this.lit[map] ??= []).push(m);
-    return m;
-  }
-
-  // layer 0 is also seen in the water, layer 1 only by the camera
-  add(g, m, { layer = 0, order = 0, cull = false } = {}) {
-    const o = new THREE.Mesh(g, m);
-    o.frustumCulled = cull;
-    o.layers.set(layer);
-    o.renderOrder = order;
-    o.matrixAutoUpdate = false;
-    this.group.add(o);
-    return o;
-  }
-
-  /** A shape that lies all over the garden, in squares: those out of sight are not drawn. */
-  squares(shape, material, size = 9) {
-    const p = shape.attributes.position.array;
-    const index = shape.index.array;
-    const bins = new Map();
-    for (let i = 0; i < index.length; i += 3) {
-      const at = index[i] * 3;
-      const key =
-        Math.floor((p[at] + 45) / size) * 100 +
-        Math.floor((p[at + 1] + 45) / size);
-      if (!bins.has(key)) bins.set(key, []);
-      bins.get(key).push(index[i], index[i + 1], index[i + 2]);
-    }
-    return [...bins.values()].map((list) => {
-      const g = new THREE.BufferGeometry();
-      for (const name in shape.attributes)
-        g.setAttribute(name, shape.attributes[name]);
-      g.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
-      const box = new THREE.Box3();
-      const v = new THREE.Vector3();
-      for (const i of list) box.expandByPoint(v.fromArray(p, i * 3));
-      g.boundingBox = box;
-      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-      return this.add(g, material, { cull: true });
-    });
-  }
-
   solids() {
     const baked = (name, map = name) =>
       this.baked(map, {
-        gate: { value: { yard: 1, ground: -1 }[name] ?? 0 },
+        gate: { value: { yard: 1, ground: -1, ways: 2 }[name] ?? 0 },
       });
     for (const name of [
       "house",
@@ -190,6 +104,7 @@ export class World {
       "rocks",
       "ground",
       "stands",
+      "ways",
     ])
       if (name === "rocks") this.squares(this.shape(name), baked(name));
       else this.add(this.shape(name), baked(name));
@@ -203,130 +118,16 @@ export class World {
     );
   }
 
-  // one draw call for all copies of a plant
-  copies(name, g, material, { pick, range, layer = 0, order = 0 } = {}) {
-    const d = this.meta.points[name];
-    const { points } = this.numbers;
-    this.rec ??= new Uint8Array(points);
-    this.view ??= new DataView(points);
-    this.light ??= new Float32Array(256).map((_, i) => bright(i));
-    const { rec, view, light } = this;
-    const use = [];
-    const [from, count] = range ?? [0, d.n];
-    for (let i = from; i < from + count; i++)
-      if (!pick || pick(rec[d.at + i * RECORD + 10])) use.push(i);
-    const n = use.length;
-    const a = new Float32Array(n * 4);
-    const b = new Float32Array(n * 4);
-    const c = new Float32Array(n * 3);
-    use.forEach((i, j) => {
-      const q = d.at + i * RECORD;
-      for (let x = 0; x < 3; x++) {
-        a[j * 4 + x] = (view.getInt16(q + x * 2, true) / 32767) * 20;
-        b[j * 4 + x] = (rec[q + 6 + x] / 255) * 6.28319;
-        c[j * 3 + x] = light[rec[q + 11 + x]];
-      }
-      a[j * 4 + 3] = (rec[q + 9] / 255) * 4;
-      b[j * 4 + 3] = rec[q + 10] + ((i * 0.61803) % 1);
-    });
-    const at = {
-      iA: new THREE.InstancedBufferAttribute(a, 4),
-      iB: new THREE.InstancedBufferAttribute(b, 4),
-      iC: new THREE.InstancedBufferAttribute(c, 3),
-    };
-    const lot = { from: d.at / RECORD, use, at };
-    this.lots.push(lot);
-    const make = (shape) => {
-      const ig = new THREE.InstancedBufferGeometry();
-      (lot.shapes ??= []).push(ig);
-      ig.index = shape.index;
-      for (const key in shape.attributes)
-        ig.setAttribute(key, shape.attributes[key]);
-      for (const key in at) ig.setAttribute(key, at[key]);
-      ig.instanceCount = n;
-      return ig;
-    };
-    const mesh = this.add(make(g), material, { layer, order });
-    mesh.userData = { n, make };
-    return mesh;
-  }
-
-  leaf([lo, hi], sway, gain, kind = 0, many = 0) {
-    return this.material(S.plantV, S.plantF, {
-      lo: { value: v3(lo) },
-      hi: { value: v3(hi) },
-      sway: { value: sway },
-      gain: { value: gain },
-      kind: { value: kind },
-      many: { value: many },
-    });
-  }
-
   plants() {
     const K = this.gain;
-    const P = this.meta.points;
-    // the lawn, in squares: what is behind the camera is not drawn, and what
-    // is far away is drawn thinner and simpler
-    const near = [0, 1, 2, 3].map((k) => this.shape("grass" + k));
-    const far = [0, 1].map((k) => this.shape("grassfar" + k));
-    P.grass.cells.forEach(([from, n, x, y, z], i) => {
-      const m = this.leaf(GRASS, 0.018, K.grass, 0, n);
-      const mesh = this.copies("grass", near[i % 4], m, {
-        range: [from, n],
-        layer: 1,
-      });
-      const close = mesh.geometry;
-      const simple = mesh.userData.make(far[i % 2]);
-      this.cells.push({
-        mesh,
-        n,
-        close,
-        simple,
-        ball: new THREE.Sphere(new THREE.Vector3(x, z + 0.1, -y), 2.75),
-      });
-    });
-    P.pg.cells.forEach(([from, n, x, y, z]) => {
-      const mesh = this.copies(
-        "pg",
-        this.shape("petal0"),
-        this.petals(K.petal),
-        { range: [from, n], layer: 1 },
-      );
-      this.cells.push({
-        mesh,
-        n,
-        reach: 15,
-        ball: new THREE.Sphere(new THREE.Vector3(x, z, -y), 2.75),
-      });
-    });
-    for (let k = 0; k < 2; k++) {
-      this.copies(
-        "tall",
-        this.shape("tall" + k),
-        this.leaf(GRASS, 0.05, K.tall),
-        { pick: (i) => i % 2 === k },
-      );
+    this.grow();
+    for (let k = 0; k < 2; k++)
       this.copies(
         "iris",
         this.shape("iris" + k),
-        this.leaf(GRASS, 0.03, K.iris, 4),
+        this.leaf(LEAVES, 0.03, K.iris, 4),
         { pick: (i) => i === k },
       );
-      this.copies(
-        "bush",
-        this.shape("bush" + k),
-        this.leaf(
-          [
-            [0.012, 0.036, 0.008],
-            [0.062, 0.11, 0.02],
-          ],
-          0,
-          K.bush,
-          3,
-        ),
-        { pick: (i) => i % 2 === k },
-      );
-    }
     this.copies(
       "irisf",
       this.shape("irisf0"),
@@ -352,80 +153,21 @@ export class World {
       }),
       { layer: 1 },
     );
-    const quad = new THREE.PlaneGeometry(2, 2);
-    const pink = [
-      [0.92, 0.7, 0.76],
-      [1.03, 1, 1.01],
-    ];
-    const green = [
-      [0.82, 0.92, 0.8],
-      [1.12, 1.06, 0.92],
-    ];
-    const card = (
-      map,
-      row,
-      rows,
-      half,
-      gain,
-      sway,
-      spin,
-      tint,
-      shift = [0, 0],
-    ) => {
-      const image = this.pictures[map].image;
-      return this.material(
-        S.cardV,
-        S.cardF,
-        {
-          map: { value: this.pictures[map] },
-          texels: { value: new THREE.Vector2(image.width, image.height) },
-          row: { value: row },
-          rows: { value: rows },
-          half_: { value: half },
-          gain: { value: gain },
-          sway: { value: sway },
-          spin: { value: spin },
-          shift: { value: new THREE.Vector2(...shift) },
-          tintA: { value: v3(tint[0]) },
-          tintB: { value: v3(tint[1]) },
-        },
-        { alphaToCoverage: true },
-      );
-    };
-    for (const name in P) {
-      if (name.startsWith("tree"))
-        this.copies(
-          name,
-          quad,
-          card("blossom", 0, 2, 0.078, K.tree, 0.02, 6.283, pink),
-        );
-      if (name.startsWith("far"))
-        this.copies(
-          name,
-          quad,
-          card("blossom", 1, 2, 0.205, K.far, 0.02, 6.283, pink),
-        );
-    }
-    if (P.spray)
+    if (this.meta.points.spray)
       this.copies(
         "spray",
-        quad,
-        card("sprays", 0, 1, 0.36, K.spray, 0.045, 1.1, green, [0.14, -0.06]),
+        this.quad,
+        this.card(
+          "sprays",
+          [0, 1],
+          0.36,
+          K.spray,
+          0.045,
+          1.1,
+          GREEN,
+          [0.14, -0.06],
+        ),
       );
-    this.quad = quad;
-  }
-
-  petals(gain) {
-    this.petal ??= this.leaf(
-      [
-        [0.8, 0.46, 0.53],
-        [0.95, 0.82, 0.85],
-      ],
-      0,
-      gain,
-      1,
-    );
-    return this.petal;
   }
 
   water() {
@@ -629,43 +371,17 @@ export class World {
       .multiply(this.inside.copy(this.boat.matrix).invert());
   }
 
-  /** Decides which squares of the lawn are drawn, and how many tufts in each. */
   see(camera) {
-    this.frustum ??= new THREE.Frustum();
-    this.pv ??= new THREE.Matrix4();
-    this.frustum.setFromProjectionMatrix(
-      this.pv.multiplyMatrices(
-        camera.projectionMatrix,
-        camera.matrixWorldInverse,
-      ),
-    );
-    const { x, z } = camera.position;
-    const thin = this.u.thin.value;
-    for (const c of this.cells) {
-      const d = Math.max(
-        0,
-        Math.hypot(c.ball.center.x - x, c.ball.center.z - z) - 2.55,
-      );
-      const on =
-        this.frustum.intersectsSphere(c.ball) && (!c.reach || d < c.reach);
-      c.mesh.visible = on;
-      if (!on || c.reach) continue;
-      const g = d < 6.5 ? c.close : c.simple;
-      if (c.mesh.geometry !== g) c.mesh.geometry = g;
-      g.instanceCount = Math.ceil(
-        c.n * Math.min(1, Math.max(0.2, 1.06 - (d - thin) / 21)),
-      );
-    }
+    super.see(camera, this.u.thin.value);
   }
 
   dispose() {
+    super.dispose();
     this.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
       for (const m of [o.material].flat()) m.dispose();
     });
-    for (const c of this.cells) c.simple?.dispose();
-    for (const t of Object.values(this.pictures)) t.dispose();
     for (const t of Object.values(this.evening ?? {})) t.dispose();
     this.vis.dispose();
     this.cover?.dispose();

@@ -15,6 +15,7 @@ const SHEETS = [
   "rocks",
   "ground",
   "stands",
+  "ways",
 ];
 
 /** @returns the second light, ready for World.dusk() and Light.dusk() */

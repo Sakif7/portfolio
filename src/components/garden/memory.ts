@@ -16,6 +16,8 @@ export interface Memory {
   fish: Partial<Record<string, number>>;
   /** The model kits in the cabinet, by their numbers, the oldest first. */
   kits: number[];
+  /** The machines he has beaten in the dojo, by their numbers. */
+  duels: number[];
   /** The blades on the workshop's wall, by their numbers, the oldest first. */
   blades: number[];
   /** The pots on the shelf by the wheel, the oldest first. */
@@ -39,6 +41,7 @@ const NOTHING: Memory = {
   row: null,
   fish: {},
   kits: [],
+  duels: [],
   blades: [],
   pots: [],
   arcade: {},

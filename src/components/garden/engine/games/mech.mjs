@@ -1288,7 +1288,7 @@ const HIPS = {
     );
   },
 };
-const hips = (f, c, kind) => {
+const pelvis = (f, c) => {
   f.block(
     [
       ...ring(2.9, 2.6, -2.6).map(([x, z]) => [x, -3.6, z]),
@@ -1341,6 +1341,9 @@ const hips = (f, c, kind) => {
       ),
     );
   });
+};
+const hips = (f, c, kind) => {
+  pelvis(f, c);
   HIPS[kind](f, c);
 };
 
@@ -1696,72 +1699,85 @@ const LEGS = {
     },
   },
 };
-function leg(f, c, kind, { out = 6, front = 3, knee = 8, yaw = 10 } = {}) {
+/** The pieces of a leg, each with its joint at 0: hip, knee, ankle. */
+const LEG = {
+  thigh: (f, c) =>
+    f.in(wide(1.24, 1.26), () => {
+      f.bar([-2.6, 0, 0], [2.4, 0, 0], cyl(2.2), 10, DARK);
+      f.bar([0, 0, 0], [0, -21, 0], cyl(1.7), 8, DARK);
+      f.stack(
+        [
+          [-3.0, ring(3.1, 3.2, -2.9)],
+          [-9.2, ring(3.9, 3.9, -3.7)],
+          [-17.4, ring(3.0, 3.1, -2.9)],
+        ],
+        c.b,
+      );
+      f.block(
+        [
+          [3.2, -4.0, 1.8],
+          [3.2, -4.0, -2.2],
+          [4.6, -6.0, 1.4],
+          [4.6, -6.0, -1.8],
+          [4.0, -15.6, 1.0],
+          [4.0, -15.6, -1.6],
+          [3.0, -16.4, 0.8],
+          [3.0, -16.4, -1.2],
+        ],
+        c.a,
+      );
+      f.bar([-3.1, -21, 0], [3.1, -21, 0], cyl(2.1), 12, DARK);
+      f.both(() =>
+        f.bar(
+          [3.0, -21, 0],
+          [3.6, -21, 0],
+          [
+            [1.6, 0],
+            [1.6, 0.6],
+            [1.1, 1],
+          ],
+          10,
+          c.t,
+        ),
+      );
+    }),
+  shin: (f, c, kind) =>
+    f.in(wide(1.26, 1.24), () => {
+      f.bar([0, 0, 0], [0, -22, 0], cyl(1.5), 8, DARK);
+      f.both(() =>
+        f.bar(
+          [1.1, -3, -2.5],
+          [0.9, -20, -1.9],
+          [
+            [0.55, 0],
+            [0.55, 0.5],
+            [0.34, 0.5],
+            [0.34, 1],
+          ],
+          7,
+          STEEL,
+        ),
+      );
+      LEGS[kind].shin(f, c);
+    }),
+  foot: (f, c, kind) =>
+    f.in(wide(1.3, 1.16), () => {
+      f.bar([-2.2, 0, 0], [2.2, 0, 0], cyl(1.7), 10, DARK);
+      LEGS[kind].foot(f, c);
+    }),
+};
+/** Where they are, seen from the hip. */
+function stride({ out = 6, front = 3, knee = 8, yaw = 10 } = {}) {
   const thigh = put(0, 0, 0, -front, 0, out);
   const shin = thigh.clone().multiply(put(0, -21, 0, knee));
   const at = new V(0, -22, 0).applyMatrix4(shin);
-  f.in(thigh.clone().multiply(wide(1.24, 1.26)), () => {
-    f.bar([-2.6, 0, 0], [2.4, 0, 0], cyl(2.2), 10, DARK);
-    f.bar([0, 0, 0], [0, -21, 0], cyl(1.7), 8, DARK);
-    f.stack(
-      [
-        [-3.0, ring(3.1, 3.2, -2.9)],
-        [-9.2, ring(3.9, 3.9, -3.7)],
-        [-17.4, ring(3.0, 3.1, -2.9)],
-      ],
-      c.b,
-    );
-    f.block(
-      [
-        [3.2, -4.0, 1.8],
-        [3.2, -4.0, -2.2],
-        [4.6, -6.0, 1.4],
-        [4.6, -6.0, -1.8],
-        [4.0, -15.6, 1.0],
-        [4.0, -15.6, -1.6],
-        [3.0, -16.4, 0.8],
-        [3.0, -16.4, -1.2],
-      ],
-      c.a,
-    );
-    f.bar([-3.1, -21, 0], [3.1, -21, 0], cyl(2.1), 12, DARK);
-    f.both(() =>
-      f.bar(
-        [3.0, -21, 0],
-        [3.6, -21, 0],
-        [
-          [1.6, 0],
-          [1.6, 0.6],
-          [1.1, 1],
-        ],
-        10,
-        c.t,
-      ),
-    );
-  });
-  f.in(shin.clone().multiply(wide(1.26, 1.24)), () => {
-    f.bar([0, 0, 0], [0, -22, 0], cyl(1.5), 8, DARK);
-    f.both(() =>
-      f.bar(
-        [1.1, -3, -2.5],
-        [0.9, -20, -1.9],
-        [
-          [0.55, 0],
-          [0.55, 0.5],
-          [0.34, 0.5],
-          [0.34, 1],
-        ],
-        7,
-        STEEL,
-      ),
-    );
-    LEGS[kind].shin(f, c);
-  });
-  f.in(put(at.x, at.y, at.z, 0, yaw).multiply(wide(1.3, 1.16)), () => {
-    f.bar([-2.2, 0, 0], [2.2, 0, 0], cyl(1.7), 10, DARK);
-    LEGS[kind].foot(f, c);
-  });
-  return at.y - 6.5;
+  return { thigh, shin, foot: put(at.x, at.y, at.z, 0, yaw), sole: at.y - 6.5 };
+}
+function leg(f, c, kind, pose) {
+  const at = stride(pose);
+  for (const id of ["thigh", "shin", "foot"])
+    f.in(at[id], () => LEG[id](f, c, kind));
+  return at.sole;
 }
 
 // ---- shoulders, round the joint at 0
@@ -2085,7 +2101,8 @@ const ARMS = {
     );
   },
 };
-const HELD = [-0.35, -2.55, 0];
+/** What a fist closes round, seen from its wrist. */
+export const HELD = [-0.35, -2.55, 0];
 function hand(f, c, open = false) {
   f.bar([0, 0.8, 0], [0, -0.8, 0], cyl(1.25), 8, DARK);
   f.block(
@@ -2260,13 +2277,22 @@ const EXTRA = {
       );
   },
 };
-const SIZE = [1.16, 1.16, 1.1];
+/** How much larger than it's drawn a hand is. */
+export const SIZE = [1.16, 1.16, 1.1];
 /**
  * Where its three pieces are. Either by angles, or `to`: what the fist closes
  * round, seen from the shoulder, `along`: which way that runs, and `by`: where
  * the elbow points.
  */
-function reach({ front = 6, twist = 0, out = 14, elbow = 28, to, along, by }) {
+export function reach({
+  front = 6,
+  twist = 0,
+  out = 14,
+  elbow = 28,
+  to,
+  along,
+  by,
+}) {
   if (!to) {
     const upper = put(0, 0, 0, -front, 0, out).multiply(put(0, 0, 0, 0, twist));
     const lower = upper.clone().multiply(put(0, -14.5, 0, -elbow));
@@ -2306,46 +2332,54 @@ function reach({ front = 6, twist = 0, out = 14, elbow = 28, to, along, by }) {
   const lower = basis(way.clone().negate(), axis).setPosition(mid);
   return [upper, lower, fist];
 }
+/** The pieces of an arm, each with its joint at 0: shoulder, elbow, wrist. */
+const ARM = {
+  socket: (f) => f.bar([-2.4, 0, 0], [2.6, 0, 0], cyl(2.4), 10, DARK),
+  shoulder: (f, c, kinds) =>
+    f.in(wide(1.06, 1.12, 1.06), () => SHOULDERS[kinds.shoulder](f, c)),
+  upper: (f, c) =>
+    f.in(wide(1.24), () => {
+      f.bar([0, 0, 0], [0, -14.5, 0], cyl(1.4), 8, DARK);
+      f.stack(
+        [
+          [-3.6, ring(2.4, 2.6, -2.6)],
+          [-8.0, ring(2.9, 3.0, -2.9)],
+          [-11.8, ring(2.3, 2.4, -2.3)],
+        ],
+        c.b,
+      );
+      f.bar([-2.5, -14.5, 0], [2.5, -14.5, 0], cyl(1.85), 12, DARK);
+      f.both(() =>
+        f.bar(
+          [2.4, -14.5, 0],
+          [3.0, -14.5, 0],
+          [
+            [1.35, 0],
+            [1.35, 0.6],
+            [0.9, 1],
+          ],
+          10,
+          c.t,
+        ),
+      );
+    }),
+  lower: (f, c, kinds) => {
+    f.bar([0, 0, 0], [0, -17, 0], cyl(1.3), 8, DARK);
+    f.in(wide(1.2), () => ARMS[kinds.arm](f, c));
+  },
+  extra: (f, c, kinds, code) => EXTRA[kinds.extra ?? "none"](f, c, code),
+  fist: (f, c, kinds, code, open) =>
+    f.in(wide(...SIZE), () => hand(f, c, open || kinds.extra === "claw")),
+};
+/** How far the plates over a shoulder go along with its arm. */
+const lifted = (out) => put(0, 0, 0, 0, 0, out * 0.42);
 function arm(f, c, kinds, code, pose = {}) {
   const { out = 14, open = false } = pose;
   const [upper, lower, fist] = reach(pose);
-  f.bar([-2.4, 0, 0], [2.6, 0, 0], cyl(2.4), 10, DARK);
-  f.in(put(0, 0, 0, 0, 0, out * 0.42).multiply(wide(1.06, 1.12, 1.06)), () =>
-    SHOULDERS[kinds.shoulder](f, c),
-  );
-  f.in(upper.clone().multiply(wide(1.24)), () => {
-    f.bar([0, 0, 0], [0, -14.5, 0], cyl(1.4), 8, DARK);
-    f.stack(
-      [
-        [-3.6, ring(2.4, 2.6, -2.6)],
-        [-8.0, ring(2.9, 3.0, -2.9)],
-        [-11.8, ring(2.3, 2.4, -2.3)],
-      ],
-      c.b,
-    );
-    f.bar([-2.5, -14.5, 0], [2.5, -14.5, 0], cyl(1.85), 12, DARK);
-    f.both(() =>
-      f.bar(
-        [2.4, -14.5, 0],
-        [3.0, -14.5, 0],
-        [
-          [1.35, 0],
-          [1.35, 0.6],
-          [0.9, 1],
-        ],
-        10,
-        c.t,
-      ),
-    );
-  });
-  f.in(lower, () => {
-    f.bar([0, 0, 0], [0, -17, 0], cyl(1.3), 8, DARK);
-    f.in(wide(1.2), () => ARMS[kinds.arm](f, c));
-    EXTRA[kinds.extra ?? "none"](f, c, code);
-  });
-  f.in(fist.clone().multiply(wide(...SIZE)), () =>
-    hand(f, c, open || kinds.extra === "claw"),
-  );
+  const at = { socket: put(), shoulder: lifted(out), upper, lower };
+  for (const id in at) f.in(at[id], () => ARM[id](f, c, kinds));
+  f.in(lower, () => ARM.extra(f, c, kinds, code));
+  f.in(fist, () => ARM.fist(f, c, kinds, code, open));
   return fist;
 }
 
@@ -2932,7 +2966,7 @@ const TOOLS = {
   },
 };
 // how each of them lies in the fist: guns along the arm, blades across it
-const LIES = {
+export const LIES = {
   greatsword: put(0, 0, 0, 90),
   longblade: put(0, 0, 0, 90, 0, 0).multiply(put(0, 0, 0, 0, 180)),
   glaive: put(0, 0, 0, 90),
@@ -3080,8 +3114,8 @@ export function assemble(pick, { code = "00", stance = READY } = {}) {
   };
 }
 
-/** The machine of a number: its name and its parts. */
-export function mech(seed) {
+// what a number stands for
+export function chosen(seed) {
   const r = dice(seed);
   const pick = {};
   for (const [k, list] of Object.entries(KEYS)) {
@@ -3089,14 +3123,113 @@ export function mech(seed) {
     pick[k] = k === "coat" ? i : list[i];
   }
   const [name, meaning] = NAMES[Math.floor(r() * NAMES.length)];
-  const code = String(seed % 100).padStart(2, "0");
+  return { name, meaning, code: String(seed % 100).padStart(2, "0"), pick };
+}
+
+/** The machine of a number: its name and its parts. */
+export function mech(seed) {
+  const { pick, code, ...called } = chosen(seed);
   return {
     seed,
-    name,
-    meaning,
+    ...called,
     code,
     pick,
     coat: COATS[pick.coat],
     ...assemble(pick, { code }),
   };
+}
+
+/** Where its joints are: the legs seen from the hips, the rest from the waist. */
+export const JOINTS = {
+  waist: 4.4,
+  leg: [6.5, -0.8, 0],
+  arm: [13.9, 17, 0],
+  back: [0, 17.4, -6],
+  head: [0, 23.2, -0.2],
+};
+const BLADES = ["greatsword", "longblade", "glaive"];
+
+/**
+ * The same machine, ready to move: its pieces, each with its joint at 0. Its
+ * guns stay at home: it comes with a blade.
+ */
+export function limbs(seed) {
+  const { pick: all, code, ...called } = chosen(seed);
+  const tool = BLADES.includes(all.tool) ? all.tool : BLADES[seed % 3];
+  const pick = { ...all, tool };
+  const c = COATS[pick.coat];
+  const flip = put().makeScale(-1, 1, 1);
+  const parts = [];
+  const add = (id, m, draw) => {
+    const f = new Armour();
+    draw(f);
+    parts.push({ id, m, list: f.list });
+  };
+  const legs = stride(READY.leg);
+  const root = put(0, -legs.sole, 0);
+  const chest = root.clone().multiply(put(0, JOINTS.waist, 0));
+  add("hips", root, (f) => f.in(wide(1.12, 1.12), () => pelvis(f, c)));
+  add("skirt", root, (f) =>
+    f.in(wide(1.12, 1.12), () => HIPS[pick.hips](f, c)),
+  );
+  add("body", chest, (f) => {
+    f.in(wide(1.13, 1.14), () => BODIES[pick.body](f, c));
+    if (pick.body === "keel")
+      f.in(put(5.2, 11.6, 6.1, 4, 40), () =>
+        f.figures(code.slice(-2), 1.5, c.t),
+      );
+  });
+  add("back", chest.clone().multiply(put(...JOINTS.back)), (f) =>
+    BACKS[pick.back](f, c),
+  );
+  add("head", chest.clone().multiply(put(...JOINTS.head)), (f) =>
+    f.in(wide(1.16, 1.16, 1.16), () => HEADS[pick.head](f, c)),
+  );
+  for (const [side, o] of [
+    ["L", 1],
+    ["R", -1],
+  ]) {
+    // what is on the right is drawn on the left and mirrored
+    const own = (draw) => (f) => (o > 0 ? draw(f) : f.in(flip, () => draw(f)));
+    const from = (base, [x, y, z], m) =>
+      base
+        .clone()
+        .multiply(put(o * x, y, z))
+        .multiply(o > 0 ? m : flip.clone().multiply(m).multiply(flip));
+    for (const id of ["thigh", "shin", "foot"])
+      add(
+        id + side,
+        from(root, JOINTS.leg, legs[id]),
+        own((f) => LEG[id](f, c, pick.leg)),
+      );
+    const pose = o > 0 ? READY.left : READY.right;
+    const [upper, lower, fist] = reach(pose);
+    const kinds = { ...pick, extra: o > 0 ? pick.extra : "none" };
+    const at = { shoulder: lifted(pose.out), upper, lower, fist };
+    for (const id in at)
+      add(
+        id + side,
+        from(chest, JOINTS.arm, at[id]),
+        own((f) => {
+          if (id === "shoulder") ARM.socket(f);
+          ARM[id](f, c, kinds, code);
+        }),
+      );
+    if (kinds.extra !== "none")
+      add(
+        "extra",
+        from(chest, JOINTS.arm, lower),
+        own((f) => ARM.extra(f, c, kinds, code)),
+      );
+    if (o < 0)
+      add(
+        "tool",
+        from(chest, JOINTS.arm, fist)
+          .multiply(put(-HELD[0] * SIZE[0], HELD[1] * SIZE[1], 0))
+          .multiply(LIES[tool]),
+        (f) => TOOLS[tool](f, c),
+      );
+  }
+  soot(parts);
+  return { seed, ...called, code, pick, coat: c, parts };
 }

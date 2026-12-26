@@ -3,12 +3,16 @@ import * as THREE from "three";
 
 const { Vector3: V } = THREE;
 
-const VERT = `attribute vec3 tail; attribute vec2 side; attribute float hot; varying float vH; varying vec2 vS; void main() { vec4 a = viewMatrix * vec4(position, 1.), b = viewMatrix * vec4(tail, 1.); vec2 d = a.xy - b.xy; float l = length(d); d = l > 1e-5 ? d / l : vec2(1., 0.); vec4 v = mix(b, a, side.y); v.xy += vec2(-d.y, d.x) * side.x * (.0022 + .0011 * -v.z) * smoothstep(0., .25, hot); vH = hot; vS = side; gl_Position = projectionMatrix * v; }`;
-const FRAG = `varying float vH; varying vec2 vS; void main() { if (vH < .01) discard; vec3 c = mix(vec3(1., .16, .02), vec3(1., .72, .30), smoothstep(.2, .9, vH)); gl_FragColor = vec4(c * vH * (.25 + .75 * vS.y) * 9., 1.); }`;
+const VERT = `uniform float wide; attribute vec3 tail; attribute vec2 side; attribute float hot; varying float vH; varying vec2 vS; void main() { vec4 a = viewMatrix * vec4(position, 1.), b = viewMatrix * vec4(tail, 1.); vec2 d = a.xy - b.xy; float l = length(d); d = l > 1e-5 ? d / l : vec2(1., 0.); vec4 v = mix(b, a, side.y); v.xy += vec2(-d.y, d.x) * side.x * (.0022 + .0011 * -v.z) * wide * smoothstep(0., .25, hot); vH = hot; vS = side; gl_Position = projectionMatrix * v; }`;
+const FRAG = `uniform float solid; varying float vH; varying vec2 vS; void main() { if (vH < .01) discard; vec3 c = mix(vec3(1., .16, .02), mix(vec3(1., .72, .30), vec3(1., .46, .07), solid), smoothstep(.2, .9, vH)); float k = vH * (.25 + .75 * vS.y); gl_FragColor = vec4(c * k * mix(9., 2.6, solid), solid * min(1., k * 1.8)); }`;
 
 export class Sparks {
-  /** @param floor  how high the ground is */
-  constructor(scene, floor, many = 140) {
+  /**
+   * @param floor  how high the ground is
+   * @param solid  they cover what is behind them, so that they stay orange
+   *               against a bright sky
+   */
+  constructor(scene, floor, many = 140, solid = false) {
     Object.assign(this, { floor, many });
     const g = new THREE.BufferGeometry();
     const live = (name, size) => {
@@ -37,9 +41,15 @@ export class Sparks {
       new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
+        uniforms: {
+          solid: { value: solid ? 1 : 0 },
+          wide: { value: solid ? 1.5 : 1 },
+        },
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
         side: THREE.DoubleSide,
         toneMapped: false,
       }),

@@ -442,6 +442,8 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   const lamp = {
     dir: SUN.clone(),
     cast: null,
+    /** More than he throws a shadow: { mid, half }, round where and how far. */
+    wide: null,
     color: (rgb) => sun.color.setRGB(...rgb),
   };
 
@@ -458,7 +460,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     side: THREE.DoubleSide,
   });
   world.u.shMap.value = map.texture;
-  const half = new THREE.Matrix4().set(
+  const toMap = new THREE.Matrix4().set(
     0.5,
     0,
     0,
@@ -485,11 +487,19 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     sun.target.position.copy(mid);
     sun.position.copy(mid).addScaledVector(lamp.dir, 8);
     sun.intensity = (lamp.strength ?? light.strength) * light.u.sunK.value;
-    eye.position.copy(mid).addScaledVector(lamp.cast ?? lamp.dir, 8);
-    eye.lookAt(mid);
+    const half = lamp.wide?.half ?? 1.6;
+    if (eye.right !== half) {
+      eye.left = eye.bottom = -half;
+      eye.right = eye.top = half;
+      eye.near = lamp.wide ? 1 : 3;
+      eye.updateProjectionMatrix();
+    }
+    const round = lamp.wide?.mid ?? mid;
+    eye.position.copy(round).addScaledVector(lamp.cast ?? lamp.dir, 8);
+    eye.lookAt(round);
     eye.updateMatrixWorld();
     world.u.shMat.value
-      .copy(half)
+      .copy(toMap)
       .multiply(eye.projectionMatrix)
       .multiply(eye.matrixWorldInverse);
     world.u.him.value.set(hero.position.x, -hero.position.z, hero.position.y);
@@ -505,7 +515,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   const cast = (R) => {
     const { scene } = world;
     const hidden = scene.children.filter(
-      (o) => o !== hero && !o.isLight && o.visible,
+      (o) => o !== hero && !o.isLight && o.visible && !o.userData.casts,
     );
     for (const o of hidden) o.visible = false;
     R.setRenderTarget(map);

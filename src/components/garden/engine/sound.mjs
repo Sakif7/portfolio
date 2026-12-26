@@ -9,6 +9,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const db = (x) => 10 ** (x / 20);
 
 const PACKS = ["garden", "hall", "smithy", "wishes"];
+/** Those that are only fetched when they are wanted: the duels'. */
+const LATER = new Set();
 /** What the page's meta file calls the loops; the rest plays once. */
 const EDGE = 0.1;
 /** How loud a step is on each ground, at a walk. */
@@ -74,10 +76,18 @@ export class Sound {
           await this.get(`${this.base}sound/index.json`),
         ),
       );
-      for (const pack of PACKS) await this.load(pack);
+      for (const pack of [...PACKS, ...LATER]) await this.load(pack);
     } catch {
       // without its recordings the garden is silent, and goes on
     }
+  }
+
+  /** A pack for one place only. */
+  bring(pack) {
+    if (LATER.has(pack)) return;
+    LATER.add(pack);
+    // before the first sound it simply comes along with the others
+    if (this.ready) void this.load(pack).catch(() => LATER.delete(pack));
   }
 
   /** One pack: its recordings, ready to play. */
@@ -285,32 +295,45 @@ export class Sound {
     this.far = c.createBiquadFilter();
     this.far.type = "lowpass";
     this.far.frequency.value = 16000;
-    this.yard = this.gain(1, this.out);
-    this.far.connect(this.yard);
+    this.far.connect(this.gain(1, this.out));
+    this.yard = this.gain(1, this.far);
     this.under = this.gain(0, this.out);
     this.hum = this.bed("hum", this.under);
     this.deep = this.bed("deep", this.under);
     this.set(this.hum, -36);
     this.set(this.deep, -41);
-    this.wind = this.bed("wind");
-    this.bamboo = this.bed("bamboo");
-    this.birds = this.bed("birds");
-    this.choir = this.bed("crickets");
+    this.wind = this.bed("wind", this.yard);
+    this.bamboo = this.bed("bamboo", this.yard);
+    this.birds = this.bed("birds", this.yard);
+    this.choir = this.bed("crickets", this.yard);
     this.side = c.createStereoPanner();
-    this.side.connect(this.far);
+    this.side.connect(this.yard);
     this.water = this.bed("stream", this.side);
-    if (this.down) this.below(true);
+    // beyond the fence: the wind over a lake, and what sings at sunset
+    this.hill = this.gain(0, this.far);
+    this.breath = this.bed("wind", this.hill);
+    this.dusk = this.bed("crickets", this.hill);
+    this.set(this.dusk, -43);
+    this.roll = this.bed("roll", this.hill);
+    this.place(this.at ?? "garden");
     this.evening(this.eve ?? 0);
   }
 
-  /** Down in the hall: no wind and no birds, a hum, water behind the glass. */
-  below(on) {
-    this.down = on;
-    this.enter(on ? "hall" : "garden");
+  /**
+   * Where he is: in the garden, down in the hall (no wind and no birds, a hum,
+   * water behind the glass), or on a hill beyond the fence.
+   */
+  place(where) {
+    this.at = where;
+    this.enter(where === "hall" ? "hall" : "garden");
     if (!this.ready) return;
     const t = this.c.currentTime;
-    this.yard.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.6 : 0.9);
-    this.under.gain.setTargetAtTime(on ? 1 : 0, t, on ? 1.2 : 0.5);
+    const turn = (g, on, sec) => g.gain.setTargetAtTime(on ? 1 : 0, t, sec);
+    const home = where === "garden";
+    const hall = where === "hall";
+    turn(this.yard, home, home ? 0.9 : 0.6);
+    turn(this.under, hall, hall ? 1.2 : 0.5);
+    turn(this.hill, !home && !hall, home || hall ? 0.5 : 1);
   }
 
   /** How far the evening has come: birds fall silent, crickets begin. */
@@ -822,7 +845,8 @@ export class Sound {
   update({ water, side, bamboo = 20, inside = false, speed }) {
     if (!this.ready || this.c.state === "suspended") return;
     const t = this.c.currentTime;
-    if (this.down) return this.drip(t);
+    if (this.at === "hall") return this.drip(t);
+    if (this.at !== "garden") return this.breeze(t, speed);
     if (inside !== (this.where === "shop"))
       this.enter(inside ? "shop" : "garden");
     const roof = inside ? 6 : 0;
@@ -838,7 +862,7 @@ export class Sound {
     if (t > this.next.bird) {
       // no birds after sunset
       if ((this.eve ?? 0) <= 0.3) {
-        const o = { pan: rnd(0.9, -0.9), air: 1.4, into: this.far };
+        const o = { pan: rnd(0.9, -0.9), air: 1.4, into: this.yard };
         if (rnd() < 0.55)
           this.play("uguisu", { ...o, loud: rnd(-28, -36) - roof });
         else this.play("bird", { ...o, loud: rnd(-36, -43) - roof });
@@ -846,6 +870,24 @@ export class Sound {
       this.next.bird = t + rnd(24, 8);
     }
     if (t > this.next.note) this.next.note = t + this.phrase() + rnd(20, 9);
+  }
+
+  /** Two stand still and wait: a drum, far off, and no music. */
+  suspense(on) {
+    this.tense = on;
+    if (this.ready) this.set(this.roll, on ? -31 : -90, on ? 1.6 : 0.12);
+  }
+
+  // up there the wind comes and goes, and now and then a string is plucked
+  breeze(t, speed) {
+    const blow =
+      0.55 +
+      0.3 * Math.sin(t * 0.19) +
+      0.2 * Math.sin(t * 0.47 + 1) +
+      0.03 * speed;
+    this.set(this.breath, -36 + 10 * blow, 0.6);
+    if (t > this.next.note && !this.tense)
+      this.next.note = t + this.phrase() + rnd(26, 14);
   }
 
   // what one hears down there now and then: a drop, and iron that settles

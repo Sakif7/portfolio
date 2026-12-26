@@ -1,4 +1,4 @@
-// A solid thing that falls, tumbles and comes to rest. It's eight corners that
+// A solid thing that falls, tumbles and comes to rest. It's a few corners that
 // keep their places to each other: each falls on its own, then the whole is
 // fitted back over them.
 import * as THREE from "three";
@@ -8,7 +8,7 @@ const STEP = 1 / 120;
 
 export class Tumble {
   /**
-   * @param half  half its size along its own three axes
+   * @param half  half its size along its own three axes, or its own corners
    * @param at    its middle
    * @param turn  how it's turned
    * @param push  metres a second
@@ -17,15 +17,22 @@ export class Tumble {
   constructor(half, at, turn, push = new V(), spin = new V()) {
     this.at = at.clone();
     this.turn = turn.clone();
-    this.corners = [];
-    for (let i = 0; i < 8; i++)
-      this.corners.push(
-        new V(
-          i & 1 ? half[0] : -half[0],
-          i & 2 ? half[1] : -half[1],
-          i & 4 ? half[2] : -half[2],
-        ),
-      );
+    this.corners = half[0].isVector3 ? half.map((c) => c.clone()) : [];
+    if (this.corners.length) {
+      const mid = new V();
+      for (const c of this.corners) mid.add(c);
+      mid.divideScalar(this.corners.length);
+      for (const c of this.corners) c.sub(mid);
+      this.at.add(mid.applyQuaternion(turn));
+    } else
+      for (let i = 0; i < 8; i++)
+        this.corners.push(
+          new V(
+            i & 1 ? half[0] : -half[0],
+            i & 2 ? half[1] : -half[1],
+            i & 4 ? half[2] : -half[2],
+          ),
+        );
     this.p = this.corners.map((c) =>
       c.clone().applyQuaternion(turn).add(this.at),
     );
@@ -49,7 +56,7 @@ export class Tumble {
     while (this.left >= STEP) {
       this.left -= STEP;
       let moved = 0;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < p.length; i++) {
         const { x, y, z } = p[i];
         p[i].x += (x - o[i].x) * 0.999;
         p[i].y += (y - o[i].y) * 0.999 - 9.8 * STEP * STEP;
@@ -69,8 +76,8 @@ export class Tumble {
         }
       }
       this.fit();
-      for (let i = 0; i < 8; i++) moved += p[i].distanceToSquared(o[i]);
-      this.still = moved < 2e-6 ? this.still + STEP : 0;
+      for (let i = 0; i < p.length; i++) moved += p[i].distanceToSquared(o[i]);
+      this.still = moved < 2.5e-7 * p.length ? this.still + STEP : 0;
     }
   }
 
@@ -80,7 +87,7 @@ export class Tumble {
     const { p, corners, at, turn } = this;
     at.set(0, 0, 0);
     for (const q of p) at.add(q);
-    at.multiplyScalar(1 / 8);
+    at.divideScalar(p.length);
     const w = new V();
     const a = new V();
     const b = new V();
@@ -88,7 +95,7 @@ export class Tumble {
     for (let n = 0; n < 4; n++) {
       w.set(0, 0, 0);
       let k = 1e-9;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < p.length; i++) {
         a.copy(corners[i]).applyQuaternion(turn);
         b.subVectors(p[i], at);
         w.add(c.crossVectors(a, b));
@@ -101,7 +108,7 @@ export class Tumble {
         .premultiply(new Q().setFromAxisAngle(w.multiplyScalar(1 / l), l))
         .normalize();
     }
-    for (let i = 0; i < 8; i++)
+    for (let i = 0; i < p.length; i++)
       p[i].copy(corners[i]).applyQuaternion(turn).add(at);
   }
 }

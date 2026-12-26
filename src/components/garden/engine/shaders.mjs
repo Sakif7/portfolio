@@ -7,12 +7,23 @@
 // World axes: x east, y up, z south. "Blender axes" below: x east, y north,
 // z up, the way the garden was built.
 
-// The sun reaches this point of the air: 0 to 1, from a coarse grid.
+// The sun reaches this point of the air: 0 to 1, from a coarse grid. In another
+// place out of doors (SITE) it stands somewhere else, and what is in its way was
+// drawn once, seen from it.
 const SUN = /* glsl */ `
+#ifdef SITE
+uniform sampler2D sunMap; uniform mat4 sunMat; uniform vec3 sunW;
+#define SUNW sunW
+float sunAt(vec3 w) {
+  vec3 p = (sunMat * vec4(w, 1.)).xyz; if (p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1.) return 1.;
+  return step(p.z, unpackRGBAToDepth(texture2D(sunMap, p.xy)) + .0015);
+}
+#else
 precision highp sampler3D;
 uniform sampler3D vis; uniform vec3 visA, visB;
 const vec3 SUNW = vec3(-.68850, .43837, -.57773);
-float sunAt(vec3 w) { return texture(vis, (vec3(w.x, -w.z, w.y) - visA) / (visB - visA)).r; }`;
+float sunAt(vec3 w) { return texture(vis, (vec3(w.x, -w.z, w.y) - visA) / (visB - visA)).r; }
+#endif`;
 
 // His shadow, soft, and only where the sun would shine.
 // In the hall (HALL) it is the light from the round window that throws it.
@@ -32,6 +43,8 @@ float awake(vec3 w) {
   vec4 at = vec4(2.6, 6.2, 9.8, 12.7), e = smoothstep(at - 1.2, at + 1.2, vec4(along(w)));
   return mix(mix(mix(mix(bays[0], bays[1], e.x), bays[2], e.y), bays[3], e.z), bays[4], e.w);
 }
+#elif defined(SITE)
+float reach(vec3 w) { return sunAt(w + SUNW * .3 + vec3(0., .10, 0.)); }
 #else
 float reach(vec3 w) { return smoothstep(.12, .6, sunAt(w + SUNW * .3)); }
 #endif
@@ -80,14 +93,18 @@ float touch() {
 // fence that the lens has stepped through is not there. The grain changes with
 // every frame, so that the eye sees it as clear glass.
 const LENS = /* glsl */ `
-uniform float grain, gate, close; uniform vec3 chest; uniform vec4 cuts[5];
+uniform float grain, gate, close; uniform vec3 chest; uniform vec4 cuts[6];
 float dots() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))); }
 void lens(float a, float b) { float d = distance(cameraPosition, vW); if (d < b && dots() > smoothstep(a, b, d) + close) discard; }
 void between() {
   if (vW.y < chest.y - .75) return;
   // round the line to his chest, and round the one to his head
   vec3 a = chest - cameraPosition, b = a + vec3(0., .52, 0.), q = vW - cameraPosition; float t = dot(q, a) / dot(a, a), u = dot(q, b) / dot(b, b);
-  float r = min(t < 0. || t > .92 ? 9. : length(q - a * t), u < 0. || u > .92 ? 9. : length(q - b * u)); if (r < .46 && dots() > smoothstep(.16, .46, r) + close) discard;
+  float r = min(t < 0. || t > .92 ? 9. : length(q - a * t), u < 0. || u > .92 ? 9. : length(q - b * u));
+#ifdef SITE
+  r *= .62; // beams of gates are wide
+#endif
+  if (r < .46 && dots() > smoothstep(.16, .46, r) + close) discard;
 }
 // in the grove a cane goes as a whole: only where it stands counts, not how high
 void cane() {
@@ -97,9 +114,10 @@ void cane() {
   if (dots() > k + close) discard;
 }
 void fence() {
-  for (int i = 0; i < 5; i++) if (cuts[i].w > .001 && dots() < cuts[i].w && abs(dot(vW.xz, cuts[i].xy) - cuts[i].z) < .3) discard;
+  for (int i = 0; i < 6; i++) if (cuts[i].w > .001 && dots() < cuts[i].w && abs(dot(vW.xz, cuts[i].xy) - cuts[i].z) < .3) discard;
 }
-void gateway() { if (dots() < cuts[0].w && abs(vW.x - 8.45) < 2.6 && abs(vW.z - 12.4) < 1.5) discard; }`;
+void gateway() { if (dots() < cuts[0].w && abs(vW.x - 8.45) < 2.6 && abs(vW.z - 12.4) < 1.5) discard; }
+void hillgate() { if (dots() < cuts[5].w && abs(vW.x + 8.72) < 1.6 && abs(vW.z + 12.6) < .95) discard; }`;
 
 const NOISE = /* glsl */ `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -134,8 +152,14 @@ vec3 white(vec3 w, vec3 n) { return mix(vec3(.30, .36, .47) * (.72 + .28 * n.y) 
 // Shine and grain, for everything solid.
 const SURFACE = /* glsl */ `
 uniform sampler2D det, envm; uniform vec4 kA[10], kB[10]; uniform float time, envK;
+#ifdef SITE
+uniform vec3 sunTone;
+#endif
 centroid varying vec3 vN, vG; flat varying float vK;
-#ifndef HALL
+#if !defined(HALL) && !defined(SITE)
+#define WEATHER
+#endif
+#ifdef WEATHER
 ${OPEN}
 #endif
 vec2 dirUv(vec3 d) { return vec2(atan(d.z, d.x) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
@@ -151,7 +175,7 @@ vec3 surface(vec3 c) {
     c *= 1. + (v - .5) * 2. * a.y * smoothstep(16., 7., far);
   }
   float gl = b.x, rough = b.y;
-#ifndef HALL
+#ifdef WEATHER
   float sky = wet + snow > .002 ? skyward(vW) : 0.;
   if (wet > .002) { // rain darkens it, and whatever lies flat begins to mirror
     float w = wet * sky, up = smoothstep(.15, .95, n.y); c *= 1. - .40 * w; gl = mix(gl, 1.15, w * (.25 + .75 * up)); rough = mix(rough, .17, w * up);
@@ -162,10 +186,15 @@ vec3 surface(vec3 c) {
     float open = smoothstep(.004, .10, lum);
     vec3 s = textureLod(envm, dirUv(r), rough * 7.).rgb * envK * (.030 + .97 * f) * open;
     float p = 2. / (rough * rough * rough * rough) - 2., h = pow(max(dot(normalize(E + SUNW), n), 0.), p);
-    s += vec3(1., .72, .42) * h * (p + 8.) * .0042 * sunAt(vW + SUNW * .2) * step(0., dot(n, SUNW)) * (1. - eve);
+#ifdef SITE
+    vec3 warm = sunTone;
+#else
+    const vec3 warm = vec3(1., .72, .42);
+#endif
+    s += warm * h * (p + 8.) * .0042 * sunAt(vW + SUNW * .2) * step(0., dot(n, SUNW)) * (1. - eve);
     c += s * gl;
   }
-#ifndef HALL
+#ifdef WEATHER
   if (snow > .002) { // it lies first where it's flat, in patches, and at last everywhere
     float p = texture2D(det, vW.xz * .13).g * .6 + texture2D(det, vW.xz * .41).r * .4, k = smoothstep(.30, .62, snow * 1.25 - (1. - smoothstep(.15, .85, n.y)) * .85 - (p - .5) * .8) * sky;
     c = mix(c, white(vW, n), k * .94);
@@ -198,7 +227,7 @@ uniform sampler2D map, eveMap; uniform float M, eveM, clip, low, ember; centroid
 ${SHADE} ${TOUCH} ${SURFACE} ${LENS}
 #ifdef HALL
 uniform vec4 away; uniform vec3 board;
-#else
+#elif defined(WEATHER)
 ${EMBER}
 uniform mat4 gone; // a box out of which something was taken, such as the hammer from the anvil
 uniform vec4 hearth; uniform vec2 hearthTo; // the bed of embers: its middle, how hard it is blown at, and which way it lies
@@ -211,18 +240,18 @@ vec3 embers(vec3 c) {
 }
 #endif
 void main() {
-  if (clip > .5) { if (vW.y < low) discard; } else { lens(.2, .7); if (gate > -.5) between(); if (gate > .5) gateway(); }
+  if (clip > .5) { if (vW.y < low) discard; } else { lens(.2, .7); if (gate > -.5) between(); if (gate > 1.5) hillgate(); else if (gate > .5) gateway(); }
 #ifdef HALL
   // the wall the lens looks through, and the board on it
   float left = dot(vW.xz, away.xy); if ((vW.y > away.w && left < away.z) || (left < board.x && vW.y > board.y && vW.y < board.z)) discard;
-#else
+#elif defined(WEATHER)
   vec3 box = abs((gone * vec4(vW, 1.)).xyz); if (max(box.x, max(box.y, box.z)) < 1.) discard;
 #endif
   vec3 c = pow(texture2D(map, vUv).rgb, vec3(2.6)) * M;
 #ifdef HALL
   // what burns by itself is there before the lamps are
   c *= max(awake(vW), ember * smoothstep(1.2, 2.6, max(c.r, c.b)));
-#else
+#elif defined(WEATHER)
   if (eve > .001) c *= mix(vec3(1.), pow(texture2D(eveMap, vUv).rgb, vec3(2.6)) * eveM, eve);
   if (abs(vW.y - hearth.y) < .4) c = embers(c);
 #endif
@@ -234,7 +263,12 @@ export const cornerV = `${SOLID_V} attribute vec4 color, color2; uniform float e
 void main() { vC = mix(pow(color.rgb, vec3(2.6)), pow(color2.rgb, vec3(2.6)), eve) * 5.; ${SOLID_MAIN} }`;
 export const cornerF = /* glsl */ `
 uniform float clip, low; centroid varying vec3 vC; ${SHADE} ${SURFACE} ${LENS}
-void main() { if (clip > .5) { if (vW.y < low) discard; } else { lens(.2, .7); between(); cane(); fence(); } gl_FragColor = vec4(inShade(clip > .5 ? vC : surface(vC)), 1.); }`;
+void main() { if (clip > .5) { if (vW.y < low) discard; } else {
+  lens(.2, .7); between();
+#ifdef WEATHER
+  cane(); fence();
+#endif
+  } gl_FragColor = vec4(inShade(clip > .5 ? vC : surface(vC)), 1.); }`;
 
 /** Things that move: lit from the light measured where they are. */
 const LIVE_LIGHT = /* glsl */ `
@@ -297,7 +331,14 @@ void main() {
 /** Petals in the air: they fall, drift and start again around the camera. */
 export const airV = /* glsl */ `
 attribute vec4 iA, iB; uniform float time, eve; uniform vec3 him; uniform mat4 shMat;
-varying vec3 vL, vW; varying float vR; centroid varying float vH; varying vec4 vSh; ${SUN} ${EUL}
+varying vec3 vL, vW; varying float vR; centroid varying float vH; varying vec4 vSh;
+#include <packing>
+${SUN} ${EUL}
+#ifdef SITE
+uniform vec3 airA, airB;
+#else
+const vec3 airA = vec3(.30, .32, .38), airB = vec3(2.1, 1.5, .95);
+#endif
 void main() {
   float s = fract(iB.w * 13.7); vec3 size = vec3(18., 18., 6.4);
   vec3 b = iA.xyz * vec3(1.31, 1.17, 1.) + vec3(time * (.16 + .2 * s), .35 * sin(time * .7 + iA.x * 2.) - time * .09, -time * (.22 + .22 * s));
@@ -305,7 +346,7 @@ void main() {
   vec3 e = abs(b - him - vec3(0., 0., 2.4)) / (size * .5); float k = (1. - smoothstep(.82, 1., max(e.x, e.y))) * smoothstep(-.1, .25, b.z) * (1. - smoothstep(.8, 1., e.z));
   k *= smoothstep(.55, 1.5, distance(cameraPosition, (modelMatrix * vec4(b, 1.)).xyz)); // none right at the lens
   vec3 p = eul(iB.xyz + time * vec3(1.7, 1.3, .9) * (.4 + s)) * (position * iA.w * 1.15 * k) + b;
-  vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vL = mix(vec3(.30, .32, .38) + vec3(2.1, 1.5, .95) * sunAt(vW), vec3(.115, .095, .15), eve);
+  vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vL = mix(airA + airB * sunAt(vW), vec3(.115, .095, .15), eve);
   vR = fract(iB.w); vH = uv.y; vSh = shMat * w; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
@@ -413,6 +454,17 @@ void main() {
   gl_FragColor = vec4(col, 1.);
 }`;
 
+/** All that is too far off to walk to, in another place: `view` says how far down and up the picture goes, `from` where it was taken and how far off things stand in it. */
+export const farF = /* glsl */ `
+uniform sampler2D map; uniform float M, time; uniform vec2 view; uniform vec4 from; varying vec3 vD;
+void main() {
+  vec3 d = normalize(vD); vec2 o = cameraPosition.xz - from.xz; float a = max(dot(d.xz, d.xz), 1e-5), b = dot(o, d.xz), c = dot(o, o) - from.w * from.w;
+  float t = min((-b + sqrt(max(b * b - a * c, 0.))) / a, 900.); vec3 x = vec3(o.x + d.x * t, d.y * t + (cameraPosition.y - from.y) * .3, o.y + d.z * t); x = normalize(x);
+  vec2 u = vec2(atan(x.x, -x.z) / 6.2831853 + .5, (degrees(asin(clamp(x.y, -1., 1.))) - view.x) / (view.y - view.x));
+  vec3 c0 = pow(textureLod(map, vec2(u.x, clamp(u.y, .004, .996)), 0.).rgb, vec3(2.6)) * M;
+  gl_FragColor = vec4(c0, 1.);
+}`;
+
 export const smokeV = `attribute float seed; uniform vec3 org; uniform float time; varying vec2 vP; varying float vA; void main() { float l = fract(seed + time * .04), s = .16 + l * .85; vec3 c = org + vec3(l * 1.5 + .18 * sin(l * 7. + seed * 20.), .1 * sin(l * 5. + seed * 9.), l * 2.7); vec4 v = viewMatrix * modelMatrix * vec4(c, 1.); v.xy += position.xy * s; vP = position.xy; vA = smoothstep(0., .15, l) * pow(1. - l, 1.4); gl_Position = projectionMatrix * v; }`;
 export const smokeF = `uniform float eve; varying vec2 vP; varying float vA; void main() { float r = dot(vP, vP); gl_FragColor = vec4(mix(vec3(.62, .55, .47), vec3(.17, .13, .15), eve), max(0., 1. - r) * max(0., 1. - r) * .085 * vA); }`;
 
@@ -438,6 +490,22 @@ void main() {
     vec3 q = abs(p - vec3(-1.6, .4, 2.6)) - vec3(7.0, 5.4, 2.6); float box = 1. - smoothstep(-1.4, .6, max(q.x, max(q.y, q.z)));
     float s0 = p.z < 15. ? .008 * more : 0., s1 = .016 * box * more, s = s0 + s1 + 1e-6;
     vec3 l = sun * (1. - eve) * v * (s0 * p0 * vec3(1., .97, .93) + s1 * p1 * vec3(1., .95, .88)) + mix(amb, vec3(.075, .052, .095), eve) * s; float e = exp(-s * dt); S += T * l * (1. - e) / s; T *= e;
+  }
+  gl_FragColor = vec4(S, T);
+}`;
+/** The air of another place out of doors: haze that the low sun lights, with the shadows of trees and gates in it. */
+export const siteFogF = /* glsl */ `
+#include <packing>
+#define SITE
+${SUN}
+uniform sampler2D tD; uniform mat4 inv; uniform vec3 cam, amb, sun; uniform float frame, more, thick, low, deep; varying vec2 vUv;
+float hg(float c, float g) { return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
+void main() {
+  float z = texture2D(tD, vUv).x; vec4 h = inv * vec4(vec3(vUv, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - cam; float L = min(length(r), 42.); r = normalize(r);
+  float ct = dot(r, sunW), p = hg(ct, .74) * .8 + hg(ct, .25) * .2, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * frame, vec2(.06711056, .00583715)))), dt = L / 24., T = 1.; vec3 S = vec3(0.);
+  for (int i = 0; i < 24; i++) {
+    vec3 q = cam + r * (float(i) + j) * dt; float s = thick * more * (1. + deep * smoothstep(low + 8., low, q.y)) + 1e-6;
+    vec3 l = (sun * sunAt(q) * p + amb) * s; float e = exp(-s * dt); S += T * l * (1. - e) / s; T *= e;
   }
   gl_FragColor = vec4(S, T);
 }`;
@@ -613,6 +681,46 @@ void main() {
   vec3 c = vC * lit(n) * gain * (1. - .7 * metal) + s * mix(vec3(.045 + .5 * f), vC * 1.7 + .5 * f, metal);
   c += lit(vec3(0., 1., 0.)) * pow(1. - max(dot(n, E), 0.), 3.) * (.03 + .35 * vC); // its edges stand out from the dark
   gl_FragColor = vec4(inShade(c), 1.);
+}`;
+/** The same machines grown tall, on the terrace. `cut` is the plane one sword went through: what is on `side` of it is drawn, moved by `slide`, and glows where it was cut. */
+export const foeV = /* glsl */ `
+attribute vec4 color; uniform mat4 shMat, slide; centroid varying vec3 vC, vN; varying vec3 vW, vP; varying vec4 vSh; flat varying float vK;
+void main() { vC = pow(color.rgb, vec3(2.6)); vK = color.a; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; w = slide * w; vW = w.xyz; vSh = shMat * w; vN = mat3(slide) * mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const foeF = /* glsl */ `
+uniform float gain, power, envK, side, heat, hurt; uniform vec4 cut; uniform sampler2D envm; centroid varying vec3 vC, vN; varying vec3 vP; flat varying float vK; ${SHADE} ${LIVE_LIGHT} ${EMBER}
+void main() {
+  float h = side == 0. ? 1. : (dot(vP, cut.xyz) - cut.w) * side; if (h < 0.) discard;
+  if (side != 0. && !gl_FrontFacing) { gl_FragColor = vec4(hot(.18 + .9 * heat) + vec3(.012, .010, .010), 1.); return; } // what is inside, still hot
+  vec3 n = normalize(vN), E = normalize(cameraPosition - vW); if (dot(n, E) < 0.) n = -n;
+  if (vK > .9) { gl_FragColor = vec4(vC * (.05 + 3.4 * power), 1.); return; }
+  float metal = vK * 2., f = pow(1. - max(dot(n, E), 0.), 5.);
+  vec3 r = reflect(-E, n); vec2 q = vec2(atan(r.z, r.x) * .15915494 + .5, asin(clamp(r.y, -1., 1.)) * .31830989 + .5);
+  vec3 s = textureLod(envm, q, mix(4., 2.5, metal)).rgb * envK;
+  vec3 c = vC * lit(n) * gain * (1. - .7 * metal) + s * mix(vec3(.045 + .5 * f), vC * 1.7 + .5 * f, metal);
+  c += sunC * sunK * pow(max(dot(normalize(E + SUNW), n), 0.), mix(24., 60., metal)) * mix(.05, .35, metal);
+  c += lit(vec3(0., 1., 0.)) * pow(1. - max(dot(n, E), 0.), 3.) * (.05 + .4 * vC); // its edges stand out from the dark
+  c = inShade(c);
+  if (side != 0.) c += hot(.2 + .8 * heat) * smoothstep(.035, .0, h);
+  gl_FragColor = vec4(c + vec3(1.2, .30, .06) * hurt * (.03 + .8 * f), 1.);
+}`;
+/** Name plates on the dojo's wall: pale wood, a name painted along it, a hole for the nail. */
+export const plateV = /* glsl */ `
+attribute vec4 iA; attribute vec2 iB; uniform mat4 shMat; varying vec3 vN, vW, vP; varying vec4 vSh; varying vec2 vB;
+void main() {
+  float c = cos(iA.w), s = sin(iA.w); mat2 r = mat2(c, s, -s, c); vec3 p = position; p.xy = r * p.xy; vN = normal; vN.xy = r * vN.xy; vP = position; vB = iB;
+  vec4 w = vec4(p + iA.xyz, 1.); vW = w.xyz; vSh = shMat * w; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+export const plateF = /* glsl */ `
+uniform float gain; uniform sampler2D map; varying vec3 vN, vP; varying vec2 vB; ${SHADE} ${LIVE_LIGHT} ${NOISE}
+void main() {
+  vec3 n = normalize(vN); float g = vn(vec2(vP.x * 210. + vB.y * 90., vP.y * 7.)) * .65 + vn(vec2(vP.x * 620., vP.y * 26. + vB.y * 40.)) * .35;
+  vec3 c = mix(vec3(.40, .24, .115), vec3(.66, .46, .25), g * .7 + vB.y * .3);
+  vec2 q = vec2((.018 - vP.y) / .268, vP.x / .170 + .5); // the name runs down, its top to the right
+  float ink = 0.;
+  if (n.z > .5 && q.x > .10 && q.x < .985) { float k = floor(vB.x + .5); vec2 u = vec2((q.x - .10) / .885, q.y); ink = texture2D(map, vec2((mod(k, 2.) + clamp(u.x, .01, .99)) * .5, 1. - (floor(k * .5) + 1. - clamp(u.y, .02, .98)) / 8.)).r; ink *= .80 + .20 * smoothstep(.2, .5, g); }
+  c = mix(c, vec3(.010, .008, .008), ink * .96); c *= 1. - .85 * smoothstep(.0062, .0046, length(vP.xy));
+  float e = max(abs(vP.x) / .083, abs(vP.y + .114) / .136); c *= 1. - .30 * smoothstep(.94, 1., e);
+  gl_FragColor = vec4(inShade(c * lit(n) * gain), 1.);
 }`;
 export const ghostF = /* glsl */ `
 uniform float k, time; uniform vec3 tone; centroid varying vec3 vC, vN; varying vec3 vW; flat varying float vK;

@@ -27,7 +27,10 @@ export class Mover {
     this.leap = false;
     /** On a lift, or on a seat: how high its floor is. Null anywhere else. */
     this.lift = null;
-    /** A cut's target: he turns to it and closes the distance. { x, z, after } */
+    /**
+     * A cut's target: he turns to it and closes the distance, up to `reach`.
+     * { x, z, after, reach }
+     */
     this.aim = null;
     this.under = (x, z) => {
       const c = Math.cos(this.yaw);
@@ -156,7 +159,7 @@ export class Mover {
     const diff = wrap(Math.atan2(dx, dz) - this.yaw);
     this.yaw += clamp(diff * (1 - Math.exp(-dt * 17)), -16 * dt, 16 * dt);
     this.step = 0;
-    const gap = Math.hypot(dx, dz) - 1.02;
+    const gap = Math.hypot(dx, dz) - (a.reach ?? 1.02);
     return cutting || act.name === "draw"
       ? clamp(gap, -0.3, 1.4) *
           (1 - Math.exp(-dt * 9)) *

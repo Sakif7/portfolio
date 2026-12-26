@@ -49,7 +49,7 @@ src/
   styles/             globals.css (tokens), site.css (the 2D site)
   env.ts              Validated environment variables
 public/images/site/   The front's pictures, day and night
-public/garden/        The garden's shapes and baked light; evening/ and hall/ are fetched late
+public/garden/        The garden's shapes and baked light; evening/, hall/ and dojo/ are fetched late
 backup/               His earlier models: old moves, and before he was refined
 ```
 
@@ -76,6 +76,8 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
   - Hall, computer: programs for the garden in plain sentences ("When he jumps, it snows."). `wishes.ts` has the words, `engine/wishes.mjs` makes them come true.
   - Hall, two arcade machines: `carts.mjs` holds their games, drawn pixel by pixel.
 - **The hall** lies under the workshop and has a light, a floor and a camera of its own (`engine/hall.mjs`). It's fetched when he comes near the lift (`engine/lift.mjs`). Down there the page changes from cream and amber to ice and red.
+- **Places beyond the fence** are fetched when he comes near the way there, one at a time (`BEYOND` and `WAYS` in `game.mjs`). `engine/site.mjs` is what they have in common: their own shapes, light, sun, sky, plants and map; the garden and they share `engine/land.mjs`.
+  - The dojo on the hill (`engine/dojo.mjs`), behind the little gate in the north-west: steps under red gates, and a terrace where the sun is just going down. There he fights the machines he has built, the newest first, then some that were always there (`engine/games/duel.mjs`). Hold and let go in time, stop blow after blow, get out of the way of what shines red, cut when it has lost its balance; the last cut decides. `foe.mjs` is what a machine can do, `puppet.mjs` how it stands and walks. The names of those he has beaten hang on the wall (`plates.mjs`), in Bangla, drawn with Galada (SIL Open Font License).
 - **Less motion**: whoever asks their computer for it gets cuts instead of camera flights, and nothing sways or shakes.
 - **What a visitor found** stays in their browser (`memory.ts`). To start over: `localStorage.removeItem("sakif-garden")`.
 
@@ -98,8 +100,8 @@ Everything one hears was recorded or composed by somebody, and is cut and packed
 
 - **Kenney**: Impact Sounds, RPG Audio, Sci-fi Sounds (steps, cloth, books, blades)
 - **rubberduck** on OpenGameArt: 100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, 80 CC0 RPG SFX, 40 CC0 water SFX, 25 CC0 bang and firework SFX, 25 CC0 mud SFX, 30 CC0 SFX loops
-- **Ben Burnes** (abstractionmusic.com): cutters, plastic lids, cubes, knives, keyboards, toolbox, fans, books, swishes; also the hiss of the quenched steel from the MM Retro Arcade Sounds Pack
-- **Versilian Studios** (VCSL, Sam Gossner): the strings of the koto (a đàn tranh), anvil, gongs, bells, claves, slit drum, woodblock, ratchet
+- **Ben Burnes** (abstractionmusic.com): cutters, plastic lids, cubes, knives, keyboards, toolbox, fans, books, swishes, blades out of their sheaths; also the hiss of the quenched steel from the MM Retro Arcade Sounds Pack
+- **Versilian Studios** (VCSL, Sam Gossner): the strings of the koto (a đàn tranh), anvil, gongs, bells, bass drum, claves, slit drum, woodblock, ratchet
 - **Freesound**: bush warbler in Yokohama (warukunai), forest birds at Fujinomiya (florianreichelt), bamboo at Yukinoura (RutgerMuller), crickets (ES335-001), a pond from below (odilonmarcenaro), birds (kvgarlic), stream (gluckose), wind (felix.blume)
 - **OpenGameArt**: fire (PagDev), rain (Ylmir), storm (Luke.RUSTLTD), grass (Fantozzi)
 - **Juhani Junkala**: "Level 1" and "Stage Select" on the two arcade machines, and the noises of their games (512 Sound Effects)

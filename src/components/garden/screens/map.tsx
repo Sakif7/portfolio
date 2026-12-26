@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 
-import type { Place } from "../engine/game.mjs";
+import type { Place, Way } from "../engine/game.mjs";
 import css from "../garden.module.css";
 import type { PlaceId } from "../types";
 import { Close, Stamp } from "./parts";
@@ -18,12 +18,14 @@ const top = (y: number) => `${((NORTH - y) / HIGH) * 100}%`;
 /** The garden from above. Picking a place brings him there. */
 export function PlanOfGarden({
   places,
+  ways,
   stamps,
   him,
   onGo,
   onClose,
 }: {
   places: Place[];
+  ways: (Way & { name: string })[];
   stamps: PlaceId[];
   him: { x: number; y: number; deg: number };
   onGo: (id: string) => void;
@@ -33,9 +35,9 @@ export function PlanOfGarden({
   const [on, setOn] = useState<string | null>(null);
   useEffect(() => panel.current?.focus(), []);
 
-  const share = (id: string) => ({
+  const share = (id: string, there = false) => ({
     "data-on": on === id ? "" : undefined,
-    "data-missing": stamps.includes(id as PlaceId) ? undefined : "",
+    "data-missing": there || stamps.includes(id as PlaceId) ? undefined : "",
     onClick: () => onGo(id),
     onPointerEnter: () => setOn(id),
     onPointerLeave: () => setOn(null),
@@ -72,6 +74,19 @@ export function PlanOfGarden({
               <Stamp id={place.id} />
             </button>
           ))}
+          {ways.map((way) => (
+            <button
+              key={way.id}
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              className={`${css.spot} ${css.way}`}
+              style={{ left: left(way.stand[0]), top: top(way.stand[1]) }}
+              {...share(way.id, true)}
+            >
+              <Torii />
+            </button>
+          ))}
           <svg
             aria-hidden
             viewBox="-12 -12 24 24"
@@ -93,8 +108,28 @@ export function PlanOfGarden({
               </button>
             </li>
           ))}
+          <li className={css.beyond}>Beyond the fence</li>
+          {ways.map((way) => (
+            <li key={way.id}>
+              <button type="button" {...share(way.id, true)}>
+                {way.name}
+              </button>
+            </li>
+          ))}
         </ul>
       </div>
     </div>
+  );
+}
+
+/** A gate, for the ways that lead out of the garden. */
+function Torii() {
+  return (
+    <svg aria-hidden viewBox="0 0 40 40">
+      <path
+        d="M3 8q17 5 34 0l-1.2 5.6q-15.8 3-31.6 0zM6.5 19h27v3.400h-27zM10 14h3.800v22H10zM26.200 14H30v22h-3.800zM18.600 14h2.800v6h-2.800z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }

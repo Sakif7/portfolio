@@ -28,6 +28,7 @@ const GAITS = [
 // Moves that play through once. bite: when the edge cuts. chain: from when the
 // next cut may follow. free: from when he may walk off. swap: when the sword
 // changes between scabbard and hand. fade: how long he takes to get into it.
+// back: it takes him backwards.
 const ONCE = {
   draw: { swap: 0.19, free: 0.72, fade: 0.16 },
   sheathe: { swap: 1.955, free: 2.3, fade: 0.3 },
@@ -562,7 +563,8 @@ export class Walker {
       this.want = this.then = null;
       this.begin(null, a.name === "jump" ? 0.16 : speed > 0.05 ? 0.28 : 0.4);
     }
-    return Math.max(0, step);
+    // some moves go back; k: only a part of the way
+    return (o.back ? step : Math.max(0, step)) * (a.k ?? 1);
   }
 
   // draw or put away with the arms while the legs walk on

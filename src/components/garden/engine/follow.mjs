@@ -15,6 +15,7 @@ export const FENCE = [
   ...[
     [-5.45, 13.2, 2.65, 10.9],
     [2.65, 10.9, 13.6, 9.75],
+    [-12.6, 12.9, -5.45, 13.2], // the side with the way to the dojo
   ].map(([x0, y0, x1, y1]) => {
     const l = Math.hypot(x1 - x0, y1 - y0);
     const nx = (y0 - y1) / l;

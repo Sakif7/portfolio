@@ -1,6 +1,6 @@
 // A model kit as numbers: what the card needs to draw each of its parts. This
 // is the slow half, so a worker does it.
-import { mech } from "./mech.mjs";
+import { limbs, mech } from "./mech.mjs";
 
 const byte = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
 
@@ -8,14 +8,18 @@ const byte = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
  * The machine of a number: its name and its parts, each with where its corners
  * are (p), which way they look (n) and their colour (c: the eye's scale, and
  * how much of it is metal in the lower half of the last one; 255 glows).
+ * moving: in the pieces it moves with, each with its joint at 0.
  */
-export function lay(seed) {
-  const { name, meaning, code, coat, parts } = mech(seed);
+export function lay(seed, moving = false) {
+  const { name, meaning, code, coat, pick, parts } = (moving ? limbs : mech)(
+    seed,
+  );
   return {
     seed,
     name,
     meaning,
     code,
+    pick,
     glows: coat.g.slice(0, 3),
     parts: parts.map(({ id, twin, at, quat, list }) => {
       const p = new Float32Array(list.length * 9);

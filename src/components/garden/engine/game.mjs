@@ -22,6 +22,7 @@ import { PLACE, PLACES, START, Ways, heading } from "./places.mjs";
 import { Props } from "./props.mjs";
 import { Sound } from "./sound.mjs";
 import { DAB, DOWN, Stamping } from "./stamping.mjs";
+import { loadSite } from "./site.mjs";
 import { Rack, Shelf, things } from "./things.mjs";
 import { Wishes } from "./wishes.mjs";
 import { World } from "./world.mjs";
@@ -49,7 +50,12 @@ const GAMES = {
   code: () => import("./games/code.mjs"),
   "run-game": () => import("./games/arcade.mjs"),
   "pond-game": () => import("./games/arcade.mjs"),
+  duel: () => import("./games/duel.mjs"),
 };
+/** Places beyond the fence. Each is fetched when he comes near the way there. */
+const BEYOND = { dojo: () => import("./dojo.mjs") };
+/** Where the ways there begin in the garden: x, y, and which way he goes. */
+const WAYS = { dojo: [-8.72, 12.2, 0] };
 /** The opening picture: from the lawn, over the pond, to the house. */
 const TITLE = { from: at(-0.9, -11.8, 1.5), to: at(0.6, 4.6, 3.2), fov: 44 };
 
@@ -78,6 +84,7 @@ function picture(url) {
  * @param o.resume    { x, y, deg }: where he was when the visitor left
  * @param o.evening   opens in the evening
  * @param o.kits      the numbers of the model kits he has built, oldest first
+ * @param o.duels     the numbers of the machines he has beaten in the dojo
  * @param o.blades    the numbers of the blades he has forged, oldest first
  * @param o.pots      the pots he has made, oldest first: { r, h, g }
  * @param o.wishes    the program for the garden: [[when, then], ...]
@@ -159,7 +166,7 @@ export async function startGame(canvas, o) {
     all: 0,
     seq: null,
     still: 0,
-    /** Where he is: in the garden, or in the hall under the workshop. */
+    /** Where he is: in the garden, in the hall under the workshop, or beyond the fence. */
     where: "garden",
   };
 
@@ -323,6 +330,16 @@ export async function startGame(canvas, o) {
   spots.push(...toys);
   const lift = new Lift(world, light, sound, meta.places.shop);
   const cage = lift.shop.place(0, 0, 0);
+  for (const [name, [x, y, deg]] of Object.entries(WAYS)) {
+    const h = ground.height(x, -y);
+    spots.push({
+      id: `way-${name}`,
+      at: at(x, y + 0.5, h + 1.1),
+      top: at(x, y + 0.35, h + 1.95),
+      reach: 1.35,
+      goal: [x, y, heading(deg)],
+    });
+  }
   spots.push({
     id: "lift",
     at: cage.clone().add(new V(0, 1.1, 0)),
@@ -347,7 +364,8 @@ export async function startGame(canvas, o) {
     const p = mover.p;
     let best = null;
     let score = Infinity;
-    const idle = !state.seq && !errand.on && !prayer.on && !walker.airborne;
+    const idle =
+      !state.seq && !state.trip && !errand.on && !prayer.on && !walker.airborne;
     if (state.mode === "play" && idle)
       for (const s of spots) {
         if ((s.where ?? "garden") !== state.where) continue;
@@ -404,7 +422,7 @@ export async function startGame(canvas, o) {
     const p = id ? PLACE[id] : goal();
     // no need to be led to where he already stands, and no wind underground
     if (state.where !== "garden") {
-      if (id) tell("wind", "up");
+      if (id) tell("wind", state.where === "hall" ? "up" : "back");
       return false;
     }
     if (!p || props.gust || p.id === state.near) return false;
@@ -651,6 +669,12 @@ export async function startGame(canvas, o) {
       ride();
       return true;
     }
+    if (id.startsWith("way-")) {
+      const [x, y, yaw] = spots.find((s) => s.id === id).goal;
+      props.calm();
+      errand.start(x, -y, yaw, () => travel(id.slice(4)));
+      return true;
+    }
     if (GAMES[id]) {
       void play(id);
       return true;
@@ -681,8 +705,13 @@ export async function startGame(canvas, o) {
 
   /** Brings him to a place, through black. */
   function go(id) {
+    if (state.jump) return;
+    if (BEYOND[id]) {
+      setMode("play");
+      return travel(id);
+    }
     const p = PLACE[id];
-    if (!p || state.jump) return;
+    if (!p) return;
     state.jump = { p, t: 0 };
     state.dimTo = 0;
   }
@@ -726,10 +755,16 @@ export async function startGame(canvas, o) {
 
   // ---- the games
   const games = {};
+  const built = [...(o.kits ?? [])];
+  const duels = [...(o.duels ?? [])];
   const tools = {
     world,
     get light() {
-      return state.where === "hall" ? under.hall.light : light;
+      return here()?.light ?? light;
+    },
+    /** The place beyond the garden he is in, or null. */
+    get place() {
+      return here();
     },
     /** What is only there underground. */
     get hall() {
@@ -738,7 +773,17 @@ export async function startGame(canvas, o) {
     get kits() {
       return under.kits;
     },
-    shelve: (seed) => under.cabinet.add(seed),
+    shelve(seed) {
+      under.cabinet.add(seed);
+      built.push(seed);
+    },
+    /** The machines he has built, and those he has beaten; one more of these. */
+    built,
+    duels,
+    beat(seed) {
+      if (!duels.includes(seed)) duels.push(seed);
+      here()?.hang?.(seed);
+    },
     enter: (where) => enter(where),
     wishes,
     title: TITLE,
@@ -876,46 +921,149 @@ export async function startGame(canvas, o) {
     });
     return under.loading;
   }
-  /** From the garden into the hall, or back. Nobody sees it: it is dark then. */
+  // ---- places beyond the fence
+  const beyond = {};
+  /** Where he is, unless that's the garden. */
+  const here = () =>
+    state.where === "garden"
+      ? null
+      : state.where === "hall"
+        ? under.hall
+        : beyond[state.where].site;
+  /** Fetches a place beyond the fence, once, and hands it to the card bit by bit. */
+  function reach(name) {
+    const b = (beyond[name] ??= {});
+    b.loading ??= (async () => {
+      // one of them at a time: each fills a good part of a small card
+      for (const other of Object.keys(beyond))
+        if (other !== name && other !== state.where) forget(other);
+      const { default: Place } = await BEYOND[name]();
+      const data = await loadSite({
+        base: o.base ?? "/garden/",
+        name,
+        signal: off.signal,
+        half: weak,
+        aniso,
+        get: o.get,
+      });
+      for (const t of Object.values(data.pictures)) {
+        R.initTexture(t);
+        if (!o.manual) await new Promise((done) => setTimeout(done, 50));
+        off.signal.throwIfAborted();
+      }
+      const site = new Place(
+        R,
+        world,
+        data,
+        shine(R, data.numbers.env),
+        light,
+        tools,
+      );
+      b.spots = site.spots();
+      spots.push(...b.spots);
+      // its shaders are made ready while he still walks about in the garden
+      site.show(true);
+      if (!o.manual) await R.compileAsync(site.group, camera, world.scene);
+      site.show(false);
+      b.site = site;
+    })();
+    b.loading.catch(() => {
+      if (!off.signal.aborted) b.loading = null; // then once more next time
+    });
+    return b.loading;
+  }
+  function forget(name) {
+    const { site, spots: own } = beyond[name];
+    if (!site) return;
+    for (const s of own) spots.splice(spots.indexOf(s), 1);
+    for (const id of Object.keys(games))
+      if (games[id].at === name) {
+        games[id].dispose();
+        delete games[id];
+      }
+    site.dispose();
+    delete beyond[name];
+  }
+  /** To a place beyond the fence, or back into the garden: through black. */
+  function travel(to) {
+    if (state.trip || state.game || state.veil) return;
+    const trip = { to, from: state.where, ready: to === "garden", t: 0 };
+    state.trip = trip;
+    state.dimTo = 0;
+    tell("travel", { to, wait: false });
+    if (!trip.ready)
+      reach(to).then(
+        () => (trip.ready = true),
+        () => (trip.failed = true),
+      );
+  }
+  function pass(dt) {
+    const { trip } = state;
+    if (!trip) return;
+    trip.t += dt;
+    if (trip.t > 1.2 && !trip.ready && !trip.told) {
+      trip.told = true;
+      tell("travel", { to: trip.to, wait: true });
+    }
+    if (state.dim > 0.02 || (!trip.ready && !trip.failed)) return;
+    state.trip = null;
+    state.dimTo = 1;
+    if (!trip.failed) {
+      const back = here()?.back;
+      enter(trip.to);
+      const [x, y, deg] = here()?.arrive ?? back;
+      mover.place(x, -y, heading(deg));
+      follow.snap(mover);
+      from.t = from.sec;
+    }
+    tell("travel", null);
+    tell("arrived", trip.failed ? null : trip.to);
+  }
+  /** From one place into another. Nobody sees it: it is dark then. */
   function enter(where) {
     if (where === state.where) return;
-    const { hall } = under;
-    const down = where === "hall";
+    // from one place beyond to the next the way leads through the garden
+    if (where !== "garden" && state.where !== "garden") enter("garden");
+    const was = here();
     state.where = where;
-    lift.now = down ? "hall" : "shop";
-    if (down) {
+    const place = here();
+    lift.now = where === "hall" ? "hall" : "shop";
+    if (place) {
       state.away = world.scene.children.filter(
-        (c) => c.visible && c !== hero && c !== hall.group && !c.isLight,
+        (c) => c.visible && c !== hero && c !== place.group && !c.isLight,
       );
       for (const c of state.away) c.visible = false;
       props.calm();
     } else for (const c of state.away) c.visible = true;
-    hall.show(down);
-    ground.enter(down ? hall.ground : yard);
-    film.hall = down ? hall : null;
-    const m = down ? hall.mirror : mirrors[world.u.eve.value > 0.93 ? 1 : 0];
+    was?.show(false);
+    place?.show(true);
+    ground.enter(place ? place.ground : yard);
+    film.place = place;
+    const m = place ? place.mirror : mirrors[world.u.eve.value > 0.93 ? 1 : 0];
     world.scene.environment = m.env.texture;
     world.u.envm.value = m.soft.texture;
-    him.lamp.color(down ? hall.beam.color : SUN_COLOR);
-    him.lamp.strength = down ? hall.beam.strength : undefined;
-    if (!down) him.lamp.dir.copy(SUN);
-    light.first = hall.light.first = true;
-    if (down) {
-      light.gain.value = hall.beam.gain;
+    him.lamp.color(place ? place.beam.color : SUN_COLOR);
+    him.lamp.strength = place?.beam.strength;
+    him.lamp.dir.copy(place?.sun ?? SUN);
+    light.first = true;
+    if (place) {
+      place.light.first = true;
+      light.gain.value = place.beam.gain;
       wishes.hush();
     } else light.more(light.extra, light.less);
-    look2(down);
-    sound.below(down);
+    look2();
+    sound.place(where);
     tell("where", where);
     walker.first = true;
     him.life.reset();
   }
   // the film look of each place: how much it glows, how dark its corners are
-  function look2(down) {
+  function look2() {
     const k = world.u.eve.value;
     const f = film.m.out.uniforms;
-    f.glow.value = down ? 0.105 : 0.064 + 0.056 * k;
-    f.vig.value = down ? 0.6 : 0.66 - 0.08 * k;
+    const own = here()?.film;
+    f.glow.value = own?.glow ?? 0.064 + 0.056 * k;
+    f.vig.value = own?.vig ?? 0.66 - 0.08 * k;
   }
   /** Puts him into the cage, facing its gate. */
   function aboard(stop) {
@@ -1031,16 +1179,18 @@ export async function startGame(canvas, o) {
     if (k === world.u.eve.value) return;
     world.u.eve.value = k;
     light.turn(k);
-    const down = state.where === "hall";
-    if (down) light.gain.value = under.hall.beam.gain;
+    const place = here();
+    if (place) light.gain.value = place.beam.gain;
     late.lamps?.show(late.t);
     for (const p of late.posts ?? []) p.on = late.t > 0.5;
     // what the metal mirrors changes over when the morning is almost gone
     const m = mirrors[k > 0.93 ? 1 : 0];
-    if (!down) world.scene.environment = m.env.texture;
-    world.u.envm.value = m.soft.texture;
+    if (!place) {
+      world.scene.environment = m.env.texture;
+      world.u.envm.value = m.soft.texture;
+    }
     world.u.envK.value = k > 0.93 ? 1 : 1 - 0.93 * k;
-    look2(down);
+    look2();
     sound.evening(late.t);
   }
 
@@ -1233,7 +1383,8 @@ export async function startGame(canvas, o) {
     const { t } = state;
     const go = ask ?? controls.read(real);
     const led = !!state.seq || errand.on || prayer.on;
-    const free = mode === "play" && !led && !state.veil && !state.jump;
+    const free =
+      mode === "play" && !led && !state.veil && !state.jump && !state.trip;
     const wants = Math.hypot(go.x, go.y) > 0.4;
     const gone = mode === "photo" || !!state.jump;
     if (errand.on) {
@@ -1263,7 +1414,7 @@ export async function startGame(canvas, o) {
         ? go
         : errand.on
           ? errand.go(follow.yaw)
-          : { x: 0, y: 0, pace: "run" },
+          : (game?.go?.() ?? { x: 0, y: 0, pace: "run" }),
       follow.yaw,
       head,
     );
@@ -1275,18 +1426,18 @@ export async function startGame(canvas, o) {
       mode === "photo" || game?.meets ? camera.position : null,
     );
     turn(dt);
-    const hall = state.where === "hall" ? under.hall : null;
-    (hall?.light ?? light).update(dt, mover.p);
-    if (hall) hall.toLamp(mover.p, him.lamp.dir);
+    const place = here();
+    (place?.light ?? light).update(dt, mover.p);
+    place?.toLamp?.(mover.p, him.lamp.dir);
     him.lamp.cast = game?.cast ?? null;
     him.follow();
     if (walker.biting) walker.blade(blade[0], blade[1]);
     if (state.where === "garden")
       cutting.update(dt, walker.biting ? blade : null);
     game?.update(dt, real);
-    if (hall) {
+    if (place) {
       world.u.time.value = t;
-      hall.update(t, dt, mover.p);
+      place.update(t, dt, mover.p);
     } else {
       world.update(t);
       props.update(t, dt);
@@ -1299,9 +1450,18 @@ export async function startGame(canvas, o) {
         Math.hypot(mover.p.x - cage.x, mover.p.z - cage.z) < 7
       )
         void dig();
+      // and the places beyond, when he comes near the way there
+      if (mode === "play")
+        for (const [name, [x, y]] of Object.entries(WAYS))
+          if (
+            !beyond[name]?.loading &&
+            Math.hypot(mover.p.x - x, mover.p.z + y) < 9
+          )
+            void reach(name);
     }
     stampSeq(dt);
     jump(dt);
+    pass(dt);
     reel(dt);
     unveil();
     look(real, go);
@@ -1317,11 +1477,16 @@ export async function startGame(canvas, o) {
 
     const quiet = mode === "book" || mode === "map" || mode === "menu";
     const k = 1 - Math.exp(-real * 7);
-    const swift = state.veil ? 17 : state.jump || state.dim < 0.3 ? 9 : 7;
+    const swift = state.veil
+      ? 17
+      : state.jump || state.trip || state.dim < 0.3
+        ? 9
+        : 7;
     state.dim +=
       (state.dimTo * (quiet ? 0.27 : 1) - state.dim) *
       (1 - Math.exp(-real * swift));
-    if ((state.jump || state.veil) && state.dim < 0.03) state.dim = 0;
+    if ((state.jump || state.veil || state.trip) && state.dim < 0.03)
+      state.dim = 0;
     state.warm += ((quiet ? 0.42 : 0) - state.warm) * k;
     state.all += ((quiet ? 26 : 0) - state.all) * k;
     const { lens } = film;
@@ -1396,15 +1561,16 @@ export async function startGame(canvas, o) {
     return Math.abs(a * c + b * s) < wide && Math.abs(b * c - a * s) < deep;
   };
   const wet = () =>
-    state.where === "hall" ||
-    Math.hypot((mover.p.x - 0.2) / 5.6, (mover.p.z - 0.6) / 3.7) < 1.55;
+    here()?.mirrors ??
+    (state.where === "garden" &&
+      Math.hypot((mover.p.x - 0.2) / 5.6, (mover.p.z - 0.6) / 3.7) < 1.55);
   function draw() {
     if (state.resize) {
       state.resize = false;
       size();
     }
     R.info.reset();
-    if (state.where === "hall" || world.u.eve.value < 0.99) him.cast(R);
+    if (state.where !== "garden" || world.u.eve.value < 0.99) him.cast(R);
     film.draw(camera, wet() && hero.visible ? hero : null);
   }
 
@@ -1455,6 +1621,8 @@ export async function startGame(canvas, o) {
   return {
     poses: POSES,
     places: PLACES,
+    /** The ways to what lies beyond the fence. */
+    ways: Object.entries(WAYS).map(([id, [x, y]]) => ({ id, stand: [x, y] })),
     /** From the opening picture into the garden. Call it from a click or key. */
     begin() {
       if (state.mode !== "title") return;
@@ -1485,12 +1653,13 @@ export async function startGame(canvas, o) {
     /** Where he is on the map, and which way he faces. */
     where: () => {
       // from underground he comes back to the lift
+      const deg =
+        (((((Math.PI - mover.yaw) * 180) / Math.PI) % 360) + 360) % 360;
+      // and from beyond the fence to the gate he went through
+      const back = here()?.back;
+      if (back) return { x: back[0], y: back[1], deg: back[2] };
       const p = state.where === "hall" ? lift.shop.place(0, 0, 1.3) : mover.p;
-      return {
-        x: p.x,
-        y: -p.z,
-        deg: (((((Math.PI - mover.yaw) * 180) / Math.PI) % 360) + 360) % 360,
-      };
+      return { x: p.x, y: -p.z, deg };
     },
     pose: (name) => walker.pose(name),
     faces: FACES,
@@ -1540,6 +1709,10 @@ export async function startGame(canvas, o) {
       under,
       dig,
       enter,
+      beyond,
+      reach,
+      spots,
+      travel,
       wishes,
     },
     stop() {
@@ -1553,6 +1726,7 @@ export async function startGame(canvas, o) {
       under.cabinet?.dispose();
       under.kits?.dispose();
       under.hall?.dispose();
+      for (const b of Object.values(beyond)) b.site?.dispose();
       cutting.dispose();
       rack.dispose();
       shelf.dispose();

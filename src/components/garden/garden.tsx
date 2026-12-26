@@ -19,6 +19,7 @@ import type {
   News,
   Place,
   Pose,
+  Way,
 } from "./engine/game.mjs";
 import css from "./garden.module.css";
 import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
@@ -26,6 +27,7 @@ import { Book } from "./screens/book";
 import { Film } from "./screens/film";
 import { Arcade } from "./screens/games/arcade";
 import { Code } from "./screens/games/code";
+import { Duel } from "./screens/games/duel";
 import { Fish } from "./screens/games/fish";
 import { Forge } from "./screens/games/forge";
 import { Kit } from "./screens/games/kit";
@@ -55,7 +57,12 @@ const THINGS: Record<string, string> = {
   code: "Write a program for the garden",
   "run-game": "Play Night Run",
   "pond-game": "Play Pond",
+  duel: "Fight a machine",
+  "way-dojo": "Up to the dojo",
+  "way-garden": "Back to the garden",
 };
+/** The places beyond the fence. */
+const BEYOND: Record<string, string> = { dojo: "The dojo on the hill" };
 /** How many model kits the cabinet has room for. */
 const CABINET = 12;
 /** How many blades hang on the workshop's wall. */
@@ -103,7 +110,8 @@ export function Garden({
     poses: Pose[];
     faces: Pose[];
     places: Place[];
-  }>({ poses: [], faces: [], places: [] });
+    ways: Way[];
+  }>({ poses: [], faces: [], places: [], ways: [] });
   const [near, setNear] = useState<string | null>(null);
   const [stone, setStone] = useState<number | null>(null);
   const [page, setPage] = useState<PlaceId>("garden");
@@ -118,7 +126,8 @@ export function Garden({
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [film, setFilm] = useState(-1);
-  const [below, setBelow] = useState(false);
+  const [where, setWhere] = useState<"garden" | "hall" | "dojo">("garden");
+  const [travel, setTravel] = useState<string | null>(null);
   const [built, setBuilt] = useState(false);
   const { stamps, fish, sound, ended, evening, wear, wishes, blades, pots } =
     useMemory();
@@ -176,8 +185,9 @@ export function Garden({
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   };
 
+  const below = where === "hall";
   const name = (id: string) =>
-    pages.find((p) => p.id === id)?.place ?? THINGS[id] ?? "";
+    pages.find((p) => p.id === id)?.place ?? THINGS[id] ?? BEYOND[id] ?? "";
 
   // A key that means something to the panel that's open.
   const onKey = (key: string) => {
@@ -222,6 +232,11 @@ export function Garden({
       remember({ blades: [...recall().blades, news.seed].slice(-PEGS) });
     if (news.id === "pot" && news.pot)
       remember({ pots: [...recall().pots, news.pot].slice(-SHELF) });
+    if (news.id === "duel" && news.seed !== undefined) {
+      const { duels } = recall();
+      if (!duels.includes(news.seed))
+        remember({ duels: [...duels, news.seed] });
+    }
     if (news.id === "kit" && news.seed !== undefined) {
       setBuilt(true);
       remember({ kits: [...recall().kits, news.seed].slice(-CABINET) });
@@ -269,17 +284,26 @@ export function Garden({
       case "open":
         return setPage(detail as PlaceId);
       case "where":
-        return setBelow(detail === "hall");
+        return setWhere(detail);
+      case "travel":
+        return setTravel(detail?.wait ? detail.to : null);
       case "wind":
         return setLine(
           detail === "up"
             ? "No wind comes down here. Take the lift up first."
-            : `To ${name(detail).replace(/^The/, "the")}`,
+            : detail === "back"
+              ? "That is back in the garden"
+              : `To ${name(detail).replace(/^The/, "the")}`,
         );
       case "arrived":
-        return setLine(name(detail));
+        return setLine(
+          detail === null
+            ? "The way is blocked just now. Try again in a moment."
+            : name(detail) || null,
+        );
       case "game":
-        if (["done", "caught", "over"].includes(detail.phase)) score(detail);
+        if (["done", "caught", "over", "won"].includes(detail.phase))
+          score(detail);
         return setPlaying(
           (was) =>
             ({
@@ -329,6 +353,7 @@ export function Garden({
         wear: recall().wear,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
+        duels: recall().duels,
         blades: recall().blades,
         pots: recall().pots,
         wishes: known(recall().wishes ?? []),
@@ -342,7 +367,12 @@ export function Garden({
         if (abort.signal.aborted) return g.stop();
         running = game.current = g;
         g.anchor(anchor.current);
-        setLists({ poses: g.poses, faces: g.faces, places: g.places });
+        setLists({
+          poses: g.poses,
+          faces: g.faces,
+          places: g.places,
+          ways: g.ways,
+        });
         setPhase("ready");
       },
       (error: unknown) => {
@@ -445,10 +475,7 @@ export function Garden({
       {mode === "game" && playing ? (
         <>
           <div className={css.foot} aria-hidden />
-          <Close
-            to={below ? "hall" : undefined}
-            onClose={() => game.current?.leave()}
-          />
+          <Close to={where} onClose={() => game.current?.leave()} />
           {playing.id === "row" ? (
             <Row
               state={playing}
@@ -475,6 +502,8 @@ export function Garden({
               onSlots={onSlots}
               onKey={(key) => game.current?.press(key)}
             />
+          ) : playing.id === "duel" ? (
+            <Duel state={playing} onKey={(key) => game.current?.press(key)} />
           ) : playing.id === "arcade" ? (
             <Arcade state={playing} />
           ) : playing.id === "code" ? (
@@ -508,7 +537,11 @@ export function Garden({
           )}
         </>
       ) : null}
-      {walking ? (
+      {travel ? (
+        <Line
+          key={travel}
+        >{`On the way to ${name(travel).toLowerCase()}`}</Line>
+      ) : walking ? (
         words ? (
           <StoneLines key={words.year} stone={words} />
         ) : line ? (
@@ -566,6 +599,7 @@ export function Garden({
       {mode === "map" ? (
         <PlanOfGarden
           places={lists.places}
+          ways={lists.ways.map((w) => ({ ...w, name: name(w.id) }))}
           stamps={stamps}
           him={him}
           onGo={(id) => game.current?.go(id)}

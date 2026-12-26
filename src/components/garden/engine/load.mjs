@@ -12,6 +12,7 @@ export const PICTURES = {
   rocks: "avif",
   ground: "avif",
   stands: "avif",
+  ways: "avif",
   pano: "avif",
   blossom: "webp",
   sprays: "webp",

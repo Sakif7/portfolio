@@ -8,6 +8,12 @@ export interface Place {
   arrive: [number, number, number];
 }
 
+/** A way out of the garden, to another place. */
+export interface Way {
+  id: string;
+  stand: [number, number];
+}
+
 export interface Pose {
   name: string;
   label: string;
@@ -134,7 +140,39 @@ export interface KotoState {
   share: number;
 }
 
+/** On the terrace of the dojo, against one of the machines. */
+export interface DuelState {
+  id: "duel";
+  /** stand: whoever moves first loses; open: it has lost its balance. */
+  phase:
+    | "wake"
+    | "stand"
+    | "fight"
+    | "open"
+    | "between"
+    | "last"
+    | "done"
+    | "won"
+    | "lost";
+  name: string;
+  meaning: string;
+  lives: number;
+  /** Plates it still has, and how many there were. */
+  armour: number;
+  of: number;
+  /** How much of its balance it has lost, 0 to 1. */
+  balance: number;
+  /** What to do now. */
+  cue: "hold" | "wait" | "now" | "stop" | "dodge" | "cut" | null;
+  /** How many machines he has beaten. */
+  wins: number;
+  seed?: number;
+  /** When he was hit last. */
+  hit?: number;
+}
+
 export type GameState =
+  | DuelState
   | RowState
   | FishState
   | KitState
@@ -157,13 +195,15 @@ export interface Happenings {
   near: string | null;
   /** The milestone he stands by, counted from the gate. */
   stone: number | null;
-  /** Up in the garden, or in the hall under the workshop. */
-  where: "garden" | "hall";
+  /** Up in the garden, in the hall under the workshop, or beyond the fence. */
+  where: "garden" | "hall" | "dojo";
+  /** On the way to another place. wait: it is still being fetched. */
+  travel: { to: string; wait: boolean } | null;
   stamping: string;
   stamped: { id: string; count: number; all: boolean };
   open: string;
-  arrived: string;
-  /** The way to a place; "up": first he has to leave the hall. */
+  arrived: string | null;
+  /** The way to a place; "up", "back": first he has to leave where he is. */
   wind: string;
   bell: undefined;
   game: GameNews;
@@ -192,6 +232,8 @@ export interface GameSound {
 export interface Game {
   poses: Pose[];
   places: Place[];
+  /** Where the ways to what lies beyond the fence begin. */
+  ways: Way[];
   begin(): void;
   mode(mode: Mode): void;
   open(id: string): void;
@@ -243,6 +285,8 @@ export interface GameOptions {
   calm?: boolean;
   /** The numbers of the model kits he has built, the oldest first. */
   kits?: number[];
+  /** The numbers of the machines he has beaten in the dojo, the first one first. */
+  duels?: number[];
   /** The numbers of the blades he has forged, the oldest first. */
   blades?: number[];
   /** The pots he has made, the oldest first. */
