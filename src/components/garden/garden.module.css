@@ -103,6 +103,38 @@
     serif;
 }
 
+/* steered with a gamepad, the screen shows its buttons in place of the keys */
+.onKeys,
+.pair {
+  display: contents;
+}
+
+.onPad {
+  display: none;
+}
+
+.garden[data-by] {
+  & .onKeys {
+    display: none;
+  }
+
+  & .onPad {
+    display: contents;
+  }
+
+  & [data-pad] > span {
+    display: none;
+  }
+}
+
+.garden[data-by="pad"] [data-pad]::after {
+  content: attr(data-pad);
+}
+
+.garden[data-by="ps"] [data-pad]::after {
+  content: attr(data-ps);
+}
+
 /* ---- before the first step */
 .opening {
   position: absolute;
@@ -851,6 +883,12 @@
     }
   }
 
+  &[data-mark] > span {
+    border-color: var(--cream);
+    background: var(--cream);
+    color: var(--night);
+  }
+
   &[data-wrong] > span {
     border-color: var(--wrong);
     background: var(--wrong);
@@ -1317,6 +1355,13 @@
   &:hover {
     opacity: 1;
   }
+}
+
+.garden .tops button[data-mark] {
+  outline: 1.5px solid var(--amber);
+  outline-offset: 0.4rem;
+  border-radius: 0.25rem;
+  opacity: 1;
 }
 
 /* small things to count: paper hoops, corks */

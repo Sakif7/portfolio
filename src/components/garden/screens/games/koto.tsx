@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { KotoState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key } from "../parts";
+import { Key, signs } from "../parts";
 
 const KEYS = "asdfghjkl";
 
@@ -37,7 +37,9 @@ export function Koto({
                 className={css.string}
                 onPointerDown={() => onKey(key)}
               >
-                <span>{key.toUpperCase()}</span>
+                <span {...signs(key, i === next ? ["A", "\u2715"] : ["", ""])}>
+                  <span>{key.toUpperCase()}</span>
+                </span>
               </button>
             ))
           : null}
@@ -56,7 +58,9 @@ export function Koto({
       ) : share === 0 ? (
         <div className={css.lines} role="status" key="start">
           <p className={css.first}>Follow the string that glows</p>
-          <p>or play whatever you like</p>
+          <p>
+            or play whatever you like. <Key>Space</Key> finds it for you
+          </p>
         </div>
       ) : null}
     </>

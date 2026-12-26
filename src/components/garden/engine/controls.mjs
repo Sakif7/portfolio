@@ -32,8 +32,12 @@ const ARROWS = {
   ArrowDown: ["", "s"],
   ArrowRight: ["", "d"],
 };
-// gamepad buttons by number, and which letters they are in a game
+// gamepad buttons by number: which letters they are in a game, and which way
+// the four arrows point. A push of the stick points too.
 const LETTERS = { 12: "w", 14: "a", 13: "s", 15: "d", 2: "q", 3: "e" };
+const ARROW = { 12: "high", 13: "low", 14: "left", 15: "right" };
+// what they mean while a panel is open
+const PANEL = { 0: "enter", 1: "back", 3: "enter", 8: "back", 9: "back" };
 const PAD = {
   0: "jump",
   1: "back",
@@ -54,11 +58,14 @@ export class Controls {
    * @param press   called with the name of a single press; returns true when
    *                it meant something, so that the page does not scroll
    * @param letter  asked first, with "w" or "3": a game may want the key itself
+   * @param told    told what he is steered with now: "keys", "pad" or "ps"
    */
-  constructor(canvas, press, letter = () => false) {
+  constructor(canvas, press, letter = () => false, told = () => {}) {
     this.canvas = canvas;
     this.press = press;
     this.letter = letter;
+    this.told = told;
+    this.by = "keys";
     this.on = false; // walking and looking count
     this.hold = false; // a click catches the mouse
     this.refused = false; // this browser won't have its mouse caught
@@ -69,6 +76,9 @@ export class Controls {
     this.stick = null; // a thumb on the left half of a touch screen
     this.fingers = new Map();
     this.pads = new Set();
+    this.thumb = { x: 0, y: 0 }; // the left stick
+    this.pushed = null; // which way it points, until it comes back
+    this.posing = false; // photo mode: the arrows go through the poses
     this.playing = false; // in a game: space, a click or a finger is its hand
     this.grip = false;
     this.off = new AbortController();
@@ -142,6 +152,41 @@ export class Controls {
     document.exitPointerLock?.();
   }
 
+  use(by) {
+    if (this.by === by) return;
+    this.by = by;
+    this.told(by);
+  }
+
+  /** In a game: where the keys, the arrows or the stick push, from -1 to 1. */
+  push({ keys = true, arrows = true } = {}) {
+    const on = (...codes) => +(keys && codes.some((c) => this.keys.has(c)));
+    const pad = (i) => +(arrows && this.pads.has(i));
+    const { x, y } = this.thumb;
+    const one = (v) => Math.max(-1, Math.min(1, v));
+    return {
+      x: one(
+        x +
+          on("KeyD", "ArrowRight") -
+          on("KeyA", "ArrowLeft") +
+          pad("15") -
+          pad("14"),
+      ),
+      y: one(
+        y +
+          on("KeyW", "ArrowUp") -
+          on("KeyS", "ArrowDown") +
+          pad("12") -
+          pad("13"),
+      ),
+    };
+  }
+
+  /** Is this key held, or the gamepad's button that stands for it? */
+  held(code) {
+    return this.keys.has(code) || (code === "Space" && this.pads.has("0"));
+  }
+
   /** The hand closes and opens; a game hears it as " " and "up". */
   squeeze(on) {
     if (this.grip === on) return;
@@ -151,6 +196,7 @@ export class Controls {
 
   down(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    this.use("keys");
     const t = e.target;
     if (
       t instanceof Element &&
@@ -191,6 +237,7 @@ export class Controls {
   }
 
   touch(e) {
+    this.use("keys");
     if (this.playing) {
       if (e.button === 0) this.squeeze(true);
       else if (e.button === 2) this.letter("click2");
@@ -320,28 +367,47 @@ export class Controls {
     return out;
   }
 
-  pad() {
+  pad(dt) {
     const p = navigator
       .getGamepads?.()
       .find((g) => g?.connected && g.mapping === "standard");
     if (!p) return null;
+    const soft = (v) => (Math.abs(v) < 0.12 ? 0 : v);
+    const [x, y] = [soft(p.axes[0]), -soft(p.axes[1])];
+    this.thumb = { x, y };
+    if (Math.hypot(x, y) > 0.4 || p.buttons.some((b) => b.pressed))
+      this.use(/054c|playstation|dual ?s/i.test(p.id) ? "ps" : "pad");
     for (const [i, name] of Object.entries(PAD)) {
       const on = p.buttons[i]?.pressed;
-      if (this.playing && i === "0") {
-        if (on !== this.pads.has(i)) this.squeeze(on);
-        if (on) this.pads.add(i);
-        else this.pads.delete(i);
-        continue;
-      }
-      if (on && !this.pads.has(i) && !this.letter(LETTERS[i] ?? ""))
-        this.press(name === "use" && !this.on ? "enter" : name);
+      const was = this.pads.has(i);
       if (on) this.pads.add(i);
       else this.pads.delete(i);
+      if (on === was) continue;
+      if (this.playing && i === "0") this.squeeze(on);
+      else if (on) this.button(i, name);
     }
-    const soft = (v) => (Math.abs(v) < 0.12 ? 0 : v);
+    // the stick, pushed far, is an arrow; it has to come back before the next
+    const far = Math.max(Math.abs(x), Math.abs(y));
+    if (far < 0.35) this.pushed = null;
+    else if (far > 0.6 && !this.pushed) {
+      this.pushed =
+        Math.abs(x) > Math.abs(y)
+          ? x > 0
+            ? "right"
+            : "left"
+          : y > 0
+            ? "high"
+            : "low";
+      if (this.playing) this.letter(this.pushed);
+      else if (!this.on) this.press(this.pushed);
+    }
+    if (this.posing)
+      this.wheel *= Math.exp(
+        ((p.buttons[7]?.value ?? 0) - (p.buttons[6]?.value ?? 0)) * -dt * 1.4,
+      );
     return {
-      x: soft(p.axes[0]),
-      y: -soft(p.axes[1]),
+      x,
+      y,
       lx: soft(p.axes[2]) * Math.abs(p.axes[2]),
       ly: soft(p.axes[3]) * Math.abs(p.axes[3]),
       run:
@@ -349,6 +415,20 @@ export class Controls {
         p.buttons[7]?.pressed ||
         p.buttons[10]?.pressed,
     };
+  }
+
+  /** One button of the gamepad, by its number and what it does on a walk. */
+  button(i, name) {
+    if (this.playing || !this.on) {
+      const way = ARROW[i];
+      if (this.playing) {
+        if (way && this.letter(way)) return;
+        if (LETTERS[i] && this.letter(LETTERS[i])) return;
+        this.press(name);
+      } else this.press(way ?? PANEL[i] ?? name);
+    } else if (this.posing) this.press(ARROW[i] ?? PANEL[i] ?? name);
+    // on the lake and in the machine he walks and plays at once
+    else if (!this.letter(LETTERS[i] ?? "")) this.press(name);
   }
 
   dispose() {

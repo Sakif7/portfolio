@@ -491,10 +491,14 @@ export default class Ramen {
     const { sound } = this.k;
     if (this.phase === "order") {
       const n = "1234".indexOf(name);
-      const top = "567890".indexOf(name);
+      // the arrows go along the toppings, and space lays the marked one on
+      const { mark = -1 } = this.wish;
+      const top = name === " " ? mark : "567890".indexOf(name);
+      const side = { a: 3, left: 3, d: 1, right: 1 }[name];
+      const along = { w: -1, high: -1, s: 1, low: 1 }[name];
       if (n >= 0) this.wish.broth = n;
-      else if (name === "a" || name === "d")
-        this.wish.broth = (this.wish.broth + (name === "d" ? 1 : 3)) % 4;
+      else if (side) this.wish.broth = (this.wish.broth + side) % 4;
+      else if (along) this.wish.mark = clamp(mark + along, 0, 5);
       else if (top >= 0) {
         const { tops } = this.wish;
         this.wish.tops = tops.includes(top)
@@ -513,7 +517,7 @@ export default class Ramen {
       this.drink();
     if (this.phase === "done" && this.t > 0.8) {
       if (name === "e") this.k.leave();
-      else if (name === "enter") {
+      else if (name === "enter" || name === " ") {
         this.phase = "wait";
         this.k.veil(() => {
           this.k.walker.begin("ramen_wait", 0);

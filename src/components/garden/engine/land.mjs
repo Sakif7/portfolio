@@ -17,6 +17,31 @@ const PINK = [
 const v3 = (a) => new THREE.Vector3(...a);
 const bright = (i) => 6 * Math.pow(i / 255, 2.2); // a plant's light, from a byte
 
+/** A picture of numbers: each says how far it is from what the ones before it foretell. It's written from the top, the card reads from the bottom. */
+function table(file, at, w, h) {
+  const n = w * h;
+  const from = new Uint8Array(file, at, n * 2);
+  const v = new Int32Array(n);
+  const to = new Int32Array(n);
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      v[i] = ((from[i] | (from[n + i] << 8)) << 16) >> 16;
+      if (x) v[i] += v[i - 1];
+      if (y) v[i] += v[i - w];
+      if (x && y) v[i] -= v[i - w - 1];
+      to[(h - 1 - y) * w + x] = v[i];
+    }
+  return to;
+}
+function numbers(to, w, h, format) {
+  const t = new THREE.DataTexture(to, w, h, format, THREE.HalfFloatType);
+  t.wrapS = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
+
 export class Land {
   /**
    * @param meta      the place's meta.json
@@ -312,6 +337,31 @@ export class Land {
         c.n * Math.min(1, Math.max(0.2, 1.06 - (d - thin) / 21)),
       );
     }
+  }
+
+  /** How far off everything in the picture of the distance is, if it says so. */
+  farMap() {
+    if (!this.meta.far) return null;
+    const [w, h] = this.meta.far;
+    const v = table(this.numbers.far, 0, w, h);
+    const to = new Uint16Array(w * h);
+    for (let i = 0; i < to.length; i++)
+      to[i] = THREE.DataUtils.toHalfFloat(v[i] / 1152 - 3);
+    return numbers(to, w, h, THREE.RedFormat);
+  }
+
+  /** The sky behind it, where the picture leaves it out: a small table that lies behind the distances. */
+  skyMap() {
+    if (!this.meta.sky) return null;
+    const [w, h] = this.meta.sky;
+    const [a, b] = this.meta.far;
+    const to = new Uint16Array(w * h * 4);
+    for (let k = 0; k < 3; k++) {
+      const v = table(this.numbers.far, 2 * (a * b + k * w * h), w, h);
+      for (let i = 0; i < v.length; i++)
+        to[i * 4 + k] = THREE.DataUtils.toHalfFloat(2 ** (v[i] / 2048 - 12));
+    }
+    return numbers(to, w, h, THREE.RGBAFormat);
   }
 
   dispose() {

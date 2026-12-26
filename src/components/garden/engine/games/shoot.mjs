@@ -266,14 +266,9 @@ export default class Shooting {
 
   // where he aims: at the shelf that is in front of the pointer
   aim(real) {
-    const { pointer, camera, down } = this.k;
+    const { pointer, camera, push } = this.k;
     const g = this.goal;
-    const dy =
-      (down("KeyW") || down("ArrowUp") ? 1 : 0) -
-      (down("KeyS") || down("ArrowDown") ? 1 : 0);
-    const dz =
-      (down("KeyD") || down("ArrowRight") ? 1 : 0) -
-      (down("KeyA") || down("ArrowLeft") ? 1 : 0);
+    const { x: dz, y: dy } = push();
     if (dy || dz) {
       g.y += dy * 0.75 * real;
       g.z += dz * 0.95 * real;

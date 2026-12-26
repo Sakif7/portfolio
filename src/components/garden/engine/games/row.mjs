@@ -304,6 +304,7 @@ export default class Row {
       });
       return true;
     }
+    name = { high: "w", left: "a", low: "s", right: "d" }[name] ?? name;
     if (!/^[wasdqe]$/.test(name)) return false;
     if (this.phase !== "keys") return true;
     if (name !== this.keys[this.i]) {

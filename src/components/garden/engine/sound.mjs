@@ -46,12 +46,23 @@ export class Sound {
     const c = (this.c = this.make());
     this.ready = true;
     this.out = this.gain(0);
-    const limit = c.createDynamicsCompressor();
-    limit.threshold.value = -9;
-    limit.ratio.value = 8;
-    limit.attack.value = 0.003;
-    limit.release.value = 0.2;
-    this.out.connect(limit).connect(c.destination);
+    // it lifts what is quiet and holds back the hard hits; what still comes
+    // through goes softly round the corner instead of crackling
+    const even = c.createDynamicsCompressor();
+    even.threshold.value = -23;
+    even.knee.value = 16;
+    even.ratio.value = 3.2;
+    even.attack.value = 0.004;
+    even.release.value = 0.24;
+    const round = c.createWaveShaper();
+    round.curve = Float32Array.from({ length: 1025 }, (_, i) => {
+      const x = i / 512 - 1;
+      const a = Math.abs(x);
+      return (
+        Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.34 * Math.tanh((a - 0.6) / 0.34))
+      );
+    });
+    this.out.connect(even).connect(round).connect(c.destination);
     // three rooms: the open garden, the wooden workshop, the hall in the rock
     this.air = this.gain(1);
     this.rooms = {
@@ -570,9 +581,9 @@ export class Sound {
   feasting({ tower, people, grill, own = false }) {
     if (!this.ready) return;
     const fall = (loud, d, near) => loud - 20 * Math.log10(1 + d / near);
-    this.set(this.feast, own ? -90 : fall(-22, tower, 14), own ? 0.25 : 0.6);
-    this.set(this.murmur, fall(-33, people, 7) + (own ? -4 : 0), 0.6);
-    this.set(this.sizzle, grill > 9 ? -90 : fall(-31, grill, 1.6), 0.4);
+    this.set(this.feast, own ? -90 : fall(-22, tower, 17), own ? 0.25 : 0.6);
+    this.set(this.murmur, fall(-31, people, 7) + (own ? -7 : 0), 0.6);
+    this.set(this.sizzle, grill > 9 ? -90 : fall(-29.5, grill, 1.6), 0.4);
   }
 
   /** Which beat of the music it is, for those who dance to it; null: silence. */
@@ -621,6 +632,17 @@ export class Sound {
         pan,
         air: 1,
       });
+  }
+
+  /** Fireworks far away: only the deep of it arrives, and late. */
+  thunder(late, size = 1) {
+    this.play("burst", {
+      loud: -41 + 8 * Math.log10(Math.max(0.3, size)),
+      at: late,
+      pan: rnd(0.2),
+      air: 2.2,
+      rate: 0.62 + rnd(0.05),
+    });
   }
 
   /** A tube that spits fire, 0 to 1. */

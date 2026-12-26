@@ -57,7 +57,7 @@ export function Film({
         <ul className={css.ways}>
           <li>
             <button ref={stay} type="button" data-enter onClick={onStay}>
-              <Key>Enter</Key>
+              <Key pad={["A", "\u2715"]}>Enter</Key>
               Stay a while
             </button>
           </li>

@@ -264,7 +264,7 @@ export default class Drum {
     }
     const k = KEYS[name];
     if (k) this.strike(...k);
-    return true;
+    return !!k;
   }
 
   strike(what, hand) {

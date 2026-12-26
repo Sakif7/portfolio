@@ -254,38 +254,6 @@ export class Site extends Land {
     this.group.add(this.dome);
   }
 
-  /** How far off everything in the picture of the distance is, if it says so. */
-  farMap() {
-    if (!this.meta.far) return null;
-    const [w, h] = this.meta.far;
-    const n = w * h;
-    const from = new Uint8Array(this.numbers.far);
-    const v = new Int32Array(n);
-    const to = new Uint16Array(n);
-    // each number says how far it is from what the ones before it foretell; it's
-    // written from the top, the card reads from the bottom
-    for (let y = 0, i = 0; y < h; y++)
-      for (let x = 0; x < w; x++, i++) {
-        v[i] = ((from[i] | (from[n + i] << 8)) << 16) >> 16;
-        if (x) v[i] += v[i - 1];
-        if (y) v[i] += v[i - w];
-        if (x && y) v[i] -= v[i - w - 1];
-        to[(h - 1 - y) * w + x] = THREE.DataUtils.toHalfFloat(v[i] / 1152 - 3);
-      }
-    const t = new THREE.DataTexture(
-      to,
-      w,
-      h,
-      THREE.RedFormat,
-      THREE.HalfFloatType,
-    );
-    t.wrapS = THREE.RepeatWrapping;
-    t.minFilter = t.magFilter = THREE.LinearFilter;
-    t.unpackAlignment = 1;
-    t.needsUpdate = true;
-    return t;
-  }
-
   // What stands in the sun's way: drawn once, seen from the sun, and kept here
   // as numbers too, for the light on him.
   shadows(R) {

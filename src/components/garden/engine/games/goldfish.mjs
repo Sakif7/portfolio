@@ -254,14 +254,10 @@ export default class Goldfish {
 
   // where the pointer is on the water, or the keys push it
   aim(real) {
-    const { pointer, camera, down } = this.k;
+    const { pointer, camera, push } = this.k;
     const g = this.goal;
-    const dx =
-      (down("KeyA") || down("ArrowLeft") ? 1 : 0) -
-      (down("KeyD") || down("ArrowRight") ? 1 : 0);
-    const dz =
-      (down("KeyW") || down("ArrowUp") ? 1 : 0) -
-      (down("KeyS") || down("ArrowDown") ? 1 : 0);
+    const { x, y: dz } = push();
+    const dx = -x;
     if (dx || dz) {
       g.x += dx * 0.34 * real;
       g.z += dz * 0.34 * real;

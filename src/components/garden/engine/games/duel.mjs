@@ -179,7 +179,7 @@ export default class Duel {
       this.hand(name === " ");
       return true;
     }
-    if (/^[wasdq]$/.test(name)) {
+    if (/^([wasdq]|high|low|left|right)$/.test(name)) {
       this.evade();
       return true;
     }

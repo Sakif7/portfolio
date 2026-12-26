@@ -168,7 +168,10 @@ export class Fireworks {
     into.add(this.mesh);
   }
 
-  /** One shell. o: { kind, x, y, z (where it bursts), size, tones, rise, loud } */
+  /**
+   * One shell. o: { kind, x, y, z (where it bursts), size, tones, rise: seconds,
+   * climb: metres one sees of its way up }
+   */
   fire(o = {}) {
     const i = this.shells.findIndex((s) => s.t > 60);
     if (i < 0) return null;
@@ -185,7 +188,7 @@ export class Fireworks {
     };
     this.u.at.value[i].set(at.x, at.y, at.z, -rise);
     // while it climbs the last number is how far; then how it glitters
-    this.u.how.value[i].set(K.wide * size, K.k, K.live, at.y + 4);
+    this.u.how.value[i].set(K.wide * size, K.k, K.live, o.climb ?? at.y + 4);
     this.u.air.value[i].set(K.fall * 2.2, K.line, K.how, rise);
     this.u.toneA.value[i].set(...a);
     this.u.toneB.value[i].set(...b);

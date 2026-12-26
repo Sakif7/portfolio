@@ -1,6 +1,6 @@
 import type { GoldfishState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key, Keys } from "../parts";
+import { By, Key, Keys } from "../parts";
 
 const PAPERS = 3;
 const NAMES = ["red", "red and white", "black", "golden"];
@@ -86,8 +86,9 @@ export function Goldfish({
         ) : !tried ? (
           <div key="how">
             <p className={css.first}>
-              Hold <Key>Space</Key> or the mouse button: the paper goes under
-              water
+              Hold <Key>Space</Key>
+              <By keys=" or the mouse button" pad={null} />: the paper goes
+              under water
             </p>
             <p>Keep it still, and let go when a fish is over it</p>
           </div>

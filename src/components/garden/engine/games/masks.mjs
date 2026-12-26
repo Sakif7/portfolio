@@ -28,7 +28,16 @@ const FACE = 1.5;
 const LIFT = [0.42, 1.08];
 const PALM = new V(0, 0.085, -0.02);
 const UP = new V(0, 1, 0);
-const STEP = { a: [-1, 0], d: [1, 0], w: [0, 1], s: [0, -1] };
+const STEP = {
+  a: [-1, 0],
+  d: [1, 0],
+  w: [0, 1],
+  s: [0, -1],
+  high: [0, 1],
+  left: [-1, 0],
+  low: [0, -1],
+  right: [1, 0],
+};
 
 export default class Masks {
   constructor(tools) {
@@ -113,7 +122,7 @@ export default class Masks {
       return true;
     }
     if (this.phase !== "on") return true;
-    if (name === "g") {
+    if (["g", "left", "right"].includes(name)) {
       this.how = mask.turn(mask.how === "face" ? "side" : "face");
       this.k.sound.cloth(true);
       this.tell({ phase: "on", how: this.how });

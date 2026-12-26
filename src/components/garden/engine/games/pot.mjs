@@ -171,7 +171,7 @@ export default class Throwing {
       return true;
     }
     if (this.phase === "glaze") {
-      const step = { a: -1, d: 1 }[name];
+      const step = { a: -1, d: 1, left: -1, right: 1 }[name];
       const n = "123456".indexOf(name);
       if (step || n >= 0) {
         this.dip(n >= 0 ? n : (this.g + step + GLAZES.length) % GLAZES.length);
@@ -224,14 +224,9 @@ export default class Throwing {
 
   /** Where the pointer is, on the plane through the wheel. */
   aim(real) {
-    const { pointer, camera, down } = this.k;
+    const { pointer, camera, push } = this.k;
     const g = this.goal;
-    const [dy, dr] = [
-      (down("KeyW") || down("ArrowUp") ? 1 : 0) -
-        (down("KeyS") || down("ArrowDown") ? 1 : 0),
-      (down("KeyD") || down("ArrowRight") ? 1 : 0) -
-        (down("KeyA") || down("ArrowLeft") ? 1 : 0),
-    ];
+    const { x: dr, y: dy } = push();
     if (dy || dr) {
       g.y = clamp(g.y + dy * 0.16 * real, 0.012, TALL + 0.01);
       g.r = clamp(g.r + dr * 0.11 * real, 0.017, 0.15);

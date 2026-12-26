@@ -25,7 +25,7 @@ export function Ramen({
   state: RamenState;
   onKey: (key: string) => void;
 }) {
-  const { phase, broth = 0, tops = [], busy, left = 0, tried } = state;
+  const { phase, broth = 0, tops = [], mark, busy, left = 0, tried } = state;
   if (phase === "order")
     return (
       <div className={`${css.glazes} ${css.order}`}>
@@ -49,6 +49,7 @@ export function Ramen({
               <button
                 type="button"
                 aria-pressed={tops.includes(i)}
+                data-mark={i === mark ? "" : undefined}
                 onClick={() => onKey("567890"[i])}
               >
                 {name}
@@ -75,7 +76,7 @@ export function Ramen({
         <Keys
           list={[
             ["E", "get up"],
-            ["Enter", "another bowl"],
+            ["Enter", "another bowl", ["A", "\u2715"]],
           ]}
           onKey={onKey}
         />

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { RowState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key } from "../parts";
+import { Key, signs } from "../parts";
 
 const seconds = (t: number) => t.toFixed(2);
 
@@ -55,8 +55,11 @@ export function Row({
                 className={css.slot}
                 onClick={() => onKey(key)}
               >
-                <span style={{ animationDelay: `${i * 35}ms` }}>
-                  {key.toUpperCase()}
+                <span
+                  style={{ animationDelay: `${i * 35}ms` }}
+                  {...signs(key.toUpperCase())}
+                >
+                  <span>{key.toUpperCase()}</span>
                 </span>
               </button>
             ))

@@ -97,7 +97,7 @@ export function Book({
               onLeave(page.open.href);
             }}
           >
-            <Key>Enter</Key>
+            <Key pad={["A", "\u2715"]}>Enter</Key>
             {page.open.label}
           </a>
           {page.links ? (

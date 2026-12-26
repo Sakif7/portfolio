@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { TitanState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key } from "../parts";
+import { Key, Ring, Walk } from "../parts";
 
 const LANTERNS = 7;
 
@@ -35,15 +35,15 @@ export function Titan({
   const { phase, lit = 0, near = null, tried = [] } = state;
   const free = phase === "free";
   const left = [
-    ["go", ["W", "A", "S", "D"], "wade"],
-    ["glide", ["Shift"], "glide over the water"],
-    ["leap", ["Space"], "leap, hold it to stay up"],
-    ["blow", ["Click"], "swing the blade"],
-  ].filter(([id]) => !tried.includes(id as string)) as [
-    string,
-    string[],
-    string,
-  ][];
+    { id: "go", key: <Walk />, what: "wade" },
+    { id: "glide", key: <Key>Shift</Key>, what: "glide over the water" },
+    { id: "leap", key: <Key>Space</Key>, what: "leap, hold it to stay up" },
+    {
+      id: "blow",
+      key: <Key pad={["X", "\u25a1"]}>Click</Key>,
+      what: "swing the blade",
+    },
+  ].filter(({ id }) => !tried.includes(id));
   return (
     <div className={css.titan}>
       <div className={css.bars} data-on={free ? undefined : ""} aria-hidden />
@@ -76,18 +76,16 @@ export function Titan({
             className={css.near}
             onClick={() => onKey("use")}
           >
-            <span className={css.ring}>E</span>
+            <Ring />
             Light the lantern
           </button>
         ) : null}
       </div>
       {free && left.length > 0 ? (
         <p className={`${css.lines} ${css.steer}`}>
-          {left.map(([id, keys, what]) => (
+          {left.map(({ id, key, what }) => (
             <span key={id}>
-              {keys.map((k) => (
-                <Key key={k}>{k}</Key>
-              ))}
+              {key}
               {what}
             </span>
           ))}

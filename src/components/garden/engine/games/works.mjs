@@ -231,7 +231,8 @@ export default class Works {
       this.k.sound.tick();
       this.tell({ phase: this.phase, tone: this.tone });
     } else if (["e", " ", "enter"].includes(name)) this.send();
-    return true;
+    // a push of the stick only points; the arrows come again as letters
+    return !["left", "right", "high", "low"].includes(name);
   }
 
   /** One more, where the pointer is over the river. */
@@ -260,6 +261,12 @@ export default class Works {
   update(dt, real) {
     if (!this.phase) return;
     this.t += dt;
+    const { pointer, push } = this.k;
+    const by = push({ keys: false, arrows: false });
+    if (by.x || by.y) {
+      pointer.x = clamp(pointer.x + by.x * real * 1.3, -1, 1);
+      pointer.y = clamp(pointer.y - by.y * real * 1.3, -1, 1);
+    }
     this.wait -= real;
     const { t } = this;
     const { sound, walker, face, shake } = this.k;

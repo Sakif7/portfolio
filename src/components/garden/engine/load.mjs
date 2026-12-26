@@ -14,6 +14,7 @@ export const PICTURES = {
   stands: "avif",
   ways: "avif",
   pano: "avif",
+  near: "avif",
   blossom: "webp",
   sprays: "webp",
   detail: "webp",
@@ -26,6 +27,8 @@ export const NUMBERS = [
   "lut",
   "env",
   "amb",
+  "far",
+  "near",
 ];
 
 /** One file as bytes, counting them as they come. The .bin files are gzipped. */

@@ -1,22 +1,22 @@
 import { useEffect, useRef } from "react";
 
 import css from "../garden.module.css";
-import { Key } from "./parts";
+import { type Pad, Key, Walk } from "./parts";
 
-const KEYS: [string[], string][] = [
-  [["W", "A", "S", "D"], "walk"],
-  [["Shift"], "sprint"],
-  [["C"], "slow walk, on and off"],
-  [["Space"], "jump"],
-  [["E"], "use what is near"],
-  [["F"], "draw the sword, put it away"],
-  [["Click"], "cut"],
-  [["H"], "cloak on, hood up, off again"],
-  [["G"], "his mask from the festival: to the side, off, on again"],
-  [["Q"], "the wind shows the way"],
-  [["B"], "stamp book"],
-  [["M"], "map"],
-  [["P"], "photo mode"],
+/** What the keys do on a walk, and which button of a gamepad does the same; null: none. */
+const KEYS: [key: string, what: string, pad?: Pad | null][] = [
+  ["Shift", "sprint"],
+  ["C", "slow walk, on and off", null],
+  ["Space", "jump"],
+  ["E", "use what is near"],
+  ["F", "draw the sword, put it away", ["LB", "L1"]],
+  ["Click", "cut", ["X", "\u25a1"]],
+  ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
+  ["G", "his mask from the festival: to the side, off, on again"],
+  ["Q", "the wind shows the way", ["\u2191", "\u2191"]],
+  ["B", "stamp book", null],
+  ["M", "map", ["View", "Create"]],
+  ["P", "photo mode", null],
 ];
 
 export function Menu({
@@ -97,12 +97,16 @@ export function Menu({
           </li>
         </ul>
         <dl className={css.keys}>
-          {KEYS.map(([keys, what]) => (
-            <div key={what} style={{ display: "contents" }}>
+          <div className={css.pair}>
+            <dt>
+              <Walk />
+            </dt>
+            <dd>walk</dd>
+          </div>
+          {KEYS.map(([key, what, pad]) => (
+            <div key={key} className={pad === null ? css.onKeys : css.pair}>
               <dt>
-                {keys.map((key) => (
-                  <Key key={key}>{key}</Key>
-                ))}
+                <Key pad={pad ?? undefined}>{key}</Key>
               </dt>
               <dd>{what}</dd>
             </div>

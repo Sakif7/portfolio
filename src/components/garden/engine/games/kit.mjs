@@ -27,6 +27,17 @@ const WIDE = 142;
 const [LEFT, RIGHT] = [7, 13];
 const HIGH = 107;
 const GAP = 5;
+/** The arrows, over the frame: to the right and up. */
+const WAYS = {
+  a: [-1, 0],
+  left: [-1, 0],
+  d: [1, 0],
+  right: [1, 0],
+  w: [0, 1],
+  high: [0, 1],
+  s: [0, -1],
+  low: [0, -1],
+};
 const PLASTIC = [0.15, 0.155, 0.17, 0];
 
 const VIEW = {
@@ -311,6 +322,7 @@ export default class Building {
       .sort((a, b) => a.row - b.row || a.x - b.x)
       .map(({ i }) => i);
     this.order_ = this.parts.map((_, i) => i);
+    this.mark = null;
     this.step = 0;
     this.wrong = 0;
     this.clock = 0;
@@ -346,8 +358,12 @@ export default class Building {
       if (["enter", "e", " "].includes(name) && this.t > 1.2) this.again();
       return true;
     }
+    if (!this.parts) return name === " " || name === "e";
+    const way = WAYS[name];
+    if (way) this.point(...way);
+    if (name === " " || name === "e") name = String((this.mark ?? -2) + 1);
     const n = "123456789".indexOf(name);
-    if (n < 0 || !this.parts) return name === " " || name === "e";
+    if (n < 0) return true;
     const part = this.parts[this.keys[n]];
     if (!part || part.state !== "frame") return true;
     if (this.phase === "fly") {
@@ -377,7 +393,36 @@ export default class Building {
     return true;
   }
 
+  /** The arrows go from part to part, as one reads; space takes the marked one. */
+  point(dx, dy) {
+    const free = this.keys
+      .map((i, n) => ({ n, ...this.parts[i].spot, at: this.parts[i].state }))
+      .filter((p) => p.at === "frame");
+    const i = free.findIndex((p) => p.n === this.mark);
+    if (i < 0) this.mark = free[0]?.n ?? null;
+    else if (dx) this.mark = free[clamp(i + dx, 0, free.length - 1)].n;
+    else {
+      const now = free[i];
+      const far = (p) =>
+        10 * Math.abs(p.row - now.row) + Math.abs(p.x - now.x) / WIDE;
+      const to = free.filter((p) => (p.row - now.row) * dy > 0);
+      to.sort((a, b) => far(a) - far(b));
+      this.mark = to[0]?.n ?? now.n;
+    }
+    this.k.sound.tick();
+  }
+
   take(part) {
+    if (this.parts[this.keys[this.mark ?? -1]] === part) {
+      // the mark goes on to the next one that's left
+      const left = this.keys
+        .map((_, n) => n)
+        .filter((n) => {
+          const p = this.parts[this.keys[n]];
+          return p !== part && p.state === "frame";
+        });
+      this.mark = left.find((n) => n > this.mark) ?? left[0] ?? null;
+    }
     this.part = part;
     this.phase = "fly";
     this.t = 0;
@@ -713,6 +758,7 @@ export default class Building {
       const n = +child.dataset.key;
       const part = this.parts[this.keys[n]];
       if (!part) continue;
+      child.toggleAttribute("data-mark", n === this.mark);
       const { x, y, w, h } = part.spot;
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       for (const a of [-1, 1])

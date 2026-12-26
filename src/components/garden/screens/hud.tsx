@@ -1,16 +1,13 @@
 import css from "../garden.module.css";
 import type { RoadStone } from "../types";
-import { Key } from "./parts";
+import { Key, Walk } from "./parts";
 
 /** The first few seconds: how to walk. Then never again unless asked. */
 export function Hints() {
   return (
     <p className={`${css.lines} ${css.hints}`}>
       <span>
-        <Key>W</Key>
-        <Key>A</Key>
-        <Key>S</Key>
-        <Key>D</Key>
+        <Walk />
         walk
       </span>
       <span>
@@ -18,15 +15,15 @@ export function Hints() {
         sprint
       </span>
       <span>
-        <Key>Q</Key>
+        <Key pad={["\u2191", "\u2191"]}>Q</Key>
         the wind shows the way
       </span>
       <span>
-        <Key>H</Key>
+        <Key pad={["\u2193", "\u2193"]}>H</Key>
         his cloak
       </span>
       <span>
-        <Key>Esc</Key>
+        <Key pad={["Menu", "Options"]}>Esc</Key>
         menu
       </span>
     </p>

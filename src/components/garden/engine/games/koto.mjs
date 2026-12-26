@@ -165,7 +165,10 @@ export default class Playing {
   dispose() {}
 
   key(name) {
-    const n = KEYS.indexOf(name);
+    const n =
+      name === " " && this.over === null
+        ? (this.due() ?? 0) // space finds the string that comes next
+        : KEYS.indexOf(name);
     const digit = "123456789".indexOf(name);
     if (n < 0 && digit < 0) {
       if (

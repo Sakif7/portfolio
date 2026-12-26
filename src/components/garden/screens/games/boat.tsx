@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import type { BoatState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key } from "../parts";
+import { Key, Ring, Walk } from "../parts";
 
 const NEAR: Record<string, string> = {
   jetty: "Step onto the jetty",
@@ -92,7 +92,7 @@ export function Boat({
             className={css.near}
             onClick={() => onKey("use")}
           >
-            <span className={css.ring}>E</span>
+            <Ring />
             {NEAR[near]}
           </button>
         ) : null}
@@ -100,9 +100,7 @@ export function Boat({
       {phase === "row" && !tried.includes("go") ? (
         <p className={`${css.lines} ${css.steer}`}>
           <span>
-            {["W", "A", "S", "D"].map((k) => (
-              <Key key={k}>{k}</Key>
-            ))}
+            <Walk />
             row
           </span>
           <span>

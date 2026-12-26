@@ -46,7 +46,8 @@ import { Shoot } from "./screens/games/shoot";
 import { Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
 import { Menu } from "./screens/menu";
-import { Close } from "./screens/parts";
+import { choose, isWay, roam } from "./roam";
+import { Close, Ring } from "./screens/parts";
 import { Photo } from "./screens/photo";
 import type { Ending, GardenPage, PlaceId, RoadStone } from "./types";
 import { FIRST, known, type Wish, words as inWords } from "./wishes";
@@ -150,6 +151,7 @@ export function Garden({
   const [face, setFace] = useState("serious");
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
+  const [by, setBy] = useState<"keys" | "pad" | "ps">("keys");
   const [film, setFilm] = useState(-1);
   const [where, setWhere] = useState<Where>("garden");
   const [travel, setTravel] = useState<string | null>(null);
@@ -232,6 +234,9 @@ export function Garden({
       if (key === "book" && recall().stamps.length > 0) show("book");
       return;
     }
+    const box = root.current;
+    if (box && isWay(key)) return roam(box, key);
+    if (box && key === "enter" && by !== "keys" && choose(box)) return;
     if (mode === "film") {
       if (key !== "enter") game.current?.skip();
       else root.current?.querySelector<HTMLElement>("[data-enter]")?.click();
@@ -372,6 +377,8 @@ export function Garden({
               ...detail,
             }) as GameState,
         );
+      case "by":
+        return setBy(detail);
       case "key":
         return onKey(detail);
       default:
@@ -519,6 +526,7 @@ export function Garden({
       className={css.garden}
       data-ready={phase === "ready" ? "" : undefined}
       data-below={below ? "" : undefined}
+      data-by={by === "keys" ? undefined : by}
     >
       <h1 className={css.hidden}>Sakif&apos;s garden</h1>
       <div ref={host} className={css.host} />
@@ -532,7 +540,7 @@ export function Garden({
             className={`${css.near} ${stamps.includes(near as PlaceId) ? css.done : ""}`}
             onClick={() => game.current?.press("use")}
           >
-            <span className={css.ring}>E</span>
+            <Ring />
             {name(near)}
           </button>
         ) : null}

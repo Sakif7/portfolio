@@ -274,6 +274,8 @@ export interface RamenState {
   /** What he picked: one broth, and what goes on top, by number. */
   broth: number;
   tops: number[];
+  /** The one the arrows stand on. */
+  mark?: number;
   /** He is at it just now; how many bites are left. */
   busy: boolean;
   left: number;
@@ -354,8 +356,10 @@ export interface Happenings {
   evening: boolean;
   wear: Wear;
   mask: Worn;
-  /** A key that belongs to a panel: enter, back, menu, map, book, photo. */
+  /** A key that belongs to a panel: enter, back, menu, map, book, photo; or which way an arrow of the gamepad points. */
   key: string;
+  /** What he is steered with now: ps is a gamepad with a PlayStation's signs. */
+  by: "keys" | "pad" | "ps";
   fps: { fps: number; scale: number; tris: number; calls: number };
 }
 

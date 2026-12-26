@@ -2,6 +2,7 @@
 // and then only told the time, where the camera is and where he stands.
 import * as THREE from "three";
 import { Land } from "./land.mjs";
+import { outside } from "./outside.mjs";
 import * as S from "./shaders.mjs";
 
 const GREEN = [
@@ -233,13 +234,17 @@ export class World extends Land {
           M: { value: this.meta.M.pano },
           eveMap: { value: pano },
           eveM: { value: 1 },
+          farMap: { value: this.farMap() },
+          skyMap: { value: this.skyMap() },
         },
         { depthWrite: false },
       ),
     );
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -10;
-    this.scene.add(this.dome);
+    // last of all that is solid: it only fills what is still empty
+    this.dome.renderOrder = 5;
+    this.outside = outside(this);
+    this.scene.add(this.dome, this.outside.group);
     const g = new THREE.InstancedBufferGeometry();
     g.index = this.quad.index;
     for (const key in this.quad.attributes)
@@ -276,6 +281,7 @@ export class World extends Land {
     const dome = this.dome.material.uniforms;
     dome.eveMap.value = pictures.pano;
     dome.eveM.value = M.pano;
+    this.outside.dusk(pictures, M);
     const color2 = new THREE.BufferAttribute(corner, 4, true);
     for (const m of this.thin) m.geometry.setAttribute("color2", color2);
     for (const { from, use, shapes } of this.lots) {
@@ -375,6 +381,7 @@ export class World extends Land {
 
   see(camera) {
     super.see(camera, this.u.thin.value);
+    this.outside.see(camera);
   }
 
   dispose() {

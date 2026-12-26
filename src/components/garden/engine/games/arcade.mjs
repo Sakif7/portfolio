@@ -176,13 +176,11 @@ export default class Arcade {
   // his metal hand on the stick, the other one over the buttons
   lead(dt) {
     const { hands, push, over } = this;
-    const { hall, mover, down } = this.k;
+    const { hall, mover } = this.k;
     const [x, y, z] = hall.meta.arcades[this.i];
     const own = ([a, left, up]) =>
       Hands.own(mover, hall.place(x + a, y + left, z + up));
-    const to =
-      (down("KeyA") || down("ArrowLeft") ? 1 : 0) -
-      (down("KeyD") || down("ArrowRight") ? 1 : 0);
+    const to = -this.k.push().x;
     push.x += (to - push.x) * (1 - Math.exp(-dt * 22));
     push.one *= Math.exp(-dt * 16);
     push.two *= Math.exp(-dt * 16);
@@ -267,31 +265,31 @@ export default class Arcade {
         this.again();
       return true;
     }
-    if ([" ", "w", "e", "d", "enter", "k"].includes(name))
+    if ([" ", "w", "e", "d", "enter", "k", "q"].includes(name))
       this.k.sound.button();
     if (name === " " || name === "w") {
       this.pad.jump = true;
       this.push.one = 1;
     }
     if (name === " ") this.held.add(" ");
-    if (["e", "d", "enter", "k"].includes(name)) {
+    if (["e", "d", "enter", "k", "q"].includes(name)) {
       this.pad.cut = true;
       this.push.two = 1;
     }
-    return [" ", "w", "a", "s", "d", "e", "enter", "k"].includes(name);
+    return [" ", "w", "a", "s", "d", "e", "enter", "k", "q"].includes(name);
   }
 
   update(_, real) {
     if (!this.phase) return;
     this.t += real;
     const { cart, pad } = this;
-    const { down } = this.k;
-    const held = this.held.has(" ") || down("KeyW") || down("ArrowUp");
+    const go = this.k.push();
+    const held = this.held.has(" ") || go.y > 0.5;
     const full = {
       ...pad,
       held,
-      left: down("KeyA") || down("ArrowLeft"),
-      right: down("KeyD") || down("ArrowRight"),
+      left: go.x < -0.4,
+      right: go.x > 0.4,
     };
     // it steps evenly, however fast the picture comes
     this.rest = Math.min(0.1, (this.rest ?? 0) + real);

@@ -21,6 +21,8 @@ export const WORN = ["face", "side", "off"];
 const PULL = [0.4, 0.8];
 /** Where the red of its cord is in the picture: the cheek of the red demon. */
 export const RED = [(2.5 + 0.497 * 0.62) / 4, 1 - (0.5 - 0.497 * 0.02) / 2];
+/** Above this are only ears and horns, in the numbers of his model. */
+const BROW = 0.895;
 /** The middle of a mask on his face, in the numbers of his model. */
 export const MIDDLE = new V(0, 0.776, 0.16);
 const soft = (x) => {
@@ -162,6 +164,19 @@ export class Mask {
     this.update(0);
   }
 
+  /** Under a hood ears and horns lie flat, or they would come out of the cloth. */
+  flat(g) {
+    if (g.userData.flat) return g.userData.flat;
+    const low = g.clone();
+    const { position: p } = low.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const over = p.getY(i) - BROW;
+      if (over > 0) p.setXY(i, p.getX(i) * (1 - 2.4 * over), BROW + over * 0.5);
+    }
+    low.userData = { bare: g.userData.bare };
+    return (g.userData.flat = low);
+  }
+
   /**
    * On to his face, to the side, or off, with his left hand where he has it
    * free.
@@ -215,10 +230,10 @@ export class Mask {
       if (u >= 1) this.pull = null;
     }
     const held = this.follow?.();
-    mesh.geometry.setDrawRange(
-      0,
-      held ? mesh.geometry.userData.bare : Infinity,
-    );
+    const hood = !held && this.him.worn === "hood";
+    const own = this.shapes[this.kind];
+    const g = (mesh.geometry = hood ? this.flat(own) : own);
+    g.setDrawRange(0, held || hood ? g.userData.bare : Infinity);
     // from the page's axes into those of his head
     if (held) mesh.matrix.copy(mesh.parent.matrixWorld).invert().multiply(held);
     else mesh.matrix.multiplyMatrices(this.bind, Mask.seat(this.k));
@@ -226,7 +241,10 @@ export class Mask {
   }
 
   dispose() {
-    for (const g of Object.values(this.shapes)) g.dispose();
+    for (const g of Object.values(this.shapes)) {
+      g.userData.flat?.dispose();
+      g.dispose();
+    }
     this.paint?.dispose();
     this.mesh?.material.dispose();
   }

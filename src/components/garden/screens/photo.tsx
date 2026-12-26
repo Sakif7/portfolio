@@ -1,6 +1,6 @@
 import type { Pose, Wear, Worn } from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { Key } from "./parts";
+import { By, Key } from "./parts";
 
 const CLOAK: { name: Wear; label: string }[] = [
   { name: "off", label: "Off" },
@@ -101,7 +101,7 @@ export function Photo({
       </div>
       <div className={css.tools}>
         <button type="button" data-enter onClick={onTake}>
-          <Key>Enter</Key>
+          <Key pad={["A", "\u2715"]}>Enter</Key>
           Save the picture
         </button>
         <label className={css.blur}>
@@ -114,7 +114,12 @@ export function Photo({
             onChange={(event) => onBlur(Number(event.target.value))}
           />
         </label>
-        <span>Drag to turn, scroll to come closer</span>
+        <span>
+          <By
+            keys="Drag to turn, scroll to come closer"
+            pad="The sticks turn and move, the triggers come closer"
+          />
+        </span>
         <button type="button" onClick={onClose}>
           <Key>Esc</Key>
           Back

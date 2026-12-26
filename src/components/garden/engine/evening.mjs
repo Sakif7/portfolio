@@ -27,17 +27,17 @@ export async function loadEvening({
   aniso,
   get = read,
 }) {
-  const names = [...SHEETS, "pano"];
+  const names = [...SHEETS, "pano", "near"];
   const [light, ...files] = await Promise.all([
     get(`${base}evening/light.bin`, undefined, signal),
     ...names.map((n) => get(`${base}evening/${n}.avif`, undefined, signal)),
   ]);
   const pictures = {};
   for (const [i, n] of names.entries()) {
-    const small = half && n !== "pano";
+    const whole = n === "pano" || n === "near";
     pictures[n] = await texture(files[i], {
-      mip: n !== "pano",
-      half: small,
+      mip: !whole,
+      half: half && !whole,
       aniso,
     });
     signal?.throwIfAborted();

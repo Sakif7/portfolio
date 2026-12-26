@@ -105,13 +105,13 @@ export function Drum({
       {hint ? (
         <p className={css.sticks}>
           <span data-red>
-            <Key>F</Key>
-            <Key>J</Key>
+            <Key pad={["A", "\u2715"]}>F</Key>
+            <Key pad={["\u2193", "\u2193"]}>J</Key>
             or click: the middle
           </span>
           <span>
-            <Key>D</Key>
-            <Key>K</Key>
+            <Key pad={["X", "\u25a1"]}>D</Key>
+            <Key pad={["Y", "\u25b3"]}>K</Key>
             or right click: the edge
           </span>
         </p>

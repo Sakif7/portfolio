@@ -156,7 +156,7 @@ export async function startGame(canvas, o) {
   for (const n of names) {
     list.push(
       await texture(data.pictures[n], {
-        mip: n !== "pano",
+        mip: n !== "pano" && n !== "near",
         half: weak && big.has(n),
         repeat: n === "detail",
         aniso,
@@ -261,7 +261,14 @@ export async function startGame(canvas, o) {
   );
   const film = new Picture(R, world, meta, numbers, { samples: weak ? 2 : 4 });
 
-  const late = { t: 0, to: 0, sec: 10, ready: false, loading: null };
+  const late = {
+    t: 0,
+    to: 0,
+    sec: 10,
+    ready: false,
+    loading: null,
+    px: new THREE.Vector2(1 / 1280, 1 / 720),
+  };
   /** What the visitor wrote at the computer. */
   wishes = new Wishes({
     R,
@@ -692,6 +699,7 @@ export async function startGame(canvas, o) {
     controls.on = mode === "play" || mode === "photo" || roams;
     controls.hold = mode === "play" || roams;
     controls.playing = mode === "game" && !roams;
+    controls.posing = mode === "photo";
     controls.keys.clear();
     if (mode !== "play" && !roams) controls.release();
   }
@@ -883,7 +891,9 @@ export async function startGame(canvas, o) {
     /** The visitor asked for less motion. */
     calm,
     /** Is this key held just now? */
-    down: (code) => controls.keys.has(code),
+    down: (code) => controls.held(code),
+    /** Where keys or stick push: { x, y }, right and up. */
+    push: (what) => controls.push(what),
     /** The best score so far, as the page remembers it. */
     best: (game) => o.best?.(game) ?? 0,
     ground,
@@ -1252,6 +1262,9 @@ export async function startGame(canvas, o) {
       light.dusk(d.amb);
       mirrors[1] = shine(R, d.env);
       late.lamps = new Lanterns(world, meta.evening);
+      const { Afar } = await import("./afar.mjs");
+      off.signal.throwIfAborted();
+      late.afar = new Afar(world, sound, late.px);
       late.posts = meta.evening.path.map(([x, y]) => {
         const post = { x, z: -y, r: 0.12, on: false };
         ground.posts.push(post);
@@ -1443,7 +1456,7 @@ export async function startGame(canvas, o) {
 
   // in a game the letters are only letters
   const letter = (key) => state.mode === "game" && !!state.game?.key(key);
-  const controls = new Controls(canvas, press, letter);
+  const controls = new Controls(canvas, press, letter, (by) => tell("by", by));
   const off = new AbortController();
   addEventListener(
     "pointermove",
@@ -1454,6 +1467,15 @@ export async function startGame(canvas, o) {
     },
     { signal: off.signal },
   );
+  // a gamepad's button doesn't count: then sound waits for a key or a click
+  for (const what of ["keydown", "pointerdown"])
+    addEventListener(
+      what,
+      () => {
+        if (sound.ready && sound.c.state === "suspended") sound.start();
+      },
+      { signal: off.signal },
+    );
 
   // ---- size
   let scale = 1;
@@ -1471,6 +1493,7 @@ export async function startGame(canvas, o) {
     R.setPixelRatio(pr);
     R.setSize(W, H, false);
     film.size(W * pr, H * pr);
+    late.px.set(1 / (W * pr), 1 / (H * pr));
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
   }
@@ -1554,6 +1577,7 @@ export async function startGame(canvas, o) {
       world.update(t);
       props.update(t, dt);
       home.fish?.update(dt);
+      late.afar?.update(dt, late.t > 0.85 && mode !== "film");
       for (const x of toys) x.update?.(dt);
       wishes.update(t, dt);
       // near the workshop the hall is fetched, so that the lift need not wait
@@ -1860,6 +1884,7 @@ export async function startGame(canvas, o) {
       wishes.dispose();
       props.dispose();
       late.lamps?.dispose();
+      late.afar?.dispose();
       him.dispose();
       for (const m of mirrors) for (const t of Object.values(m)) t.dispose();
       film.dispose();

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { ShootState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key, Keys } from "../parts";
+import { By, Key, Keys } from "../parts";
 
 const CORKS = 6;
 const NAMES: Record<string, string> = {
@@ -82,7 +82,8 @@ export function Shoot({
         ) : !tried ? (
           <div>
             <p className={css.first}>
-              Aim with the mouse, <Key>Click</Key> to shoot
+              Aim with the <By keys="mouse" pad="stick" />, <Key>Click</Key> to
+              shoot
             </p>
             <p>What falls off its shelf is yours</p>
           </div>

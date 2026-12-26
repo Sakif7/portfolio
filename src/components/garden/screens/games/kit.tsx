@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { KitState } from "../../engine/game.mjs";
 import css from "../../garden.module.css";
-import { Key } from "../parts";
+import { By, Key } from "../parts";
 
 const clock = (t: number) =>
   `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -65,7 +65,16 @@ export function Kit({
                 : `${step} of ${of}`}
           </span>
           {first && step === 0 && phase !== "wrong" ? (
-            <span>Press its number, or click the part</span>
+            <span>
+              <By
+                keys="Press its number, or click the part"
+                pad={
+                  <>
+                    Go to it, and <Key>Space</Key> takes it
+                  </>
+                }
+              />
+            </span>
           ) : null}
         </p>
       ) : phase === "done" ? (
