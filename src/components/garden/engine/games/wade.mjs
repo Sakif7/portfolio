@@ -518,7 +518,7 @@ export default class Wade {
 
   look(dt) {
     const { eye, titan, cam } = this;
-    if (this.phase === "in" || this.phase === "climb") return this.before();
+    if (this.phase === "in" || this.phase === "climb") return this.front();
     if (!titan || this.k.here() !== this.site) return eye;
     const { p } = titan;
     const to = (this.v1 ??= new V());
@@ -622,7 +622,7 @@ export default class Wade {
   }
 
   // down in the hall: past him, up at it; then its face
-  before() {
+  front() {
     const { eye, t } = this;
     const { hall } = this.k;
     const s = ease(t / 5);

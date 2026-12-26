@@ -247,7 +247,7 @@ export default class Row {
   }
 
   /** Before he moves: the boat goes on, and takes him with it. */
-  before(dt) {
+  ferry(dt) {
     const { boat } = this.site;
     const { mover, walker, sound } = this.k;
     const rows = this.phase === "row";

@@ -625,12 +625,12 @@ export default class Building {
       if (turn) {
         const { free, on } = this.plan;
         const k = soft((this.t - free + 0.1) / (on - free - 0.06));
-        this.before ??= this.turn;
-        this.turn = this.before + (turn - this.before) * k;
+        this.stood ??= this.turn;
+        this.turn = this.stood + (turn - this.stood) * k;
       } else {
         const sway = this.phase === "pick" ? 0.16 * Math.sin(time * 0.7) : 0;
         this.turn += (sway - this.turn) * (1 - Math.exp(-dt * 3));
-        this.before = null;
+        this.stood = null;
       }
     }
     this.model.rotation.set(

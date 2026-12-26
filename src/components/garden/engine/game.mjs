@@ -1513,7 +1513,8 @@ export async function startGame(canvas, o) {
       if (!beside) follow.snap(mover);
       if (mode === "play") cutTo(beside ? 0.7 : 0.9);
     }
-    game?.before?.(dt);
+    // what carries him goes first
+    game?.ferry?.(dt);
     const seen = lookFor();
     // a game may say what he looks at, or even how he holds his head
     const head = game?.head ?? (game?.gaze ? toward(game.gaze) : seen);
