@@ -67,7 +67,7 @@ export default class Row {
     boat.place(boat.berth.x, boat.berth.z, boat.berth.yaw);
     this.k.him.lamp.wide = { mid: boat.p, half: 4.2 };
     this.site.light.glows.push(this.small);
-    this.k.face.base = "calm";
+    this.k.face.base = "easy";
     Object.assign(this.cam, {
       yaw: boat.yaw,
       pitch: 0.2,
@@ -223,7 +223,7 @@ export default class Row {
     mover.yaw = Math.PI + turn;
     walker.begin("bench", 0);
     Object.assign(this.cam, { yaw: 3.1, pitch: 0.05, idle: 0, far: 4 });
-    this.k.face.base = "calm";
+    this.k.face.base = "easy";
     sound.play("cloth", { loud: -34 });
     this.tell({ near: null });
   }

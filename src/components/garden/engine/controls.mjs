@@ -14,6 +14,7 @@ const PRESS = {
   Escape: "back",
   KeyJ: "cut",
   KeyH: "cloak",
+  KeyG: "mask",
 };
 const GO = {
   KeyW: [0, 1],
@@ -44,7 +45,7 @@ const PAD = {
   12: "wind",
   13: "cloak",
   14: "none",
-  15: "none",
+  15: "mask",
 };
 
 export class Controls {
@@ -192,6 +193,7 @@ export class Controls {
   touch(e) {
     if (this.playing) {
       if (e.button === 0) this.squeeze(true);
+      else if (e.button === 2) this.letter("click2");
       return;
     }
     if (e.pointerType === "touch") {

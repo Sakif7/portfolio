@@ -5,6 +5,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // how much of each movement of his face makes an emotion
 export const MOODS = {
   serious: { browDown: 0.42, squint: 0.12 },
+  // at rest, with his eyes open
+  easy: { browDown: 0.14, smile: 0.14 },
   focused: { browDown: 1, squint: 0.75 },
   smirk: { smirk: 1.25, browL: 0.9, browDown: 0.25, squint: 0.3, gazeX: 0.35 },
   smile: { smile: 1.15, happy: 0.3, browUp: 0.35 },

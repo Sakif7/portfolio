@@ -214,7 +214,7 @@ export default class Fishing {
     this.hand.add(this.rod);
     this.rod.traverse((o) => o.layers.set(1));
     this.rod.castShadow = true;
-    face.base = "calm";
+    face.base = "easy";
     this.ready(null, true);
   }
 
@@ -422,7 +422,7 @@ export default class Fishing {
 
   lost(why) {
     const { sound, face } = this.k;
-    face.base = "calm";
+    face.base = "easy";
     face.show(why === "snap" ? "surprised" : "tired", 1.6);
     if (why === "snap") sound.snap();
     else sound.plop(0.6);
@@ -488,7 +488,7 @@ export default class Fishing {
         ? "focused"
         : this.phase === "caught"
           ? "smile"
-          : "calm";
+          : "easy";
     const a = walker.act;
     if (this.phase === "back") {
       // he holds the rod back for as long as the key is down

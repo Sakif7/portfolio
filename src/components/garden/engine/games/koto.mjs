@@ -129,7 +129,7 @@ export default class Playing {
     mover.place(him.x, him.z, yaw);
     follow.snap(mover);
     walker.first = light.first = true;
-    face.base = "calm";
+    face.base = "easy";
     walker.begin(HAND[0], 0);
     this.reach = 0.5;
     this.want = 0.5;

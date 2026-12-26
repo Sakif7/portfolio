@@ -42,6 +42,8 @@ export class Light {
     this.first = true;
     this.eve = 0;
     this.fixed = [];
+    /** Six sides that hold instead of those of the map, or null. */
+    this.over = null;
     /** Small flames near him: { at, tone, k }, k is how strong at one metre. */
     this.glows = [];
   }
@@ -150,7 +152,9 @@ export class Light {
   /** Follows him; the change of light takes a moment, as eyes do. */
   update(dt, p) {
     this.now ??= this.u.amb.value.map((v) => v.clone());
-    this.sides(p.x, p.z, this.now);
+    // a place of its own, such as a tower, has its light by name
+    if (this.over) this.over.forEach((v, i) => this.now[i].copy(v));
+    else this.sides(p.x, p.z, this.now);
     for (const { at, tone, k } of this.glows) {
       const d = [at.x - p.x, at.y - p.y - 1.15, at.z - p.z];
       const far = Math.hypot(...d);
@@ -552,6 +556,23 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
       }
     });
   };
+  /**
+   * Something more for him to wear, on one of his bones, in the light that is
+   * on him.
+   * @returns the way from the numbers of his model to that bone
+   */
+  const give = (mesh, bone) => {
+    const m = mesh.material;
+    const { bones, boneInverses } = part.body.skeleton;
+    ready(m);
+    m.flatShading = false;
+    m.side = THREE.DoubleSide;
+    mesh.layers.set(1);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    poser.b[bone].add(mesh);
+    return boneInverses[bones.indexOf(poser.b[bone])].clone();
+  };
   /** With his own eyes: only his arms are to be seen. */
   const eyes = (on) => {
     own.eyes.value = on ? 1 : 0;
@@ -563,6 +584,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     life,
     walker,
     face,
+    give,
     wear,
     get worn() {
       return worn;

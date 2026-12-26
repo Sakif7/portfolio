@@ -227,7 +227,7 @@ export class Land {
     // is far away is drawn thinner and simpler
     const near = [0, 1, 2, 3].map((k) => shape("grass" + k));
     const far = [0, 1].map((k) => shape("grassfar" + k));
-    P.grass.cells.forEach(([from, n, x, y, z], i) => {
+    P.grass?.cells.forEach(([from, n, x, y, z], i) => {
       const m = this.leaf(GRASS, 0.018, K.grass, 0, n);
       const mesh = this.copies("grass", near[i % 4], m, {
         range: [from, n],
@@ -244,7 +244,7 @@ export class Land {
       });
     });
     const petal = shape("petal0");
-    P.pg.cells.forEach(([from, n, x, y, z]) => {
+    P.pg?.cells.forEach(([from, n, x, y, z]) => {
       const mesh = this.copies("pg", petal, this.petals(K.petal), {
         range: [from, n],
         layer: 1,
@@ -257,9 +257,10 @@ export class Land {
       });
     });
     for (let k = 0; k < 2; k++) {
-      this.copies("tall", shape("tall" + k), this.leaf(GRASS, 0.05, K.tall), {
-        pick: (i) => i % 2 === k,
-      });
+      if (P.tall)
+        this.copies("tall", shape("tall" + k), this.leaf(GRASS, 0.05, K.tall), {
+          pick: (i) => i % 2 === k,
+        });
       this.copies(
         "bush",
         shape("bush" + k),

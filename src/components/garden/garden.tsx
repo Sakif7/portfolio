@@ -29,14 +29,20 @@ import { Film } from "./screens/film";
 import { Arcade } from "./screens/games/arcade";
 import { Boat } from "./screens/games/boat";
 import { Code } from "./screens/games/code";
+import { Drum } from "./screens/games/drum";
 import { Duel } from "./screens/games/duel";
 import { Titan } from "./screens/games/titan";
+import { Works } from "./screens/games/works";
 import { Fish } from "./screens/games/fish";
 import { Forge } from "./screens/games/forge";
 import { Kit } from "./screens/games/kit";
+import { Goldfish } from "./screens/games/goldfish";
 import { Koto } from "./screens/games/koto";
+import { Masks } from "./screens/games/masks";
 import { Pot } from "./screens/games/pot";
+import { Ramen } from "./screens/games/ramen";
 import { Row } from "./screens/games/row";
+import { Shoot } from "./screens/games/shoot";
 import { Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
 import { Menu } from "./screens/menu";
@@ -63,14 +69,22 @@ const THINGS: Record<string, string> = {
   duel: "Fight a machine",
   titan: "Climb in",
   boat: "Take the boat",
+  masks: "Try on a mask",
+  drum: "Up to the big drum",
+  goldfish: "Catch a goldfish",
+  shoot: "Shoot for a prize",
+  ramen: "Sit down for noodles",
+  works: "Light the fireworks",
   "way-dojo": "Up to the dojo",
   "way-lake": "Down to the lake",
+  "way-street": "Out to the festival",
   "way-garden": "Back to the garden",
 };
 /** The places beyond the fence. */
 const BEYOND: Record<string, string> = {
   dojo: "The dojo on the hill",
   lake: "The lake",
+  street: "The festival street",
 };
 /** How many model kits the cabinet has room for. */
 const CABINET = 12;
@@ -78,6 +92,8 @@ const CABINET = 12;
 const PEGS = 3;
 /** How many pots the shelf by the wheel has room for. */
 const SHELF = 6;
+/** How many goldfish the pond takes in. */
+const POND = 14;
 
 function onSmallChange(notify: () => void) {
   const query = matchMedia(SMALL);
@@ -138,8 +154,18 @@ export function Garden({
   const [where, setWhere] = useState<Where>("garden");
   const [travel, setTravel] = useState<string | null>(null);
   const [built, setBuilt] = useState(false);
-  const { stamps, fish, sound, ended, evening, wear, wishes, blades, pots } =
-    useMemory();
+  const {
+    stamps,
+    fish,
+    sound,
+    ended,
+    evening,
+    wear,
+    mask,
+    wishes,
+    blades,
+    pots,
+  } = useMemory();
 
   const show = (next: Mode) => {
     if (next === "map" && game.current) setHim(game.current.where());
@@ -238,6 +264,19 @@ export function Garden({
       if (news.score > (arcade[news.game] ?? 0))
         remember({ arcade: { ...arcade, [news.game]: news.score } });
     }
+    if (news.id === "drum" && news.share !== undefined) {
+      const { arcade } = recall();
+      if (news.share > (arcade.drum ?? 0))
+        remember({ arcade: { ...arcade, drum: news.share } });
+    }
+    if (news.id === "goldfish" && news.phase === "done" && news.kinds)
+      remember({
+        goldfish: [...recall().goldfish, ...news.kinds].slice(-POND),
+      });
+    if (news.id === "shoot" && news.phase === "done" && news.won)
+      remember({
+        prizes: [...new Set([...recall().prizes, ...news.won])],
+      });
     if (news.id === "forge" && news.seed !== undefined)
       remember({ blades: [...recall().blades, news.seed].slice(-PEGS) });
     if (news.id === "pot" && news.pot)
@@ -283,6 +322,8 @@ export function Garden({
         return remember({ evening: detail });
       case "wear":
         return remember({ wear: detail });
+      case "mask":
+        return remember({ mask: detail });
       case "near":
         return setNear(detail);
       case "stone":
@@ -371,6 +412,7 @@ export function Garden({
         resume: takeSpot(),
         evening: recall().evening,
         wear: recall().wear,
+        mask: recall().mask,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
         duels: recall().duels,
@@ -378,6 +420,8 @@ export function Garden({
         floats: recall().floats,
         blades: recall().blades,
         pots: recall().pots,
+        goldfish: recall().goldfish,
+        prizes: recall().prizes,
         wishes: known(recall().wishes ?? []),
         words: inWords,
         best: (id) => recall().arcade[id] ?? 0,
@@ -550,6 +594,29 @@ export function Garden({
               onKey={(key) => game.current?.press(key)}
               onWrite={(text, done) => game.current?.write(text, done)}
             />
+          ) : playing.id === "drum" ? (
+            <Drum
+              state={playing}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "goldfish" ? (
+            <Goldfish
+              state={playing}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "shoot" ? (
+            <Shoot
+              state={playing}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
+          ) : playing.id === "ramen" ? (
+            <Ramen state={playing} onKey={(key) => game.current?.press(key)} />
+          ) : playing.id === "works" ? (
+            <Works state={playing} />
+          ) : playing.id === "masks" ? (
+            <Masks state={playing} onKey={(key) => game.current?.press(key)} />
           ) : playing.id === "arcade" ? (
             <Arcade state={playing} />
           ) : playing.id === "code" ? (
@@ -682,6 +749,7 @@ export function Garden({
           faces={lists.faces}
           face={face}
           wear={wear}
+          mask={mask}
           blur={blur}
           onPose={(next) => {
             setPose(next);
@@ -692,6 +760,7 @@ export function Garden({
             game.current?.face(next);
           }}
           onWear={(next) => game.current?.wear(next)}
+          onMask={(next) => game.current?.mask(next)}
           onBlur={(next) => {
             setBlur(next);
             game.current?.lens(next);

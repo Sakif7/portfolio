@@ -152,6 +152,18 @@ export class Site extends Land {
     });
   }
 
+  /**
+   * The light from six sides at a single thing that was measured by name: the
+   * third mask, the top of the tower. Else that of the map at x, z.
+   */
+  sixAt(name, i = 0, x = 0, z = 0) {
+    const six = Array.from({ length: 6 }, () => new V());
+    const row = this.meta.at?.[name]?.[i];
+    if (row) six.forEach((v, k) => v.fromArray(row, k * 3));
+    else this.light.sides(x, z, six);
+    return six;
+  }
+
   /** From the place's Blender axes (x east, y north, z up) to the page's. */
   place(x, y, z = 0) {
     return new V(x, z, -y);

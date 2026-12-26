@@ -7,6 +7,31 @@ export function Key({ children }: { children: ReactNode }) {
   return <kbd className={css.key}>{children}</kbd>;
 }
 
+/** What he can do now, each with its key; a click does the same. */
+export function Keys({
+  list,
+  onKey,
+}: {
+  list: string[][];
+  onKey: (key: string) => void;
+}) {
+  return (
+    <p className={css.keyrow}>
+      {list.map(([key, what]) => (
+        <button
+          key={key}
+          type="button"
+          tabIndex={-1}
+          onClick={() => onKey(key.toLowerCase())}
+        >
+          <Key>{key}</Key>
+          {what}
+        </button>
+      ))}
+    </p>
+  );
+}
+
 /** A place's stamp, in the colour of the text around it. */
 export function Stamp({ id, className }: { id: string; className?: string }) {
   return (

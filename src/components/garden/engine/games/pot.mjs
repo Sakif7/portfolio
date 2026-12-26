@@ -100,7 +100,7 @@ export default class Throwing {
     mover.lift = mover.p.y = this.mid.y - WHEEL[2];
     follow.snap(mover);
     walker.first = light.first = true;
-    face.base = "calm";
+    face.base = "easy";
     light.more(0.5);
     this.lump();
   }

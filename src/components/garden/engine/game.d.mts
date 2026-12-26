@@ -22,6 +22,12 @@ export interface Pose {
 /** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
 export type Wear = "off" | "cloak" | "hood";
 
+/** A mask from the festival: which one, and where he has it. */
+export interface Worn {
+  kind: string;
+  how: "face" | "side" | "off";
+}
+
 export type Mode =
   "title" | "play" | "book" | "map" | "menu" | "photo" | "film" | "game";
 
@@ -210,8 +216,99 @@ export interface BoatState {
   floats?: Float[];
 }
 
+/** Up on the drum tower. */
+export interface DrumState {
+  id: "drum";
+  phase: "ready" | "play" | "done";
+  /** So many strokes in a row, and how the last one was. */
+  run: number;
+  how?: "great" | "good" | "early" | "late" | "other";
+  /** Counts up with every stroke. */
+  hoop: number;
+  /** Nobody has struck yet: then the keys are named. */
+  hint: boolean;
+  /** Strokes at the end, where only speed counts. */
+  rolled: number;
+  /** How it went, in per cent, and the best before that. */
+  share: number;
+  hits: number;
+  all: number;
+  longest: number;
+  before: number;
+}
+
+/** At the tub with the goldfish. */
+export interface GoldfishState {
+  id: "goldfish";
+  phase: "play" | "done";
+  /** Papers that are still whole, and whether one has just torn. */
+  left: number;
+  torn: boolean;
+  /** How many swim in his bowl. */
+  count: number;
+  /** One lies on the paper just now. */
+  carries: boolean;
+  /** He has dipped the hoop once. */
+  tried: boolean;
+  /** What they look like, once it's over: 0 red, 1 white and red, 2 black, 3 gold. */
+  kinds?: number[];
+}
+
+/** At the shooting stall. */
+export interface ShootState {
+  id: "shoot";
+  phase: "play" | "done";
+  /** Corks that are left; ready: one is in the barrel. */
+  left: number;
+  ready: boolean;
+  tried: boolean;
+  /** What went over the edge, by its kind, and what the last one is called. */
+  won: string[];
+  last?: string;
+}
+
+/** On a stool at the noodle stall. */
+export interface RamenState {
+  id: "ramen";
+  phase: "order" | "thanks" | "eat" | "soup" | "done";
+  /** What he picked: one broth, and what goes on top, by number. */
+  broth: number;
+  tops: number[];
+  /** He is at it just now; how many bites are left. */
+  busy: boolean;
+  left: number;
+  tried: boolean;
+}
+
+/** By the river, with the fireworks. */
+export interface WorksState {
+  id: "works";
+  /** tube: he holds the one that spits fire; sky: only what flies is left. */
+  phase: "tube" | "sky";
+  /** How many the visitor has sent up, and in which colours. */
+  count: number;
+  tone: number;
+  /** Nobody has sent one up yet. */
+  hint: boolean;
+}
+
+/** At the stall with the masks. */
+export interface MasksState {
+  id: "masks";
+  /** choose: before the rack; tie: he puts one on; on: it's on his face. */
+  phase: "choose" | "tie" | "on";
+  kind: string;
+  how: Worn["how"];
+}
+
 export type GameState =
   | BoatState
+  | DrumState
+  | GoldfishState
+  | ShootState
+  | RamenState
+  | WorksState
+  | MasksState
   | DuelState
   | TitanState
   | RowState
@@ -229,7 +326,7 @@ export type GameNews = {
 }[GameState["id"]];
 
 /** The garden, the hall under the workshop, or a place beyond the fence. */
-export type Where = "garden" | "hall" | "dojo" | "lake";
+export type Where = "garden" | "hall" | "dojo" | "lake" | "street";
 
 /** Everything that happens in the garden, by name. */
 export interface Happenings {
@@ -256,6 +353,7 @@ export interface Happenings {
   /** Evening comes, or goes. */
   evening: boolean;
   wear: Wear;
+  mask: Worn;
   /** A key that belongs to a panel: enter, back, menu, map, book, photo. */
   key: string;
   fps: { fps: number; scale: number; tris: number; calls: number };
@@ -295,6 +393,8 @@ export interface Game {
   run(): void;
   /** Without a word: the cloak on, then its hood up, then both off. */
   wear(what?: Wear): void;
+  /** Without a word: his mask to the side of his head, off, on his face again. */
+  mask(how?: Worn["how"]): boolean;
   lens(blur: number): void;
   photo(): Promise<Blob | null>;
   press(name: string): boolean;
@@ -327,6 +427,7 @@ export interface GameOptions {
   /** Opens in the evening. */
   evening?: boolean;
   wear?: Wear;
+  mask?: Worn | null;
   /** For visitors who asked for less motion: cuts instead of flights. */
   calm?: boolean;
   /** The numbers of the model kits he has built, the oldest first. */
@@ -341,6 +442,10 @@ export interface GameOptions {
   blades?: number[];
   /** The pots he has made, the oldest first. */
   pots?: Pot[];
+  /** The goldfish in his pond, by what they look like. */
+  goldfish?: number[];
+  /** What he has won at the shooting stall, by name. */
+  prizes?: string[];
   /** The program for the garden, and how to put one into words and code. */
   wishes?: readonly (readonly [string, string])[];
   words?: (lines: readonly (readonly string[])[]) => {

@@ -1238,6 +1238,406 @@
   color: var(--soft);
 }
 
+/* at the stalls of the festival: one line, and the keys under it */
+.stall {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(2rem, 6vh, 3.75rem);
+  left: var(--edge);
+  display: grid;
+  justify-items: center;
+  gap: 1.1rem;
+  text-align: center;
+  text-shadow: var(--lift);
+  pointer-events: none;
+
+  & p {
+    margin: 0;
+    animation: appear 0.45s ease-out both;
+  }
+
+  & .first {
+    font-size: clamp(1.9rem, 3vw, 2.8rem);
+    line-height: 1.1;
+  }
+}
+
+.keyrow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 2.2rem;
+  font-size: 1.2rem;
+}
+
+.garden .keyrow button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--soft);
+  pointer-events: auto;
+
+  &:hover {
+    color: var(--cream);
+  }
+}
+
+/* the noodle stall's board: the broth, and what goes on top */
+.order {
+  gap: 1.1rem;
+}
+
+.tops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.6rem;
+  margin: 0;
+  padding: 0;
+  font-size: 1.15rem;
+  list-style: none;
+}
+
+.garden .tops button {
+  padding: 0.25rem 0;
+  border-bottom: 1.5px solid transparent;
+  color: var(--soft);
+  opacity: 0.72;
+  transition:
+    color 0.2s,
+    opacity 0.2s,
+    border-color 0.2s;
+
+  &[aria-pressed="true"] {
+    border-color: var(--amber);
+    color: var(--cream);
+    opacity: 1;
+  }
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+/* small things to count: paper hoops, corks */
+.papers {
+  position: absolute;
+  top: clamp(1.4rem, 4vh, 2.6rem);
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  pointer-events: none;
+  animation: appear 0.6s ease-out both;
+
+  & svg {
+    width: 1.55rem;
+    overflow: visible;
+    fill: rgb(251 240 218 / 0.1);
+    stroke: var(--faint);
+    stroke-width: 1.5;
+    transition:
+      fill 0.4s,
+      stroke 0.4s;
+  }
+
+  & svg[data-whole] {
+    fill: rgb(251 240 218 / 0.8);
+    stroke: var(--cream);
+  }
+
+  & [data-hole] {
+    fill: rgb(20 10 5 / 0.8);
+    stroke: none;
+  }
+
+  & span {
+    margin-left: 0.8rem;
+    font-size: 2rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: var(--lift);
+    animation: beat 0.3s ease-out both;
+  }
+}
+
+/* where he aims */
+.sight {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1.6px solid var(--faint);
+  border-radius: 50%;
+  transition: border-color 0.2s;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 11.4px;
+    border-radius: 50%;
+    background: var(--cream);
+    opacity: 0.5;
+  }
+
+  &[data-ready] {
+    border-color: var(--cream);
+
+    &::after {
+      opacity: 1;
+    }
+  }
+}
+
+/* the song for the big drum: a cord with paper lanterns, and a hoop */
+.drum {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: appear 0.8s ease-out both;
+}
+
+.cord {
+  position: absolute;
+  top: 84.5%;
+  left: 0;
+  width: 100%;
+  height: 4.4%;
+  margin-top: -36px;
+  overflow: visible;
+
+  & path {
+    fill: none;
+    stroke: rgb(251 240 218 / 0.42);
+    stroke-width: 1.4px;
+  }
+}
+
+.lane {
+  position: absolute;
+  inset: 0;
+}
+
+.lane i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  width: 0;
+  height: 0;
+  will-change: transform;
+
+  & svg {
+    position: absolute;
+    top: -36px;
+    left: -29px;
+    width: 58px;
+    height: 72px;
+    overflow: visible;
+    filter: drop-shadow(0 0 13px rgb(255 74 30 / 0.55));
+    transform-origin: 50% 0;
+  }
+
+  & [data-cap] {
+    fill: #1c0e08;
+  }
+
+  & [data-round] {
+    fill: #d8240f;
+
+    & circle {
+      fill: #ffd9a0;
+    }
+  }
+
+  & [data-tall] {
+    display: none;
+    fill: #f1e2c2;
+
+    & circle {
+      fill: none;
+      stroke: #27405c;
+      stroke-width: 4.5;
+    }
+  }
+
+  & [data-rib] {
+    fill: none;
+    stroke: rgb(40 8 2 / 0.32);
+    stroke-width: 1.3;
+  }
+
+  &[data-kind] {
+    display: block;
+  }
+
+  &[data-kind="r"] {
+    & svg {
+      filter: drop-shadow(0 0 13px rgb(255 226 170 / 0.5));
+    }
+
+    & [data-round] {
+      display: none;
+    }
+
+    & [data-tall] {
+      display: inline;
+    }
+  }
+
+  &[data-kind="C"] svg {
+    scale: 1.5;
+  }
+
+  /* struck: it flares up and flies off; missed: its light goes out */
+  &[data-state="great"] svg,
+  &[data-state="good"] svg {
+    filter: brightness(1.7) drop-shadow(0 0 22px rgb(255 170 90 / 0.95));
+    animation: freed 0.5s ease-out forwards;
+  }
+
+  &[data-state="good"] svg {
+    filter: brightness(1.2) drop-shadow(0 0 14px rgb(255 150 70 / 0.7));
+  }
+
+  &[data-state="miss"] svg {
+    filter: grayscale(0.7) brightness(0.45);
+    opacity: 0.7;
+    transition: opacity 0.4s;
+  }
+}
+
+@keyframes freed {
+  to {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+
+/* as fast as he can: the cord itself glows for so long */
+.lane::before {
+  content: "";
+  position: absolute;
+  top: 84.5%;
+  right: var(--to, 0);
+  left: var(--from, 100%);
+  height: 34px;
+  margin-top: -16px;
+  border-radius: 17px;
+  background: linear-gradient(to right, #f0461c, rgb(240 120 50 / 0.55));
+  box-shadow: 0 0 26px rgb(255 90 30 / 0.55);
+  opacity: 0;
+  translate: 0 1.6vh;
+}
+
+.lane[data-roll]::before {
+  opacity: 0.9;
+}
+
+.hoop {
+  position: absolute;
+  top: calc(84.5% + 1.6vh);
+  left: 24%;
+  width: 88px;
+  height: 88px;
+  box-sizing: border-box;
+  margin: -44px 0 0 -44px;
+  border: 3px solid var(--cream);
+  border-radius: 50%;
+  box-shadow:
+    0 0 22px rgb(255 214 150 / 0.4),
+    inset 0 0 18px rgb(255 214 150 / 0.22);
+
+  &[data-how="great"] {
+    animation: hoop 0.32s ease-out;
+    --ring: #ffcf7a;
+  }
+
+  &[data-how="good"] {
+    animation: hoop 0.32s ease-out;
+    --ring: #f0e0c0;
+  }
+
+  &[data-how="early"],
+  &[data-how="late"],
+  &[data-how="other"] {
+    animation: hoop-off 0.3s ease-out;
+  }
+}
+
+@keyframes hoop {
+  from {
+    border-color: var(--ring);
+    box-shadow: 0 0 60px 16px var(--ring);
+    scale: 1.22;
+  }
+}
+
+@keyframes hoop-off {
+  from {
+    border-color: rgb(251 240 218 / 0.25);
+    scale: 0.86;
+  }
+}
+
+.run,
+.why {
+  position: absolute;
+  bottom: calc(15.5% + 44px);
+  left: 24%;
+  width: 12rem;
+  margin-left: -6rem;
+  font-size: 1.9rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: var(--lift);
+  animation: beat 0.22s ease-out both;
+}
+
+.why {
+  font-size: 1.1rem;
+  color: var(--soft);
+  animation:
+    appear 0.1s both,
+    leave 0.4s 0.5s ease-in forwards;
+}
+
+@keyframes beat {
+  from {
+    scale: 1.25;
+  }
+}
+
+.sticks {
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(15.5% + 60px);
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 1.15rem;
+  text-shadow: var(--lift);
+
+  & span {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  & kbd {
+    border-color: #f1e2c2;
+  }
+
+  & [data-red] kbd {
+    border-color: #ff5a35;
+  }
+}
+
 /* how it went */
 .score {
   position: absolute;

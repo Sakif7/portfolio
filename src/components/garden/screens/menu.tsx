@@ -12,6 +12,7 @@ const KEYS: [string[], string][] = [
   [["F"], "draw the sword, put it away"],
   [["Click"], "cut"],
   [["H"], "cloak on, hood up, off again"],
+  [["G"], "his mask from the festival: to the side, off, on again"],
   [["Q"], "the wind shows the way"],
   [["B"], "stamp book"],
   [["M"], "map"],

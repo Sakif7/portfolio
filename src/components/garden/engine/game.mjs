@@ -16,6 +16,7 @@ import { Ground } from "./ground.mjs";
 import { Light, SUN, SUN_COLOR, WEAR, loadHim } from "./him.mjs";
 import { Lift } from "./lift.mjs";
 import { loadGarden, read, texture } from "./load.mjs";
+import { Mask } from "./masks.mjs";
 import { Mover, wrap } from "./mover.mjs";
 import { Picture } from "./picture.mjs";
 import { PLACE, PLACES, START, Ways, heading } from "./places.mjs";
@@ -53,14 +54,27 @@ const GAMES = {
   duel: () => import("./games/duel.mjs"),
   titan: () => import("./games/wade.mjs"),
   boat: () => import("./games/boat.mjs"),
+  masks: () => import("./games/masks.mjs"),
+  drum: () => import("./games/drum.mjs"),
+  goldfish: () => import("./games/goldfish.mjs"),
+  shoot: () => import("./games/shoot.mjs"),
+  ramen: () => import("./games/ramen.mjs"),
+  works: () => import("./games/works.mjs"),
 };
 /** Places beyond the fence. Each is fetched when he comes near the way there. */
 const BEYOND = {
   dojo: () => import("./dojo.mjs"),
   lake: () => import("./lake.mjs"),
+  street: () => import("./street.mjs"),
 };
 /** Where the ways there begin in the garden: x, y, and which way he goes. */
-const WAYS = { dojo: [-8.72, 12.2, 0], lake: [-12.02, 2.6, 270] };
+const WAYS = {
+  dojo: [-8.72, 12.2, 0],
+  lake: [-12.02, 2.6, 270],
+  street: [8.35, -11.65, 180],
+};
+/** Steps from there at which a place is fetched: he starts not far from the great gate. */
+const SOON = { street: 4.5 };
 /** Where he stands before the big machine: in the hall's own axes. */
 const FOOT = [0, 12.1];
 /** The opening picture: from the lawn, over the pond, to the house. */
@@ -94,11 +108,14 @@ function picture(url) {
  * @param o.duels     the numbers of the machines he has beaten in the dojo
  * @param o.blades    the numbers of the blades he has forged, oldest first
  * @param o.pots      the pots he has made, oldest first: { r, h, g }
+ * @param o.goldfish  the goldfish in his pond, by what they look like
+ * @param o.prizes    what he has won at the shooting stall, by name
  * @param o.wishes    the program for the garden: [[when, then], ...]
  * @param o.best      (game) => the best score so far in one of the arcade games
  * @param o.words     (lines) => { say, code }: a program in words, for the
  *                    screens in the hall
  * @param o.wear      "off", "cloak" or "hood": what he wears over his coat
+ * @param o.mask      { kind, how }: the mask he has, and where he wears it
  * @param o.calm      for visitors who asked for less motion: the camera cuts
  *                    instead of flying, and nothing sways or shakes
  * @param o.signal    stops loading
@@ -203,6 +220,9 @@ export async function startGame(canvas, o) {
   o.signal?.throwIfAborted();
   const { walker, hero, face } = him;
   him.wear(o.wear);
+  // a mask from the festival, if he has one
+  const mask = new Mask(him, o.base ?? "/garden/", o.signal);
+  if (o.mask?.kind) mask.wear(o.mask.kind, o.mask.how).catch(() => {});
   mover = new Mover(ground, walker);
   const follow = new Follow(camera, ground);
   const calm = (follow.calm = !!o.calm);
@@ -286,7 +306,20 @@ export async function startGame(canvas, o) {
     if (next === him.worn) return;
     sound.cloth(him.worn !== "off" && next !== "off");
     him.wear(next);
+    // there is no room for a mask beside a hood
+    if (next === "hood" && mask.how === "side") mask.turn("face");
     tell("wear", next);
+  }
+  /** His mask on his face, at the side of his head, or put away. */
+  function masked(how) {
+    if (!mask.kind || (how && how === mask.how)) return false;
+    const was = mask.how;
+    let next = how;
+    if (!next && was === "face" && him.worn === "hood") next = "off";
+    mask.turn(next);
+    if (mask.how !== was) sound.cloth(mask.how !== "off");
+    tell("mask", { kind: mask.kind, how: mask.how });
+    return true;
   }
 
   // ---- places to use
@@ -335,6 +368,21 @@ export async function startGame(canvas, o) {
   const rack = new Rack(world, light, meta.places.shop, o.blades);
   const shelf = new Shelf(world, light, meta.places.shop, o.pots);
   spots.push(...toys);
+  // what comes home from the festival: its place is made with the first of it
+  const home = { fish: null, board: null, coming: null, gone: false };
+  const bring = async ({ goldfish = [], prizes = [] }) => {
+    if (!goldfish.length && !prizes.length) return;
+    home.coming ??= import("./treasures.mjs").then((m) => {
+      if (home.gone) return;
+      home.fish = new m.HomeFish(world);
+      home.board = new m.Board(world, light, meta.places.shop);
+    });
+    await home.coming;
+    if (home.gone) return;
+    home.fish.add(goldfish);
+    for (const name of prizes) home.board.add(name);
+  };
+  void bring(o);
   const lift = new Lift(world, light, sound, meta.places.shop);
   const cage = lift.shop.place(0, 0, 0);
   for (const [name, [x, y, deg]] of Object.entries(WAYS)) {
@@ -829,6 +877,8 @@ export async function startGame(canvas, o) {
     hang: (seed) => rack.add(seed),
     /** A fired pot goes onto the shelf. */
     put: (pot) => shelf.add(pot),
+    /** Goldfish go into the pond at home, prizes onto their board. */
+    bring: (what) => void bring(what),
     pointer,
     /** The visitor asked for less motion. */
     calm,
@@ -842,6 +892,9 @@ export async function startGame(canvas, o) {
     cutting,
     meta,
     him,
+    /** The mask he has, and what the page is to remember of it. */
+    mask,
+    masked: () => tell("mask", { kind: mask.kind, how: mask.how }),
     walker,
     mover,
     face,
@@ -861,7 +914,7 @@ export async function startGame(canvas, o) {
     if (moves)
       await him.learn(
         await read(
-          `${o.base ?? "/garden/"}moves/${moves}.glb`,
+          `${o.base ?? "/garden/"}moves/${moves}.bin`,
           undefined,
           o.signal,
         ),
@@ -981,15 +1034,16 @@ export async function startGame(canvas, o) {
       for (const other of Object.keys(beyond))
         if (other !== name && other !== state.where) forget(other);
       sound.bring(name);
-      const { default: Place } = await BEYOND[name]();
-      const data = await loadSite({
+      const { default: Place, more } = await BEYOND[name]();
+      const from = {
         base: o.base ?? "/garden/",
-        name,
         signal: off.signal,
-        half: weak,
-        aniso,
         get: o.get,
-      });
+      };
+      const [data, extra] = await Promise.all([
+        loadSite({ ...from, name, half: weak, aniso }),
+        more?.(from),
+      ]);
       for (const t of Object.values(data.pictures)) {
         R.initTexture(t);
         if (!o.manual) await new Promise((done) => setTimeout(done, 50));
@@ -1002,6 +1056,7 @@ export async function startGame(canvas, o) {
         shine(R, data.numbers.env),
         light,
         tools,
+        extra,
       );
       site.reflect?.(film.mirror.texture);
       b.spots = site.spots();
@@ -1102,13 +1157,15 @@ export async function startGame(canvas, o) {
     walker.first = true;
     him.life.reset();
   }
-  // the film look of each place: how much it glows, how dark its corners are
+  // the film look of each place: how much it glows, how dark its corners are,
+  // and how long the film is exposed
   function look2() {
     const k = world.u.eve.value;
     const f = film.m.out.uniforms;
     const own = here()?.film;
     f.glow.value = own?.glow ?? 0.064 + 0.056 * k;
     f.vig.value = own?.vig ?? 0.66 - 0.08 * k;
+    state.bright = own?.bright ?? 1;
   }
   /** Puts him into the cage, facing its gate. */
   function aboard(stop) {
@@ -1351,6 +1408,7 @@ export async function startGame(canvas, o) {
       if (name === "cut") return (strike(), true);
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
+      if (name === "mask") return masked();
       if (name === "back" || name === "menu")
         return (tell("key", "menu"), true);
       if (name === "map" || name === "book" || name === "photo")
@@ -1366,6 +1424,7 @@ export async function startGame(canvas, o) {
       return state.game?.key(name) ?? false;
     }
     if (name === "cloak") return mode === "photo" && (wear(), true);
+    if (name === "mask") return mode === "photo" && masked();
     tell("key", name);
     return name !== "enter" && name !== "cut";
   }
@@ -1476,6 +1535,7 @@ export async function startGame(canvas, o) {
       head,
       mode === "photo" || game?.meets ? camera.position : null,
     );
+    mask.update(dt);
     turn(dt);
     const place = here();
     (place?.light ?? light).update(dt, mover.p);
@@ -1488,10 +1548,11 @@ export async function startGame(canvas, o) {
     game?.update(dt, real);
     if (place) {
       world.u.time.value = t;
-      place.update(t, dt, mover.p);
+      place.update(t, dt, mover.p, mode === "play" && !state.veil);
     } else {
       world.update(t);
       props.update(t, dt);
+      home.fish?.update(dt);
       for (const x of toys) x.update?.(dt);
       wishes.update(t, dt);
       // near the workshop the hall is fetched, so that the lift need not wait
@@ -1506,7 +1567,7 @@ export async function startGame(canvas, o) {
         for (const [name, [x, y]] of Object.entries(WAYS))
           if (
             !beyond[name]?.loading &&
-            Math.hypot(mover.p.x - x, mover.p.z + y) < 9
+            Math.hypot(mover.p.x - x, mover.p.z + y) < (SOON[name] ?? 9)
           )
             void reach(name);
     }
@@ -1561,7 +1622,7 @@ export async function startGame(canvas, o) {
           0.4,
           ahead.dot(new V(0, 0, -1).applyQuaternion(camera.quaternion)),
         );
-    film.m.out.uniforms.dim.value = state.dim;
+    film.m.out.uniforms.dim.value = state.dim * (state.bright ?? 1);
     film.m.out.uniforms.warm.value = state.warm;
     const title =
       mode === "title"
@@ -1725,6 +1786,7 @@ export async function startGame(canvas, o) {
     /** An emotion for a photo; null: as he feels. */
     face: (name) => (face.held = name),
     wear,
+    mask: masked,
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
     /** The picture on screen as a file, without words and panels. */
@@ -1750,6 +1812,7 @@ export async function startGame(canvas, o) {
       follow,
       walker,
       him,
+      mask,
       world,
       film,
       light,
@@ -1771,6 +1834,8 @@ export async function startGame(canvas, o) {
       travel,
       play,
       wishes,
+      bring,
+      home,
     },
     stop() {
       R.setAnimationLoop(null);
@@ -1785,8 +1850,12 @@ export async function startGame(canvas, o) {
       under.hall?.dispose();
       for (const b of Object.values(beyond)) b.site?.dispose();
       cutting.dispose();
+      mask.dispose();
       rack.dispose();
       shelf.dispose();
+      home.gone = true;
+      home.fish?.dispose();
+      home.board?.dispose();
       wishes.dispose();
       props.dispose();
       late.lamps?.dispose();

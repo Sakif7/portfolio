@@ -254,7 +254,10 @@ export class Sound {
     s.loopEnd = EDGE + p.loop;
     bed.own = db(-p.loud);
     s.connect(this.gain(bed.own)).connect(bed.g);
-    s.start(this.c.currentTime, EDGE + rnd(p.loop * 0.9));
+    const from = rnd(p.loop * 0.9);
+    bed.begun = this.c.currentTime - from;
+    bed.long = p.loop;
+    s.start(this.c.currentTime, EDGE + from);
   }
 
   /** loud: in decibels; -90 and less is silence. */
@@ -326,6 +329,12 @@ export class Sound {
     this.engine = this.bed("engine", this.lake);
     this.thrust = this.bed("thrust", this.lake);
     this.flames = this.bed("flames", this.lake);
+    // the festival: its music, those who are there, what lies on the grill
+    this.town = this.gain(0, this.far);
+    this.feast = this.bed("festival", this.town);
+    this.murmur = this.bed("murmur", this.town);
+    this.sizzle = this.bed("sizzle", this.town);
+    this.fizz = this.bed("fizz", this.town);
     this.place(this.at ?? "garden");
     this.evening(this.eve ?? 0);
   }
@@ -346,7 +355,10 @@ export class Sound {
     turn(this.under, hall, hall ? 1.2 : 0.5);
     const lake = where === "lake";
     turn(this.lake, lake, lake ? 1.2 : 0.4);
-    turn(this.hill, !home && !hall && !lake, home || hall ? 0.5 : 1);
+    const street = where === "street";
+    turn(this.town, street, street ? 1.4 : 0.4);
+    const hill = !home && !hall && !lake && !street;
+    turn(this.hill, hill, home || hall ? 0.5 : 1);
     if (lake) this.next.owl = t + 12;
   }
 
@@ -547,6 +559,115 @@ export class Sound {
     [294, 330, 440, 494, 587, 659].forEach((f, i) =>
       this.string(f, -27, 0.2 + i * 0.34),
     );
+  }
+
+  // ---- at the festival
+
+  /**
+   * How near everything is, in metres: the drum tower, the nearest people, the
+   * grill. The music stops while he plays himself.
+   */
+  feasting({ tower, people, grill, own = false }) {
+    if (!this.ready) return;
+    const fall = (loud, d, near) => loud - 20 * Math.log10(1 + d / near);
+    this.set(this.feast, own ? -90 : fall(-22, tower, 14), own ? 0.25 : 0.6);
+    this.set(this.murmur, fall(-33, people, 7) + (own ? -4 : 0), 0.6);
+    this.set(this.sizzle, grill > 9 ? -90 : fall(-31, grill, 1.6), 0.4);
+  }
+
+  /** Which beat of the music it is, for those who dance to it; null: silence. */
+  get beat() {
+    const { feast } = this;
+    if (!feast?.s || !this.ready || this.c.state !== "running") return null;
+    const t = this.c.currentTime - feast.begun - this.late;
+    return (((t % feast.long) + feast.long) % feast.long) / 0.6;
+  }
+
+  /** How much later one hears something than it is played. */
+  get late() {
+    return this.c.outputLatency || this.c.baseLatency || 0;
+  }
+
+  /** A wind chime. far: how far off it hangs. */
+  chime(pan, far) {
+    this.play("chime", {
+      loud: -37 - 20 * Math.log10(1 + far / 2.5),
+      pan,
+      rate: rnd(1.06, 0.94),
+      air: 0.8,
+      free: 0.6,
+    });
+  }
+
+  /** Over the river: a shell goes up, or opens. near: 0 far off, 1 close. */
+  shell(what, { pan = 0, size = 1, near = 0.4, crackles = false } = {}) {
+    if (what === "launch") {
+      this.play("launch", { loud: -34 + 8 * near, pan, air: 0.8, rate: 0.9 });
+      return;
+    }
+    // light is there before its sound
+    const at = 0.3 - 0.2 * near;
+    this.play("burst", {
+      loud: -21 + 9 * near + 12 * Math.log10(Math.max(0.3, size)),
+      at,
+      pan,
+      air: 1.7,
+      rate: 0.92 - 0.16 * Math.min(1.4, size) + rnd(0.08),
+    });
+    if (crackles)
+      this.play("crackle", {
+        loud: -30 + 8 * near,
+        at: at + 0.45,
+        pan,
+        air: 1,
+      });
+  }
+
+  /** A tube that spits fire, 0 to 1. */
+  spit(k) {
+    if (this.ready) this.set(this.fizz, k > 0.02 ? -34 + 17 * k : -90, 0.15);
+  }
+
+  /** His drum: its skin, its edge, or both sticks at once. k: how hard. */
+  hit(what, k = 1) {
+    this.play(what, {
+      loud: { don: -12, ka: -17, big: -9 }[what] + 20 * Math.log10(k),
+      free: 0.35,
+      air: 0.55,
+    });
+  }
+
+  /** The song for his drum is fetched ahead of time. */
+  song() {
+    if (!this.ready) return Promise.resolve(null);
+    return (this.sheet ??= this.get(`${this.base}sound/song.mp3`)
+      .then((b) => this.c.decodeAudioData(b))
+      .then((buffer) => ({ buffer, from: onset(buffer) }))
+      .catch(() => (this.sheet = null)));
+  }
+
+  /**
+   * It begins, so many seconds from now.
+   * @returns { time(), stop(sec) } time: where in it one is, as one hears it
+   */
+  async sing(wait = 0) {
+    const sheet = await this.song();
+    if (!sheet || !this.ready) return null;
+    const { c } = this;
+    const s = c.createBufferSource();
+    s.buffer = sheet.buffer;
+    const g = this.gain(db(1.5), this.out);
+    s.connect(g).connect(this.gain(0.22, this.air));
+    const t = c.currentTime + wait;
+    s.start(t, sheet.from);
+    return {
+      time: () =>
+        c.state === "running" ? c.currentTime - t - this.late : null,
+      stop: (sec = 0.4) => {
+        g.gain.setTargetAtTime(0, c.currentTime, sec / 3);
+        s.stop(c.currentTime + sec * 2);
+      },
+    };
   }
 
   // ---- in the smithy

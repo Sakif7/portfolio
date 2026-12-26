@@ -1,4 +1,4 @@
-import type { Pose, Wear } from "../engine/game.mjs";
+import type { Pose, Wear, Worn } from "../engine/game.mjs";
 import css from "../garden.module.css";
 import { Key } from "./parts";
 
@@ -6,6 +6,11 @@ const CLOAK: { name: Wear; label: string }[] = [
   { name: "off", label: "Off" },
   { name: "cloak", label: "On" },
   { name: "hood", label: "Hood up" },
+];
+const MASK: { name: Worn["how"]; label: string }[] = [
+  { name: "off", label: "Off" },
+  { name: "face", label: "On his face" },
+  { name: "side", label: "At the side" },
 ];
 
 /** One row to pick from, with its name in front. */
@@ -53,10 +58,12 @@ export function Photo({
   faces,
   face,
   wear,
+  mask,
   blur,
   onPose,
   onFace,
   onWear,
+  onMask,
   onBlur,
   onTake,
   onClose,
@@ -66,10 +73,13 @@ export function Photo({
   faces: Pose[];
   face: string;
   wear: Wear;
+  /** Null: he has none yet. */
+  mask: Worn | null;
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
   onWear: (what: Wear) => void;
+  onMask: (how: Worn["how"]) => void;
   onBlur: (blur: number) => void;
   onTake: () => void;
   onClose: () => void;
@@ -85,6 +95,9 @@ export function Photo({
         />
         <Pick title="Face" from={faces} now={face} onPick={onFace} />
         <Pick title="Cloak" from={CLOAK} now={wear} onPick={onWear} />
+        {mask ? (
+          <Pick title="Mask" from={MASK} now={mask.how} onPick={onMask} />
+        ) : null}
       </div>
       <div className={css.tools}>
         <button type="button" data-enter onClick={onTake}>

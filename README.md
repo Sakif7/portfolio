@@ -49,7 +49,7 @@ src/
   styles/             globals.css (tokens), site.css (the 2D site)
   env.ts              Validated environment variables
 public/images/site/   The front's pictures, day and night
-public/garden/        The garden's shapes and baked light; evening/, hall/, dojo/ and lake/ are fetched late
+public/garden/        The garden's shapes and baked light; evening/, hall/, dojo/, lake/, street/ and people/ are fetched late
 backup/               His earlier models: old moves, and before he was refined
 ```
 
@@ -66,7 +66,7 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
 - **Light** was worked out once in Blender and lies in the pictures in `public/garden`. What is live: water, haze, plants, his shadow, him. For the evening, `evening/` holds how much brighter or darker every spot gets, so the change runs as one movement.
 - **Places and paths** are in `engine/places.mjs`, the camera in `engine/follow.mjs`, all sound in `engine/sound.mjs`, the film's shots in `engine/ending.mjs`.
 - **What he does with his hands** outside the games: he walks up to it by himself (`engine/errand.mjs`), stamps the sheet on a desk (`engine/stamping.mjs`) or rings the bell at the shrine and bows (`engine/bell.mjs`).
-- **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. Moves only one game needs are in `public/garden/moves/`. What stands about to be played with is in `engine/things.mjs`.
+- **Games** each have a file in `engine/games/`, fetched the first time somebody plays, and their words in `screens/games/`. A game takes over the camera, the keys and the pace of time (`start`, `stop`, `update`, `look`, `key`); `play` and `leave` in `game.mjs` go in and out through black. Moves only one game needs are in `public/garden/moves/` (glTF, gzipped). What stands about to be played with is in `engine/things.mjs`.
   - Bamboo yard: rows to cut by pressing keys in order, then a man of straw.
   - Pond: fishing, with nine kinds of koi and one thing that is no fish.
   - Smithy in the workshop: heat, hammer and cool a blade. The last three hang on the wall.
@@ -81,6 +81,12 @@ Two sides and one red cut. The day side is ice grey and holds his work; the nigh
   - The lake (`engine/lake.mjs`), behind the west gate and always by night: a great gate in the water and seven stone lanterns. The far shore is a picture that knows how far off everything in it is, so it moves rightly as one goes about (`nightF` in `lake-shaders.mjs`). `engine/water.mjs` swings the water, `engine/spray.mjs` throws it into the air.
     - On foot he comes to a jetty with a rowing boat (`engine/boat.mjs` is how it swims, `engine/games/boat.mjs` what he does in it). Out there he writes on a paper lantern with a brush and puts it on the water; the last twelve stay (`engine/floats.mjs`). On the islet stands a bench under an old cherry tree. The brushes are Yuji Boku and, for Bangla, Galada, both in `public/garden/pens` (SIL Open Font License).
     - From the hall he gets there in the great war machine (`engine/games/wade.mjs`): it rises out of the water, wades, glides, leaps and lights the lanterns with its blade. When all seven burn, something comes through the gate (`engine/dragon.mjs`); later it also finds him in the boat. `titan.mjs` is how the machine stands and moves.
+  - The festival street (`engine/street.mjs`), through the great gate in the south, a night market by a river. The signs are in Bangla and Japanese, drawn with Galada and Yuji Boku. Almost sixty people walk, look, talk and dance there (`engine/people.mjs`): one drawing for all of them, their moves in a texture, kimonos and masks by chance. They make way for him and never walk through him.
+    - The drum in the tower (`engine/games/drum.mjs`): lanterns glide along a cord, he strikes when one is in the hoop. <kbd>F</kbd> <kbd>J</kbd> are the skin, <kbd>D</kbd> <kbd>K</kbd> the rim. The dancers in the square go by his beat.
+    - Goldfish to catch with a hoop of paper that tears (`goldfish.mjs`). They live in the pond at home from then on. What he wins with the cork gun (`shoot.mjs`) stands on a board in the workshop (`engine/treasures.mjs`).
+    - A bowl of noodles as one likes it, eaten to the last drop (`ramen.mjs`).
+    - Eight masks to choose from (`masks.mjs`). He ties one on himself; <kbd>G</kbd> pushes it to the side of his head and takes it off, everywhere.
+    - A tube of bamboo that spits fire while the fireworks go up over the river, and then as many shells as one likes, wherever the mouse points (`works.mjs`, `engine/fireworks.mjs`).
 - **Less motion**: whoever asks their computer for it gets cuts instead of camera flights, and nothing sways or shakes.
 - **What a visitor found** stays in their browser (`memory.ts`). To start over: `localStorage.removeItem("sakif-garden")`.
 
@@ -104,9 +110,11 @@ Everything one hears was recorded or composed by somebody, and is cut and packed
 - **Kenney**: Impact Sounds, RPG Audio, Sci-fi Sounds (steps, cloth, books, blades, the engine and thrusters of the war machine)
 - **rubberduck** on OpenGameArt: 100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, 80 CC0 RPG SFX, 40 CC0 water SFX, 25 CC0 bang and firework SFX, 25 CC0 mud SFX, 30 CC0 SFX loops
 - **Ben Burnes** (abstractionmusic.com): cutters, plastic lids, cubes, knives, keyboards, toolbox, fans, books, swishes, blades out of their sheaths, a cello; also the hiss of the quenched steel from the MM Retro Arcade Sounds Pack
-- **Versilian Studios** (VCSL, Sam Gossner): the strings of the koto (a đàn tranh), tenor recorder, anvil, gongs, bells, bass drum, tom, claves, slit drum, woodblock, ratchet
+- **Versilian Studios** (VCSL, Sam Gossner): the strings of the koto (a đàn tranh), tenor recorder, anvil, gongs, brake drum, bells, finger cymbals, bass drum, tom, frame drum, claves, slit drum, woodblock, ratchet
 - **Freesound**: bush warbler in Yokohama (warukunai), forest birds at Fujinomiya (florianreichelt), bamboo at Yukinoura (RutgerMuller), crickets (ES335-001), a pond from below (odilonmarcenaro), birds (kvgarlic), stream (gluckose), wind (felix.blume), night woods in Pennsylvania (widgetstudios), tree frogs in Petrolia (CVLTIV8R), an owl in Brittany (bruno.auzet), water against a boat (Falcet)
+- **SoundKit** by Soundza: corks, torn paper, a glass, clapping hands
+- **SoundBible**: the voices at the stalls ("Restaurant Ambiance", public domain)
 - **OpenGameArt**: fire (PagDev), waves (RandomMind), rain (Ylmir), storm (Luke.RUSTLTD), grass (Fantozzi)
 - **Juhani Junkala**: "Level 1" and "Stage Select" on the two arcade machines, and the noises of their games (512 Sound Effects)
 
-Two things are played by code on those recordings: the melodies of the evening, the koto and the lake, and the echo of the garden and the hall.
+Some of it is new music on those recordings: the melodies of the evening, the koto and the lake, and the festival's dance with the song he drums to. The echo of the garden and the hall is worked out by code.

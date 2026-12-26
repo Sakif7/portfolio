@@ -229,6 +229,16 @@ export class Walker {
     else this.begin(name, this.once[name].fade);
   }
 
+  /**
+   * A move of a few bones alone, whatever the rest of him does.
+   * @param only  their names
+   */
+  arm(name, only) {
+    if (this.arms || this.busy) return false;
+    this.arms = { name, t: 0, k: 0, told: {}, only };
+    return true;
+  }
+
   jump() {
     if (this.busy || this.arms) return false;
     this.begin("jump", this.once.jump.fade, this.once.jump.from);
@@ -570,8 +580,8 @@ export class Walker {
   // draw or put away with the arms while the legs walk on
   overlay(dt) {
     const u = this.arms;
-    const o = this.once[u.name];
     const c = this.clips[u.name];
+    const o = this.once[u.name] ?? { free: c.sec - 0.25 };
     u.t += dt;
     if (!u.told.swap && u.t >= o.swap) {
       u.told.swap = true;
@@ -579,15 +589,16 @@ export class Walker {
       this.show(u.name === "draw");
     }
     const end = o.free + 0.25;
-    u.k = soft(u.t / 0.14) * (1 - soft((u.t - o.free) / 0.25));
+    u.k = soft(u.t / (u.only ? 0.3 : 0.14)) * (1 - soft((u.t - o.free) / 0.25));
     this.read(u.name, Math.min(u.t, c.sec - 0.001), this.two);
     const { sum, two } = this;
-    this.names.forEach((_, i) => {
-      const k = this.upper[i] * u.k;
+    this.names.forEach((n, i) => {
+      const k = u.only && !u.only.test(n) ? 0 : this.upper[i] * u.k;
       if (k > 0) Q.slerpFlat(sum, i * 4, sum, i * 4, two, i * 4, k);
     });
-    for (let i = this.nq + 3; i < sum.length; i++)
-      sum[i] += (two[i] - sum[i]) * u.k;
+    if (!u.only)
+      for (let i = this.nq + 3; i < sum.length; i++)
+        sum[i] += (two[i] - sum[i]) * u.k;
     if (u.t >= end) this.arms = null;
   }
 

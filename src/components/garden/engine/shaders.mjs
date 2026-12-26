@@ -43,6 +43,9 @@ float awake(vec3 w) {
   vec4 at = vec4(2.6, 6.2, 9.8, 12.7), e = smoothstep(at - 1.2, at + 1.2, vec4(along(w)));
   return mix(mix(mix(mix(bays[0], bays[1], e.x), bays[2], e.y), bays[3], e.z), bays[4], e.w);
 }
+#elif defined(FESTIVAL)
+// lanterns throw it, not the moon
+float reach(vec3 w) { return 1.; }
 #elif defined(SITE)
 float reach(vec3 w) { return sunAt(w + SUNW * .3 + vec3(0., .10, 0.)); }
 #else
@@ -232,6 +235,21 @@ vec3 blaze(vec3 c) {
   float g = max(dot(c, vec3(.3, .55, .15)), .002); return min(l, vec3(3.)) * vec3(1., .42, .12) * mix(vec3(.24), clamp(c / g, 0., 2.5) * .20, .6);
 }
 #endif
+#ifdef FESTIVAL
+uniform sampler2D flashMap; uniform vec3 flash; uniform float beat; // what the fireworks light up, and the lanterns that go with the drum
+#ifdef WETSTONE
+uniform sampler2D wetMap, refl; uniform vec2 res, wetPx; ${NOISE}
+// it has rained: water stands in the hollows, and the stones are damp
+vec3 wetstone(vec3 c) {
+  vec4 w = texture2D(wetMap, vUv); vec3 E = cameraPosition - vW; float far = length(E); E /= far; float wet = w.r, close = exp(-far * .11);
+  vec2 g = vec2(texture2D(wetMap, vUv + vec2(wetPx.x, 0.)).g - texture2D(wetMap, vUv - vec2(wetPx.x, 0.)).g, texture2D(wetMap, vUv - vec2(0., wetPx.y)).g - texture2D(wetMap, vUv + vec2(0., wetPx.y)).g) * mix(1.5, .10, wet);
+  vec2 p = vW.xz; g += (vec2(vn(p * 3.1 + time * .35), vn(p * 3.1 + 7.3 - time * .31)) - .5) * .020 * wet + (vec2(vn(p * 24.), vn(p * 24. + 5.)) - .5) * mix(.075, .004, wet) * close;
+  vec3 N = normalize(vec3(-g.x, 1., -g.y)); float F = .03 + .97 * pow(1. - max(dot(N, E), 0.), 5.), k = mix(.30, 1., wet), j = hash(gl_FragCoord.xy + fract(time) * 47.) - .5, long_ = mix(.052, .0075, wet);
+  vec2 v = gl_FragCoord.xy / res + (viewMatrix * vec4(N.x, 0., N.z, 0.)).xy * vec2(.55, .95); vec3 R = vec3(0.); for (int i = 0; i < 9; i++) { float t = (float(i) - 4. + j) / 4.; R += min(texture2D(refl, clamp(v + vec2((fract(float(i) * .618 + j) - .5) * long_ * .22, t * long_), .002, .998)).rgb, vec3(7.)); }
+  return c * (1. - F * k) + R / 9. * F * k * 1.25;
+}
+#endif
+#endif
 #ifdef HALL
 uniform vec4 away; uniform vec3 board; uniform float wakes; // how far the big machine's own lamps burn
 #elif defined(WEATHER)
@@ -262,7 +280,13 @@ void main() {
   if (eve > .001) c *= mix(vec3(1.), pow(texture2D(eveMap, vUv).rgb, vec3(2.6)) * eveM, eve);
   if (abs(vW.y - hearth.y) < .4) c = embers(c);
 #endif
+#ifdef FESTIVAL
+  c = c * beat + flash * pow(texture2D(flashMap, vUv).rgb, vec3(2.2));
+#endif
   vec3 o = inShade(clip > .5 ? c : surface(c)) * touch();
+#ifdef WETSTONE
+  o = wetstone(o);
+#endif
 #ifdef FIRES
   o += blaze(c);
 #endif
@@ -274,12 +298,19 @@ export const cornerV = `${SOLID_V} attribute vec4 color, color2; uniform float e
 void main() { vC = mix(pow(color.rgb, vec3(2.6)), pow(color2.rgb, vec3(2.6)), eve) * 5.; ${SOLID_MAIN} }`;
 export const cornerF = /* glsl */ `
 uniform float clip, low; centroid varying vec3 vC; ${SHADE} ${SURFACE} ${LENS}
+#ifdef FESTIVAL
+uniform vec3 flash; uniform float beat;
+#endif
 void main() { if (clip > .5) { if (vW.y < low) discard; } else {
   lens(.2, .7); between();
 #ifdef WEATHER
   cane(); fence();
 #endif
-  } gl_FragColor = vec4(inShade(clip > .5 ? vC : surface(vC)), 1.); }`;
+  } vec3 c = vC;
+#ifdef FESTIVAL
+  c = c * beat + flash * .060 * (.2 + .8 * max(dot(normalize(vN), vec3(0., .616, .788)), 0.));
+#endif
+  gl_FragColor = vec4(inShade(clip > .5 ? c : surface(c)), 1.); }`;
 
 /** Things that move: lit from the light measured where they are. */
 export const LIVE_LIGHT = /* glsl */ `
@@ -329,6 +360,11 @@ void main() {
 }`;
 export const plantF = /* glsl */ `
 uniform vec3 lo, hi; uniform float gain, kind, snow; varying vec3 vL; varying float vR; centroid varying float vH; ${SHADE}
+#ifdef FESTIVAL
+uniform vec3 flash;
+#else
+const vec3 flash = vec3(0.);
+#endif
 void main() {
   vec3 c = mix(lo, hi, fract(vR * 7.31));
   if (kind < .5 || kind > 3.5) c *= mix(.30, 1.30, vH);
@@ -336,7 +372,7 @@ void main() {
   else if (kind > 2.5) c *= mix(.35, 1.2, vH * vH);
   float sp = (kind < .5 || kind > 3.5) ? .030 * vH : kind > 2.5 ? .012 : 0.;
   if (snow > .002) c = mix(c, vec3(.62, .68, .76), smoothstep(.25, .95, snow * 1.2 - fract(vR * 3.7) * .25) * (kind > .5 && kind < 2.5 ? .8 : smoothstep(.25, .85, vH)));
-  gl_FragColor = vec4(inShade((c * gain + sp) * vL), 1.);
+  gl_FragColor = vec4(inShade((c * gain + sp) * (vL + flash * .35)), 1.);
 }`;
 
 /** Petals in the air: they fall, drift and start again around the camera. */
@@ -382,18 +418,25 @@ void main() {
 }`;
 export const cardF = /* glsl */ `
 uniform sampler2D map; uniform float gain, clip, snow; uniform vec2 texels; uniform vec3 tintA, tintB; varying vec2 vUv; varying vec3 vL; varying float vR;
+#ifdef FESTIVAL
+uniform vec3 flash;
+#else
+const vec3 flash = vec3(0.);
+#endif
 void main() {
   vec2 q = vUv * texels; float l = min(.5 * log2(max(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))), 1e-6)), 2.6);
   vec4 t = textureLod(map, vUv, max(l - .6, 0.)); float a = smoothstep(.28, .62, t.a);
   if (a < (clip > .5 ? .5 : .03)) discard;
   vec3 c = pow(max(t.rgb, vec3(0.)), vec3(2.2)) * mix(tintA, tintB, fract(vR * 5.7)); c = mix(c, vec3(.74, .77, .82), snow * .55 * step(.35, fract(vR * 9.1)));
-  gl_FragColor = vec4(c * vL * gain, a);
+  gl_FragColor = vec4(c * (vL + flash * .27) * gain, a);
 }`;
 
 export const lilyV = `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 export const lilyF = `uniform float gain, eve; varying vec3 vP; ${NOISE} void main() { float n = vn(vP.xy * 3.1), m = vn(vP.xy * 40.); gl_FragColor = vec4(mix(vec3(.028, .070, .014), vec3(.110, .170, .036), n * .7 + m * .3) * gain * mix(1., .30, eve), 1.); }`;
 export const koiV = `attribute vec4 color; uniform float time, ph; varying vec3 vC; void main() { vC = color.rgb; vec3 p = position; float k = clamp(.35 - p.x * 1.4, 0., 1.); p.y += sin(p.x * 8. + time * 4.2 + ph) * .030 * k; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`;
 export const koiF = `uniform float gain, eve; varying vec3 vC; void main() { gl_FragColor = vec4(pow(max(vC, vec3(0.)), vec3(2.2)) * gain * mix(vec3(.92, 1., .95), vec3(.20, .12, .09), eve), 1.); }`;
+/** The goldfish from the festival, among them. */
+export const homeF = `uniform float gain, eve; varying vec3 vN, vW, vC, vL, vK; void main() { vec3 n = normalize(vN); gl_FragColor = vec4(vC * vL * gain * (.80 + .20 * abs(n.y)) * mix(vec3(.92, 1., .95), vec3(.20, .12, .09), eve), 1.); }`;
 
 export const waterV = `varying vec3 vW; varying vec2 vB; void main() { vB = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const waterF = /* glsl */ `

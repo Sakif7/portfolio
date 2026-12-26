@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { Float, Pot, Wear } from "./engine/game.mjs";
+import type { Float, Pot, Wear, Worn } from "./engine/game.mjs";
 import type { PlaceId } from "./types";
 import type { Wish } from "./wishes";
 
@@ -26,7 +26,11 @@ export interface Memory {
   blades: number[];
   /** The pots on the shelf by the wheel, the oldest first. */
   pots: Pot[];
-  /** The best scores in the arcade machines, by game. */
+  /** The goldfish he has carried home, by what they look like. */
+  goldfish: number[];
+  /** What he has won at the shooting stall, each kind once. */
+  prizes: string[];
+  /** The best scores in the arcade machines, and at the drum, by game. */
   arcade: Partial<Record<string, number>>;
   /** What was written at the computer; null before the first time. */
   wishes: Wish[] | null;
@@ -37,6 +41,8 @@ export interface Memory {
   evening: boolean;
   /** His cloak: off, on, or on with its hood up. */
   wear: Wear;
+  /** His mask from the festival, and where he has it. */
+  mask: Worn | null;
 }
 
 const KEY = "sakif-garden";
@@ -50,12 +56,15 @@ const NOTHING: Memory = {
   floats: [],
   blades: [],
   pots: [],
+  goldfish: [],
+  prizes: [],
   arcade: {},
   wishes: null,
   sound: true,
   ended: false,
   evening: false,
   wear: "off",
+  mask: null,
 };
 const listeners = new Set<() => void>();
 let kept: Memory | null = null;
