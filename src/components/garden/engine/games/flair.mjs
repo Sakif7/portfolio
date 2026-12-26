@@ -9,8 +9,12 @@ const ARC_F = `uniform vec3 tone; uniform float k; varying float vA, vU; void ma
 
 /** The arc of one blade. */
 export class Arc {
-  constructor(scene, { many = 22, keep = 0.16, tone = [1, 0.8, 0.62] } = {}) {
-    Object.assign(this, { many, keep });
+  /** @param fine  how many more lines between two moments, so that it stays round */
+  constructor(
+    scene,
+    { many = 22, keep = 0.16, tone = [1, 0.8, 0.62], fine = 0, k = 1 } = {},
+  ) {
+    Object.assign(this, { many, keep, fine });
     const g = new THREE.BufferGeometry();
     const live = (name, size) => {
       const a = new THREE.BufferAttribute(
@@ -31,7 +35,7 @@ export class Arc {
       index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
     }
     g.setIndex(index);
-    this.u = { tone: { value: new V(...tone) }, k: { value: 1 } };
+    this.u = { tone: { value: new V(...tone) }, k: { value: k } };
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
@@ -60,8 +64,24 @@ export class Arc {
     for (const s of this.list) s.t += dt;
     this.list = this.list.filter((s) => s.t < this.keep);
     if (on) {
+      const last = this.list[0];
+      for (let i = 1; last && i <= this.fine; i++) {
+        // round its hand, not straight across
+        const k = i / (this.fine + 1);
+        const from = last.a;
+        const p = from.clone().lerp(a, k);
+        const u = last.b.clone().sub(from);
+        const w = b.clone().sub(a);
+        const long = u.length() * (1 - k) + w.length() * k;
+        u.normalize().lerp(w.normalize(), k).normalize();
+        this.list.unshift({
+          a: p,
+          b: p.clone().addScaledVector(u, long),
+          t: last.t * (1 - k),
+        });
+      }
       this.list.unshift({ a: a.clone(), b: b.clone(), t: 0 });
-      if (this.list.length > this.many) this.list.pop();
+      this.list.length = Math.min(this.list.length, this.many);
     }
     const { list, many } = this;
     this.mesh.visible = list.length > 1;

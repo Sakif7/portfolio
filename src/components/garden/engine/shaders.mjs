@@ -10,7 +10,7 @@
 // The sun reaches this point of the air: 0 to 1, from a coarse grid. In another
 // place out of doors (SITE) it stands somewhere else, and what is in its way was
 // drawn once, seen from it.
-const SUN = /* glsl */ `
+export const SUN = /* glsl */ `
 #ifdef SITE
 uniform sampler2D sunMap; uniform mat4 sunMat; uniform vec3 sunW;
 #define SUNW sunW
@@ -27,7 +27,7 @@ float sunAt(vec3 w) { return texture(vis, (vec3(w.x, -w.z, w.y) - visA) / (visB 
 
 // His shadow, soft, and only where the sun would shine.
 // In the hall (HALL) it is the light from the round window that throws it.
-const SHADE = /* glsl */ `
+export const SHADE = /* glsl */ `
 #include <packing>
 ${SUN}
 #ifdef HALL
@@ -92,15 +92,15 @@ float touch() {
 // what is thin and stands between the lens and him makes way. The side of the
 // fence that the lens has stepped through is not there. The grain changes with
 // every frame, so that the eye sees it as clear glass.
-const LENS = /* glsl */ `
-uniform float grain, gate, close; uniform vec3 chest; uniform vec4 cuts[6];
+export const LENS = /* glsl */ `
+uniform float grain, gate, close, big; uniform vec3 chest; uniform vec4 cuts[6];
 float dots() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * grain, vec2(.06711056, .00583715)))); }
-void lens(float a, float b) { float d = distance(cameraPosition, vW); if (d < b && dots() > smoothstep(a, b, d) + close) discard; }
+void lens(float a, float b) { float d = distance(cameraPosition, vW) / big; if (d < b && dots() > smoothstep(a, b, d) + close) discard; }
 void between() {
-  if (vW.y < chest.y - .75) return;
+  if (vW.y < chest.y - .75 * big) return;
   // round the line to his chest, and round the one to his head
-  vec3 a = chest - cameraPosition, b = a + vec3(0., .52, 0.), q = vW - cameraPosition; float t = dot(q, a) / dot(a, a), u = dot(q, b) / dot(b, b);
-  float r = min(t < 0. || t > .92 ? 9. : length(q - a * t), u < 0. || u > .92 ? 9. : length(q - b * u));
+  vec3 a = chest - cameraPosition, b = a + vec3(0., .52 * big, 0.), q = vW - cameraPosition; float t = dot(q, a) / dot(a, a), u = dot(q, b) / dot(b, b);
+  float r = min(t < 0. || t > .92 ? 99. : length(q - a * t), u < 0. || u > .92 ? 99. : length(q - b * u)) / big;
 #ifdef SITE
   r *= .62; // beams of gates are wide
 #endif
@@ -119,7 +119,7 @@ void fence() {
 void gateway() { if (dots() < cuts[0].w && abs(vW.x - 8.45) < 2.6 && abs(vW.z - 12.4) < 1.5) discard; }
 void hillgate() { if (dots() < cuts[5].w && abs(vW.x + 8.72) < 1.6 && abs(vW.z + 12.6) < .95) discard; }`;
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
 
@@ -215,7 +215,7 @@ const SOLID_MAIN = /* glsl */ `
 
 // What glows with heat: dark red, orange, yellow. Kept low enough that the tone
 // curve doesn't wash it out.
-const EMBER = /* glsl */ `
+export const EMBER = /* glsl */ `
 vec3 hot(float t) {
   vec3 c = mix(vec3(.10, .004, 0.), vec3(.46, .07, .003), smoothstep(.14, .46, t)); c = mix(c, vec3(.72, .29, .010), smoothstep(.42, .74, t)); c = mix(c, vec3(.92, .46, .008), smoothstep(.74, .98, t)); c = mix(c, vec3(2.4, 2.0, .60), smoothstep(.98, 1.2, t)); return c * smoothstep(.05, .22, t);
 }`;
@@ -225,8 +225,15 @@ export const bakedV = `${SOLID_V} centroid varying vec2 vUv; void main() { vUv =
 export const bakedF = /* glsl */ `
 uniform sampler2D map, eveMap; uniform float M, eveM, clip, low, ember; centroid varying vec2 vUv;
 ${SHADE} ${TOUCH} ${SURFACE} ${LENS}
+#ifdef FIRES
+uniform vec4 fires[FIRES];
+vec3 blaze(vec3 c) {
+  vec3 n = normalize(vN), l = vec3(0.); for (int i = 0; i < FIRES; i++) { if (fires[i].w < .001) continue; vec3 d = fires[i].xyz - vW; float r = dot(d, d) + .05; l += fires[i].w * max(dot(n, d) / sqrt(r), 0.) / (.35 + r * .7); }
+  float g = max(dot(c, vec3(.3, .55, .15)), .002); return min(l, vec3(3.)) * vec3(1., .42, .12) * mix(vec3(.24), clamp(c / g, 0., 2.5) * .20, .6);
+}
+#endif
 #ifdef HALL
-uniform vec4 away; uniform vec3 board;
+uniform vec4 away; uniform vec3 board; uniform float wakes; // how far the big machine's own lamps burn
 #elif defined(WEATHER)
 ${EMBER}
 uniform mat4 gone; // a box out of which something was taken, such as the hammer from the anvil
@@ -250,12 +257,16 @@ void main() {
   vec3 c = pow(texture2D(map, vUv).rgb, vec3(2.6)) * M;
 #ifdef HALL
   // what burns by itself is there before the lamps are
-  c *= max(awake(vW), ember * smoothstep(1.2, 2.6, max(c.r, c.b)));
+  float own = smoothstep(1.2, 2.6, max(c.r, c.b)); c *= max(awake(vW), ember * own) * mix(1., wakes, own);
 #elif defined(WEATHER)
   if (eve > .001) c *= mix(vec3(1.), pow(texture2D(eveMap, vUv).rgb, vec3(2.6)) * eveM, eve);
   if (abs(vW.y - hearth.y) < .4) c = embers(c);
 #endif
-  gl_FragColor = vec4(inShade(clip > .5 ? c : surface(c)) * touch(), 1.);
+  vec3 o = inShade(clip > .5 ? c : surface(c)) * touch();
+#ifdef FIRES
+  o += blaze(c);
+#endif
+  gl_FragColor = vec4(o, 1.);
 }`;
 
 /** Thin things, with light and colour on their corners. */
@@ -271,7 +282,7 @@ void main() { if (clip > .5) { if (vW.y < low) discard; } else {
   } gl_FragColor = vec4(inShade(clip > .5 ? vC : surface(vC)), 1.); }`;
 
 /** Things that move: lit from the light measured where they are. */
-const LIVE_LIGHT = /* glsl */ `
+export const LIVE_LIGHT = /* glsl */ `
 uniform vec3 amb[6]; uniform vec3 sunC; uniform float sunK;
 vec3 lit(vec3 n) {
   vec3 q = n * n; ivec3 s = ivec3(n.x < 0. ? 1 : 0, n.y < 0. ? 1 : 0, n.z < 0. ? 1 : 0);
@@ -494,19 +505,28 @@ void main() {
   gl_FragColor = vec4(S, T);
 }`;
 /** The air of another place out of doors: haze that the low sun lights, with the shadows of trees and gates in it. */
+/**
+ * What the air does to things further off than the haze pass goes. air: how
+ * thick, how much at most, and from how many metres on; airS on the side of the
+ * sun or the moon, airB on the other.
+ */
+export const FAR_AIR = /* glsl */ `
+uniform vec3 far_, farS, farB;
+vec4 farAir(vec3 r, float l, vec3 s) { float k = pow(clamp((dot(normalize(r.xz + 1e-5), normalize(s.xz)) + .25) / 1.25, 0., 1.), 1.8); return vec4(mix(farB, farS, k), far_.y * (1. - exp(-far_.x * max(l - far_.z, 0.)))); }`;
 export const siteFogF = /* glsl */ `
 #include <packing>
 #define SITE
-${SUN}
+${SUN} ${FAR_AIR}
 uniform sampler2D tD; uniform mat4 inv; uniform vec3 cam, amb, sun; uniform float frame, more, thick, low, deep; varying vec2 vUv;
 float hg(float c, float g) { return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
 void main() {
-  float z = texture2D(tD, vUv).x; vec4 h = inv * vec4(vec3(vUv, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - cam; float L = min(length(r), 42.); r = normalize(r);
+  float z = texture2D(tD, vUv).x; vec4 h = inv * vec4(vec3(vUv, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - cam; float L0 = length(r), L = min(L0, 42.); r = normalize(r);
   float ct = dot(r, sunW), p = hg(ct, .74) * .8 + hg(ct, .25) * .2, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * frame, vec2(.06711056, .00583715)))), dt = L / 24., T = 1.; vec3 S = vec3(0.);
   for (int i = 0; i < 24; i++) {
     vec3 q = cam + r * (float(i) + j) * dt; float s = thick * more * (1. + deep * smoothstep(low + 8., low, q.y)) + 1e-6;
     vec3 l = (sun * sunAt(q) * p + amb) * s; float e = exp(-s * dt); S += T * l * (1. - e) / s; T *= e;
   }
+  if (z < .99999999 && L0 < 220.) { vec4 a = farAir(r, L0, sunW); S += T * a.rgb * a.a; T *= 1. - a.a; }
   gl_FragColor = vec4(S, T);
 }`;
 export const combineF = /* glsl */ `

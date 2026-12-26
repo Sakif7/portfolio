@@ -41,6 +41,8 @@ export async function loadHall({ base, signal, half, aniso, get = read }) {
 
 // The light behind the window: as far behind it, and as high, as in Blender.
 const LAMP = { back: 16, up: 9, near: 15, far: 46 };
+/** How far the big machine's lamps burn while nobody sits in it. */
+export const ASLEEP = 0.22;
 /** What it does to him: its colour, and how strong it is. */
 export const BEAM = { color: [0.52, 0.86, 1], strength: 5.2, gain: 1.25 };
 
@@ -97,6 +99,7 @@ export class Hall {
       /** How far the window is lit. */
       open_: { value: 1 },
       ember: { value: 1 },
+      wakes: { value: 1 },
       /** A wall the lens looks through: which way, how far, from what height. */
       away: { value: new THREE.Vector4(1, 0, -1e5, 0) },
       board: { value: new V(-1e5, 0, 0) },
@@ -157,11 +160,22 @@ export class Hall {
       -(b + x * this.sin + y * this.cos),
     );
   }
+  /** Something about the big machine, at so many metres above the floor. */
+  dock(x = 0, y = 0, z = 0) {
+    return this.place(x, this.meta.dock.y + y, z);
+  }
+
   /** What can be used down here, but for the lift. */
   spots() {
     const [x, y] = this.meta.kit.local;
     const [sx, sy] = this.meta.screen.local;
     return [
+      {
+        id: "titan",
+        at: this.dock(0, -1.9, 1.3),
+        top: this.dock(0, -1.75, 2.25),
+        reach: 1.75,
+      },
       {
         id: "code",
         at: this.place(sx - 0.3, sy, 1.3),
@@ -219,6 +233,8 @@ export class Hall {
   }
 
   shapes(buffer) {
+    /** The big machine's own lamps: it sleeps until somebody climbs in. */
+    this.rests = { value: ASLEEP };
     const { meta, pictures } = this;
     const baked = (map, more = {}) =>
       this.material(S.bakedV, S.bakedF, {
@@ -235,7 +251,7 @@ export class Hall {
     this.add(shape("works"), baked("works"));
     this.giant = this.add(
       shape("giant"),
-      baked("giant", { gate: { value: -1 } }),
+      baked("giant", { gate: { value: -1 }, wakes: this.rests }),
     );
     this.floor = this.add(
       shape("floor"),

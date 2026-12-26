@@ -27,8 +27,9 @@ export async function loadSite({
   const from = `${base}${name}/`;
   const meta = await (await fetch(`${from}meta.json`, { signal })).json();
   const sheets = [...Object.keys(meta.M), ...(meta.more ?? [])];
+  const list = meta.far ? [...NUMBERS, "far"] : NUMBERS;
   const [numbers, files] = await Promise.all([
-    Promise.all(NUMBERS.map((n) => get(`${from}${n}.bin`, undefined, signal))),
+    Promise.all(list.map((n) => get(`${from}${n}.bin`, undefined, signal))),
     Promise.all(sheets.map((n) => get(`${from}${n}.avif`, undefined, signal))),
   ]);
   const pictures = {};
@@ -41,7 +42,7 @@ export async function loadSite({
     });
     signal?.throwIfAborted();
   }
-  const all = Object.fromEntries(NUMBERS.map((n, i) => [n, numbers[i]]));
+  const all = Object.fromEntries(list.map((n, i) => [n, numbers[i]]));
   all.points = rows(all.points, 14, true).buffer;
   return { meta, numbers: all, pictures };
 }
@@ -62,6 +63,10 @@ export class Site extends Land {
     this.stock = world;
     this.group.visible = false;
     world.scene.add(this.group);
+    /** What is put in with the page's own axes. */
+    this.live = new THREE.Group();
+    this.live.rotation.x = Math.PI / 2;
+    this.group.add(this.live);
     const { az, el } = look.sun;
     const [a, e] = [az, el].map((v) => (v * Math.PI) / 180);
     /** From anywhere here to the sun. */
@@ -80,7 +85,7 @@ export class Site extends Land {
       snow: { value: 0 },
       envm: { value: mirror.soft.texture },
       envK: { value: 1 },
-      low: { value: -99 },
+      low: { value: look.low ?? -99 },
       gate: { value: 0 },
       gone: { value: new M4().makeScale(0, 0, 0).setPosition(9, 9, 9) },
       hearth: { value: none() },
@@ -91,11 +96,15 @@ export class Site extends Land {
       sunC: { value: new V(...color).multiplyScalar(strength / Math.PI) },
       airA: { value: new V(...look.air[0]) },
       airB: { value: new V(...look.air[1]) },
+      far_: { value: new V(...(look.farAir?.k ?? [0, 0, 42])) },
+      farS: { value: new V(...(look.farAir?.side ?? [0, 0, 0])) },
+      farB: { value: new V(...(look.farAir?.base ?? [0, 0, 0])) },
+      ...look.uniforms?.(),
     };
     this.shapes();
     this.grow();
     if (look.petals) this.drift(look.petals);
-    this.sky(pictures.pano);
+    this.sky(pictures);
     this.shadows(R);
 
     this.ground = new Ground(numbers.ground, meta.ground);
@@ -126,6 +135,9 @@ export class Site extends Land {
         sunMap: this.u.sunMap,
         sunMat: this.u.sunMat,
         sunW: this.u.sunW,
+        far_: this.u.far_,
+        farS: this.u.farS,
+        farB: this.u.farB,
       },
       depthTest: false,
       depthWrite: false,
@@ -135,7 +147,7 @@ export class Site extends Land {
 
   material(vertexShader, fragmentShader, uniforms = {}, options = {}) {
     return super.material(vertexShader, fragmentShader, uniforms, {
-      defines: { SITE: 1 },
+      defines: { SITE: 1, ...this.look.defines },
       ...options,
     });
   }
@@ -201,26 +213,65 @@ export class Site extends Land {
     );
   }
 
-  sky(pano) {
+  sky(pictures) {
+    const { pano } = pictures;
     const [lo, hi, x, y, z] = this.meta.pano;
-    pano.wrapS = THREE.RepeatWrapping;
+    for (const t of [pano, pictures.mask, pictures.sky])
+      if (t) t.wrapS = THREE.RepeatWrapping;
     this.dome = new THREE.Mesh(
       new THREE.SphereGeometry(90, 48, 24),
       this.material(
         S.domeV,
-        S.farF,
+        this.look.sky ?? S.farF,
         {
           map: { value: pano },
           M: { value: this.meta.M.pano },
           view: { value: new THREE.Vector2(lo, hi) },
           from: { value: new THREE.Vector4(x, z, -y, this.look.far ?? 60) },
+          farMap: { value: this.farMap() },
+          mask: { value: pictures.mask },
+          air: { value: pictures.sky },
+          airM: { value: this.meta.air ?? 1 },
         },
-        { depthWrite: false },
+        { depthWrite: !!this.look.sky },
       ),
     );
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -10;
+    // a sky of its own costs more: it is drawn last, where nothing stands before it
+    this.dome.renderOrder = this.look.sky ? 5 : -10;
     this.group.add(this.dome);
+  }
+
+  /** How far off everything in the picture of the distance is, if it says so. */
+  farMap() {
+    if (!this.meta.far) return null;
+    const [w, h] = this.meta.far;
+    const n = w * h;
+    const from = new Uint8Array(this.numbers.far);
+    const v = new Int32Array(n);
+    const to = new Uint16Array(n);
+    // each number says how far it is from what the ones before it foretell; it's
+    // written from the top, the card reads from the bottom
+    for (let y = 0, i = 0; y < h; y++)
+      for (let x = 0; x < w; x++, i++) {
+        v[i] = ((from[i] | (from[n + i] << 8)) << 16) >> 16;
+        if (x) v[i] += v[i - 1];
+        if (y) v[i] += v[i - w];
+        if (x && y) v[i] -= v[i - w - 1];
+        to[(h - 1 - y) * w + x] = THREE.DataUtils.toHalfFloat(v[i] / 1152 - 3);
+      }
+    const t = new THREE.DataTexture(
+      to,
+      w,
+      h,
+      THREE.RedFormat,
+      THREE.HalfFloatType,
+    );
+    t.wrapS = THREE.RepeatWrapping;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.unpackAlignment = 1;
+    t.needsUpdate = true;
+    return t;
   }
 
   // What stands in the sun's way: drawn once, seen from the sun, and kept here
@@ -319,6 +370,7 @@ export class Site extends Land {
     super.dispose();
     for (const t of Object.values(this.mirror)) t.dispose();
     this.map.dispose();
+    this.distant?.dispose();
     this.fog.dispose();
   }
 }

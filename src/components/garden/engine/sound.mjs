@@ -315,6 +315,17 @@ export class Sound {
     this.dusk = this.bed("crickets", this.hill);
     this.set(this.dusk, -43);
     this.roll = this.bed("roll", this.hill);
+    // the lake by night, and what burns and runs on it
+    this.lake = this.gain(0, this.far);
+    this.night = this.bed("night", this.lake);
+    this.frogs = this.bed("frogs", this.lake);
+    this.laps = this.bed("laps", this.lake);
+    this.set(this.night, -41);
+    this.set(this.frogs, -50);
+    this.set(this.laps, -38);
+    this.engine = this.bed("engine", this.lake);
+    this.thrust = this.bed("thrust", this.lake);
+    this.flames = this.bed("flames", this.lake);
     this.place(this.at ?? "garden");
     this.evening(this.eve ?? 0);
   }
@@ -333,7 +344,10 @@ export class Sound {
     const hall = where === "hall";
     turn(this.yard, home, home ? 0.9 : 0.6);
     turn(this.under, hall, hall ? 1.2 : 0.5);
-    turn(this.hill, !home && !hall, home || hall ? 0.5 : 1);
+    const lake = where === "lake";
+    turn(this.lake, lake, lake ? 1.2 : 0.4);
+    turn(this.hill, !home && !hall && !lake, home || hall ? 0.5 : 1);
+    if (lake) this.next.owl = t + 12;
   }
 
   /** How far the evening has come: birds fall silent, crickets begin. */
@@ -846,6 +860,7 @@ export class Sound {
     if (!this.ready || this.c.state === "suspended") return;
     const t = this.c.currentTime;
     if (this.at === "hall") return this.drip(t);
+    if (this.at === "lake") return this.calls(t);
     if (this.at !== "garden") return this.breeze(t, speed);
     if (inside !== (this.where === "shop"))
       this.enter(inside ? "shop" : "garden");
@@ -876,6 +891,50 @@ export class Sound {
   suspense(on) {
     this.tense = on;
     if (this.ready) this.set(this.roll, on ? -31 : -90, on ? 1.6 : 0.12);
+  }
+
+  // ---- the lake, and the war machine in it
+
+  /** How fast a loop runs: 1 as it was recorded. */
+  speed(bed, rate, sec = 0.2) {
+    bed.s?.playbackRate.setTargetAtTime(rate, this.c.currentTime, sec);
+  }
+
+  /**
+   * on: how far its engine is up, 0 to 1; jet: how hard its thrusters burn;
+   * fast: 0 to 1; fire: how close the nearest burning lantern is, 0 to 1.
+   */
+  machine(on, jet, fast, fire) {
+    if (!this.ready) return;
+    this.set(this.engine, on > 0.02 ? -39 + 9 * on + 4 * jet : -90, 0.25);
+    this.speed(this.engine, 0.72 + 0.16 * on + 0.22 * jet + 0.1 * fast);
+    this.set(this.thrust, jet > 0.03 ? -38 + 17 * jet : -90, 0.09);
+    this.speed(this.thrust, 0.7 + 0.35 * jet, 0.1);
+    this.set(this.flames, fire > 0.02 ? -52 + 22 * fire : -90, 0.4);
+  }
+
+  /** One lantern more burns: a low bell, each a little higher. i: from 0. */
+  toll(i) {
+    const step = [1, 9 / 8, 4 / 3, 3 / 2, 5 / 3, 2, 9 / 4][i] ?? 1;
+    this.play("toll", { loud: -15, rate: step, free: 0, air: 1.4 });
+  }
+
+  /** The gate answers. part: 0 while the carp comes, 1 from the gate on. */
+  rite(part) {
+    this.play("rite", {
+      take: part,
+      loud: part ? -12 : -14,
+      free: 0,
+      air: 0.5,
+      into: this.out,
+    });
+  }
+
+  // an owl calls, on one side or the other
+  calls(t) {
+    if (t < this.next.owl) return;
+    this.next.owl = t + rnd(48, 20);
+    this.play("owl", { loud: rnd(-33, -39), pan: rnd(0.8, -0.8), air: 1.6 });
   }
 
   // up there the wind comes and goes, and now and then a string is plucked

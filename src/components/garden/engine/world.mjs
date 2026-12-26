@@ -72,6 +72,8 @@ export class World extends Land {
       /** 1 while the lens goes close on purpose: then nothing dissolves. */
       close: { value: 0 },
       chest: { value: new THREE.Vector3(0, -99, 0) },
+      /** How much larger than he is what the lens has to see. */
+      big: { value: 1 },
       /** A box that is cut out of what stands there; the page's axes to its own. */
       gone: { value: NOTHING.clone() },
       /** The forge's embers: where, and how hard they are blown at, 0 to 1. */

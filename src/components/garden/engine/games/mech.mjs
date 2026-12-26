@@ -3114,8 +3114,34 @@ export function assemble(pick, { code = "00", stance = READY } = {}) {
   };
 }
 
+/** The big one down in the hall. It isn't from a number, and its left arm is bare steel. */
+export const GIANT = {
+  name: "Omabossha",
+  meaning: "The night without a moon",
+  code: "00",
+  bare: true,
+  pick: {
+    coat: 0,
+    head: "horns",
+    body: "keel",
+    hips: "tassets",
+    leg: "talon",
+    shoulder: "fangs",
+    arm: "blade",
+    extra: "none",
+    back: "wings",
+    tool: "greatsword",
+  },
+};
+const BARE = {
+  a: [0.2, 0.205, 0.22, 0.85],
+  b: [0.09, 0.092, 0.1, 0.8],
+  t: [0.34, 0.35, 0.37, 0.9],
+};
+
 // what a number stands for
 export function chosen(seed) {
+  if (seed === "giant") return GIANT;
   const r = dice(seed);
   const pick = {};
   for (const [k, list] of Object.entries(KEYS)) {
@@ -3154,7 +3180,7 @@ const BLADES = ["greatsword", "longblade", "glaive"];
  * guns stay at home: it comes with a blade.
  */
 export function limbs(seed) {
-  const { pick: all, code, ...called } = chosen(seed);
+  const { pick: all, code, bare, ...called } = chosen(seed);
   const tool = BLADES.includes(all.tool) ? all.tool : BLADES[seed % 3];
   const pick = { ...all, tool };
   const c = COATS[pick.coat];
@@ -3205,6 +3231,7 @@ export function limbs(seed) {
     const pose = o > 0 ? READY.left : READY.right;
     const [upper, lower, fist] = reach(pose);
     const kinds = { ...pick, extra: o > 0 ? pick.extra : "none" };
+    const coat = bare && o > 0 ? { ...c, ...BARE } : c;
     const at = { shoulder: lifted(pose.out), upper, lower, fist };
     for (const id in at)
       add(
@@ -3212,7 +3239,7 @@ export function limbs(seed) {
         from(chest, JOINTS.arm, at[id]),
         own((f) => {
           if (id === "shoulder") ARM.socket(f);
-          ARM[id](f, c, kinds, code);
+          ARM[id](f, coat, kinds, code);
         }),
       );
     if (kinds.extra !== "none")

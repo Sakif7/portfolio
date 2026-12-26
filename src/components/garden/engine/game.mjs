@@ -51,11 +51,17 @@ const GAMES = {
   "run-game": () => import("./games/arcade.mjs"),
   "pond-game": () => import("./games/arcade.mjs"),
   duel: () => import("./games/duel.mjs"),
+  titan: () => import("./games/wade.mjs"),
 };
 /** Places beyond the fence. Each is fetched when he comes near the way there. */
-const BEYOND = { dojo: () => import("./dojo.mjs") };
+const BEYOND = {
+  dojo: () => import("./dojo.mjs"),
+  lake: () => import("./lake.mjs"),
+};
 /** Where the ways there begin in the garden: x, y, and which way he goes. */
 const WAYS = { dojo: [-8.72, 12.2, 0] };
+/** Where he stands before the big machine: in the hall's own axes. */
+const FOOT = [0, 12.1];
 /** The opening picture: from the lawn, over the pond, to the house. */
 const TITLE = { from: at(-0.9, -11.8, 1.5), to: at(0.6, 4.6, 3.2), fov: 44 };
 
@@ -545,9 +551,13 @@ export async function startGame(canvas, o) {
     // and on the lift the lens has no room to stay away from him
     const { close } = world.u;
     const narrow = Math.hypot(mover.p.x - cage.x, mover.p.z - cage.z) < 1.25;
-    const whole = state.seq || mode === "photo" || mode === "game" || narrow;
+    const large = mode === "game" ? state.game?.chest : null;
+    const whole =
+      !large && (state.seq || mode === "photo" || mode === "game" || narrow);
     close.value = clamp(close.value + (whole ? dt : -dt) * 3, 0, 1);
     world.u.chest.value.set(mover.p.x, mover.p.y + 1.05, mover.p.z);
+    if (large) world.u.chest.value.copy(large);
+    world.u.big.value = large ? state.game.big : 1;
     // he steps aside when the lens is where his head is
     const head = new V(mover.p.x, mover.p.y + 1.45, mover.p.z);
     hero.visible =
@@ -630,11 +640,13 @@ export async function startGame(canvas, o) {
     if (state.mode === mode) return;
     const was = state.mode;
     state.mode = mode;
-    controls.on = mode === "play" || mode === "photo";
-    controls.hold = mode === "play";
-    controls.playing = mode === "game";
+    // there is a game in which one goes about as one does on foot
+    const roams = mode === "game" && !!state.game?.roam;
+    controls.on = mode === "play" || mode === "photo" || roams;
+    controls.hold = mode === "play" || roams;
+    controls.playing = mode === "game" && !roams;
     controls.keys.clear();
-    if (mode !== "play") controls.release();
+    if (mode !== "play" && !roams) controls.release();
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
     if (was === "photo") {
       walker.pose(null);
@@ -757,6 +769,7 @@ export async function startGame(canvas, o) {
   const games = {};
   const built = [...(o.kits ?? [])];
   const duels = [...(o.duels ?? [])];
+  const lit = [...(o.lit ?? [])];
   const tools = {
     world,
     get light() {
@@ -780,11 +793,24 @@ export async function startGame(canvas, o) {
     /** The machines he has built, and those he has beaten; one more of these. */
     built,
     duels,
+    /** The lanterns that burn in the lake. */
+    lit,
     beat(seed) {
       if (!duels.includes(seed)) duels.push(seed);
       here()?.hang?.(seed);
     },
     enter: (where) => enter(where),
+    reach: (name) => reach(name),
+    /** Where he is just now: a game may begin in one place and go on in another. */
+    here: () => here(),
+    leave: () => leave(),
+    /** Back from the lake to the foot of the big machine in the hall. */
+    out: () => {
+      if (state.where === "hall") return;
+      enter("hall");
+      const p = under.hall.place(...FOOT);
+      mover.place(p.x, p.z, under.hall.heading(180));
+    },
     wishes,
     title: TITLE,
     /** A finished blade goes onto its pegs. */
@@ -959,6 +985,7 @@ export async function startGame(canvas, o) {
         light,
         tools,
       );
+      site.reflect?.(film.mirror.texture);
       b.spots = site.spots();
       spots.push(...b.spots);
       // its shaders are made ready while he still walks about in the garden
@@ -1383,6 +1410,7 @@ export async function startGame(canvas, o) {
     const { t } = state;
     const go = ask ?? controls.read(real);
     const led = !!state.seq || errand.on || prayer.on;
+    if (mode === "game" && !state.veil) game?.drive?.(go, real);
     const free =
       mode === "play" && !led && !state.veil && !state.jump && !state.trip;
     const wants = Math.hypot(go.x, go.y) > 0.4;
@@ -1713,6 +1741,7 @@ export async function startGame(canvas, o) {
       reach,
       spots,
       travel,
+      play,
       wishes,
     },
     stop() {

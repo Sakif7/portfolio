@@ -171,8 +171,26 @@ export interface DuelState {
   hit?: number;
 }
 
+/** In the war machine, out on the lake. */
+export interface TitanState {
+  id: "titan";
+  /** in: down in the hall; rise: it comes up; light: at a lantern; rite: the gate answers. */
+  phase: "in" | "rise" | "free" | "light" | "rite" | "end";
+  name: string;
+  meaning: string;
+  /** How many of the seven lanterns burn. */
+  lit: number;
+  /** The lantern it could light now, by its number. */
+  near: number | null;
+  /** What has been done already: "go", "glide", "leap", "blow". */
+  tried: string[];
+  /** The one that has just been lit. */
+  lantern?: number;
+}
+
 export type GameState =
   | DuelState
+  | TitanState
   | RowState
   | FishState
   | KitState
@@ -187,6 +205,9 @@ export type GameNews = {
   [S in GameState as S["id"]]: Pick<S, "id" | "phase"> & Partial<S>;
 }[GameState["id"]];
 
+/** The garden, the hall under the workshop, or a place beyond the fence. */
+export type Where = "garden" | "hall" | "dojo" | "lake";
+
 /** Everything that happens in the garden, by name. */
 export interface Happenings {
   begin: undefined;
@@ -196,7 +217,7 @@ export interface Happenings {
   /** The milestone he stands by, counted from the gate. */
   stone: number | null;
   /** Up in the garden, in the hall under the workshop, or beyond the fence. */
-  where: "garden" | "hall" | "dojo";
+  where: Where;
   /** On the way to another place. wait: it is still being fetched. */
   travel: { to: string; wait: boolean } | null;
   stamping: string;
@@ -287,6 +308,8 @@ export interface GameOptions {
   kits?: number[];
   /** The numbers of the machines he has beaten in the dojo, the first one first. */
   duels?: number[];
+  /** The stone lanterns in the lake that burn, by their numbers. */
+  lit?: number[];
   /** The numbers of the blades he has forged, the oldest first. */
   blades?: number[];
   /** The pots he has made, the oldest first. */

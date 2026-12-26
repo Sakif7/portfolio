@@ -18,6 +18,8 @@ export interface Memory {
   kits: number[];
   /** The machines he has beaten in the dojo, by their numbers. */
   duels: number[];
+  /** The stone lanterns in the lake that burn, by their numbers. */
+  lit: number[];
   /** The blades on the workshop's wall, by their numbers, the oldest first. */
   blades: number[];
   /** The pots on the shelf by the wheel, the oldest first. */
@@ -42,6 +44,7 @@ const NOTHING: Memory = {
   fish: {},
   kits: [],
   duels: [],
+  lit: [],
   blades: [],
   pots: [],
   arcade: {},

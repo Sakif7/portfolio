@@ -20,6 +20,7 @@ import type {
   Place,
   Pose,
   Way,
+  Where,
 } from "./engine/game.mjs";
 import css from "./garden.module.css";
 import { leaveSpot, recall, remember, takeSpot, useMemory } from "./memory";
@@ -28,6 +29,7 @@ import { Film } from "./screens/film";
 import { Arcade } from "./screens/games/arcade";
 import { Code } from "./screens/games/code";
 import { Duel } from "./screens/games/duel";
+import { Titan } from "./screens/games/titan";
 import { Fish } from "./screens/games/fish";
 import { Forge } from "./screens/games/forge";
 import { Kit } from "./screens/games/kit";
@@ -58,11 +60,15 @@ const THINGS: Record<string, string> = {
   "run-game": "Play Night Run",
   "pond-game": "Play Pond",
   duel: "Fight a machine",
+  titan: "Climb in",
   "way-dojo": "Up to the dojo",
   "way-garden": "Back to the garden",
 };
 /** The places beyond the fence. */
-const BEYOND: Record<string, string> = { dojo: "The dojo on the hill" };
+const BEYOND: Record<string, string> = {
+  dojo: "The dojo on the hill",
+  lake: "The lake",
+};
 /** How many model kits the cabinet has room for. */
 const CABINET = 12;
 /** How many blades hang on the workshop's wall. */
@@ -126,7 +132,7 @@ export function Garden({
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [film, setFilm] = useState(-1);
-  const [where, setWhere] = useState<"garden" | "hall" | "dojo">("garden");
+  const [where, setWhere] = useState<Where>("garden");
   const [travel, setTravel] = useState<string | null>(null);
   const [built, setBuilt] = useState(false);
   const { stamps, fish, sound, ended, evening, wear, wishes, blades, pots } =
@@ -185,7 +191,8 @@ export function Garden({
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   };
 
-  const below = where === "hall";
+  // the machines have their own colours
+  const below = where === "hall" || playing?.id === "titan";
   const name = (id: string) =>
     pages.find((p) => p.id === id)?.place ?? THINGS[id] ?? BEYOND[id] ?? "";
 
@@ -236,6 +243,11 @@ export function Garden({
       const { duels } = recall();
       if (!duels.includes(news.seed))
         remember({ duels: [...duels, news.seed] });
+    }
+    if (news.id === "titan" && news.lantern !== undefined) {
+      const { lit } = recall();
+      if (!lit.includes(news.lantern))
+        remember({ lit: [...lit, news.lantern] });
     }
     if (news.id === "kit" && news.seed !== undefined) {
       setBuilt(true);
@@ -302,7 +314,7 @@ export function Garden({
             : name(detail) || null,
         );
       case "game":
-        if (["done", "caught", "over", "won"].includes(detail.phase))
+        if (["done", "caught", "over", "won", "light"].includes(detail.phase))
           score(detail);
         return setPlaying(
           (was) =>
@@ -354,6 +366,7 @@ export function Garden({
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
         duels: recall().duels,
+        lit: recall().lit,
         blades: recall().blades,
         pots: recall().pots,
         wishes: known(recall().wishes ?? []),
@@ -475,7 +488,10 @@ export function Garden({
       {mode === "game" && playing ? (
         <>
           <div className={css.foot} aria-hidden />
-          <Close to={where} onClose={() => game.current?.leave()} />
+          <Close
+            to={playing.id === "titan" ? "hall" : where}
+            onClose={() => game.current?.leave()}
+          />
           {playing.id === "row" ? (
             <Row
               state={playing}
@@ -504,6 +520,12 @@ export function Garden({
             />
           ) : playing.id === "duel" ? (
             <Duel state={playing} onKey={(key) => game.current?.press(key)} />
+          ) : playing.id === "titan" ? (
+            <Titan
+              state={playing}
+              onSlots={onSlots}
+              onKey={(key) => game.current?.press(key)}
+            />
           ) : playing.id === "arcade" ? (
             <Arcade state={playing} />
           ) : playing.id === "code" ? (

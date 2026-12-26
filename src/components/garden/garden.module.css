@@ -1058,6 +1058,109 @@
   color: var(--cream);
 }
 
+/* the war machine: a dark film, and only a few words in it */
+.titan {
+  --bar: 9.5vh;
+
+  display: contents;
+}
+
+.titan .bars {
+  background: linear-gradient(transparent 72%, rgb(2 5 12 / 0.5));
+}
+
+.titan .bars::before,
+.titan .bars::after {
+  background: #020306;
+}
+
+/* beside a lantern it can light */
+.garden .titan .near {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+}
+
+/* its name, while it comes up */
+.called {
+  position: absolute;
+  bottom: calc(var(--bar) + 5vh);
+  left: var(--edge);
+  text-shadow: var(--lift);
+  pointer-events: none;
+  animation: appear 1.4s 2.6s ease-out both;
+}
+
+.called p {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: clamp(2.8rem, 5vw, 4.6rem);
+  line-height: 1;
+}
+
+.called span {
+  font-size: clamp(1.15rem, 1.5vw, 1.45rem);
+  color: var(--soft);
+}
+
+/* the seven lanterns in the lake */
+.seven {
+  position: absolute;
+  top: clamp(1.4rem, 4vh, 2.4rem);
+  left: 50%;
+  display: flex;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: -50%;
+  pointer-events: none;
+  animation: appear 0.8s ease-out both;
+}
+
+.seven svg {
+  display: block;
+  width: 1.35rem;
+  height: 1.9rem;
+  overflow: visible;
+  fill: rgb(233 238 243 / 0.5);
+  filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.8));
+  transition:
+    fill 0.8s,
+    filter 0.8s;
+}
+
+.seven [data-fire] {
+  fill: rgb(233 238 243 / 0.1);
+  transition: fill 0.8s;
+}
+
+.seven [data-lit] {
+  fill: var(--cream);
+  filter: drop-shadow(0 0 9px rgb(255 150 50 / 0.95));
+}
+
+.seven [data-lit] [data-fire] {
+  fill: #ffb45e;
+}
+
+.steer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem 2.4rem;
+  font-size: 1.15rem;
+}
+
+.steer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--soft);
+}
+
 /* how it went */
 .score {
   position: absolute;
