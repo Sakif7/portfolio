@@ -341,10 +341,10 @@ export class Land {
   }
 
   /** How far off everything in the picture of the distance is, if it says so. */
-  farMap() {
-    if (!this.meta.far) return null;
-    const [w, h] = this.meta.far;
-    const v = table(this.numbers.far, 0, w, h);
+  farMap(name = "far") {
+    if (!this.meta[name]) return null;
+    const [w, h] = this.meta[name];
+    const v = table(this.numbers[name], 0, w, h);
     const to = new Uint16Array(w * h);
     for (let i = 0; i < to.length; i++)
       to[i] = THREE.DataUtils.toHalfFloat(v[i] / 1152 - 3);

@@ -2,6 +2,7 @@
 // seven stone lanterns that nobody has lit for a long time, an islet with an
 // old cherry tree, and the jetty on the garden's side.
 import * as THREE from "three";
+import { bank } from "./bank.mjs";
 import { Boat } from "./boat.mjs";
 import { Floats } from "./floats.mjs";
 import { OUTSIDE } from "./follow.mjs";
@@ -83,6 +84,7 @@ export default class Lake extends Site {
     this.back = GATE.out;
     this.film = LOOK.film;
     this.ground.fence = BANK;
+    this.behind = bank(this);
     /** Its water shows what stands over it. */
     this.mirrors = true;
     this.water = new Water(R, this, {
@@ -322,6 +324,11 @@ export default class Lake extends Site {
         reach: 1.5,
       },
     ].map((s) => ({ ...s, where: this.name }));
+  }
+
+  see(camera) {
+    super.see(camera);
+    this.behind.see(camera);
   }
 
   show(on) {

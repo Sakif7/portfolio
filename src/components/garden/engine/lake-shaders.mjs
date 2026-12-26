@@ -7,9 +7,11 @@ import { EMBER, FAR_AIR, LENS, LIVE_LIGHT, NOISE, SHADE } from "./shaders.mjs";
  * small one says how far off everything in it is, so that hills, shores and
  * lights move rightly against each other as one goes about. Where there is
  * nothing in it is the sky: there the moon and the stars are drawn.
+ * There are two of them, one from the middle of the lake and one from its bank;
+ * bank says how much of the second one is seen.
  */
 export const nightF = /* glsl */ `
-uniform sampler2D map, mask, air, farMap; uniform float M, airM, time, clip; uniform vec2 view; uniform vec3 from, sunW; varying vec3 vD; ${NOISE} ${FAR_AIR}
+uniform sampler2D map, mask, farMap, map1, mask1, farMap1, air; uniform float M, M1, bank, airM, time, clip; uniform vec2 view; uniform vec3 from, from1, sunW; varying vec3 vD; ${NOISE} ${FAR_AIR}
 float h3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 stars(vec3 d) {
   vec3 q = d * 170., i = floor(q), f = fract(q) - .5; float r = h3(i); if (r < .986) return vec3(0.);
@@ -25,35 +27,71 @@ vec3 sky(vec3 d) {
   return mix(c, vec3(1.55, 1.72, 1.95) * mix(1., .50, sea) * (1. - .22 * a * a), disc) + vec3(.55, .68, .90) * (.30 * exp(-max(a - .9, 0.) * 1.5) + .055 * exp(-max(a - .9, 0.) * .22)) * (1. - disc);
 }
 // how far behind what the picture shows there a point is, in parts of that distance: it all hangs on one unbroken cloth
-float behind(vec3 p) { return length(p) / (64. * exp2(textureLod(farMap, at(normalize(p)), 0.).r)) - 1.; }
-vec3 paint(vec2 u) { return pow(textureLod(map, u, 0.).rgb, vec3(2.6)) * M; }
-void main() {
-  vec3 d = normalize(vD), o = cameraPosition - from, c = vec3(0.); vec4 kept = vec4(0.); float A = 0., far = 0., further = 0.;
-  // along the ray: where it goes through the cloth it sees what is there. If that's only sky between the trees, or a thing that is much
-  // further off than the cloth, it goes on, and comes back to it if there's nothing else
+float behind(sampler2D farMap, vec3 p) { return length(p) / (64. * exp2(textureLod(farMap, at(normalize(p)), 0.).r)) - 1.; }
+vec3 paint(sampler2D map, float M, vec2 u) { return pow(textureLod(map, u, 0.).rgb, vec3(2.6)) * M; }
+// along the ray: where it goes through the cloth it sees what is there. If that's only sky between the trees, or a thing that is much
+// further off than the cloth, it goes on, and comes back to it if there's nothing else
+vec4 land(sampler2D map, sampler2D mask, sampler2D farMap, float M, vec3 from, vec3 d, out float far) {
+  vec3 o = cameraPosition - from, c = vec3(0.); vec4 kept = vec4(0.), own = vec4(0.); float A = 0., further = 0.; far = 0.;
   if (d.y < .75) {
     float s = 5., was = 0., b0 = -1., high = o.y + from.y, wet = d.y < -.0002 ? -high / d.y : 1e6;
     // seen from under the water, for what it mirrors, it all begins where the ray comes out of it
     if (high < 0.) { s = max(1., -high / max(d.y, .0002)); was = s; s *= 1.04; wet = 1e6; }
     for (int i = 0; i < 34; i++) {
-      s = min(s, wet); float b = behind(o + d * s);
+      s = min(s, wet); float b = behind(farMap, o + d * s);
       if (b > 0. && b0 <= 0.) {
-        float a = was, e = s, ba = b0, be = b; for (int j = 0; j < 4; j++) { float m = (a + e) * .5, bm = behind(o + d * m); if (bm > 0.) { e = m; be = bm; } else { a = m; ba = bm; } }
-        e = mix(a, e, clamp(ba / min(ba - be, -1e-6), 0., 1.)); vec2 u = at(normalize(o + d * e)), m = textureLod(mask, u, 0.).rg;
-        if (m.g < .155) { c += (1. - A) * m.r * paint(u); A += (1. - A) * m.r; if (far == 0. && m.r > .5) far = e; if (A > .97) break; }
-        else if (further == 0.) { kept = vec4(paint(u) * m.r, m.r); further = e * exp2(3. * m.g); }
+        float a = was, e = s, ba = b0, be = b; for (int j = 0; j < 4; j++) { float m = (a + e) * .5, bm = behind(farMap, o + d * m); if (bm > 0.) { e = m; be = bm; } else { a = m; ba = bm; } }
+        e = mix(a, e, clamp(ba / min(ba - be, -1e-6), 0., 1.)); vec2 u = at(normalize(o + d * e)), m = textureLod(mask, u, 0.).rg; float mine = textureLod(mask, u, 0.).b; if (mine > .25 && own.a < .5) own = vec4(paint(map, M, u), 1.);
+        if (m.g < .155) { c += (1. - A) * m.r * paint(map, M, u); A += (1. - A) * m.r; if (far == 0. && m.r > .5) far = e; if (A > .97) break; }
+        else if (further == 0.) { kept = vec4(paint(map, M, u) * m.r, m.r); further = e * exp2(3. * m.g); }
       }
       if (s >= wet) break; b0 = b; was = s; s *= 1.135;
     }
     c += (1. - A) * kept.rgb; A += (1. - A) * kept.a; if (far == 0. && kept.a > .5) far = further;
   }
-  if (A < .97 && d.y < -.0005 && far == 0.) { far = -(o.y + from.y) / d.y; c += (1. - A) * paint(at(normalize(o + d * far))); A = 1.; }
-  if (clip > .5 && far > 0.) { vec4 h = farAir(d, far, sunW); c = mix(c, h.rgb * A, h.a); }
-  if (A < .97) c += (1. - A) * sky(d);
+  if (A < .97 && d.y < -.0005 && far == 0.) { far = -(o.y + from.y) / d.y; c += (1. - A) * paint(map, M, at(normalize(o + d * far))); A = 1.; }
+  // where the page has its own ground the picture leaves it out: at its edges the ground is mixed in, not the sky
+  if (A > .02 && A < .97 && own.a > .5) { c += (1. - A) * own.rgb; A = 1.; }
+  return vec4(c, A);
+}
+void main() {
+  vec3 d = normalize(vD), c; float far = 0., far1 = 0.; vec4 l = vec4(0.);
+  if (bank < .999) l = land(map, mask, farMap, M, from, d, far);
+  if (bank > .001) { vec4 q = land(map1, mask1, farMap1, M1, from1, d, far1); l = mix(l, q, bank); if (bank > .5) far = far1; }
+  c = l.rgb; if (clip > .5 && far > 0.) { vec4 h = farAir(d, far, sunW); c = mix(c, h.rgb * l.a, h.a); }
+  if (l.a < .97) c += (1. - l.a) * sky(d);
   // how far off it is, for the haze: it lies on this as on everything else. The water in the picture stays under the real one
-  float deep = far * 1.05 + .6; if (d.y < -.0005 && o.y + d.y * far + from.y < .08 + far * .002) deep = max(deep, -(o.y + from.y) / d.y * 1.03 + 1.);
+  float deep = far * 1.05 + .6; if (d.y < -.0005 && cameraPosition.y + d.y * far < .08 + far * .002) deep = max(deep, -cameraPosition.y / d.y * 1.03 + 1.);
   float z = min(deep, 190.) * dot(d, -vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z)); gl_FragDepth = far > 0. ? clamp((200. / 199.9) * (1. - .1 / max(z, .2)), 0., .9999999) : 1.;
   gl_FragColor = vec4(c, 1.);
+}`;
+
+/**
+ * What stands behind the bank: plain shapes, coloured by pictures taken from the bank. kind: 0 the ground, from the pictures of the
+ * distance; 1 what stands behind and 3 what stands in front of it, each from its own half of the second picture; 2 blossoms there,
+ * of which only the flowers are seen; 4 the hall on the hill, which has a picture of its own for whoever is out on the lake.
+ */
+export const bankV =
+  "attribute float kind; varying vec3 vW; varying float vK; void main() { vW = position; vK = kind; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }";
+export const bankF = /* glsl */ `
+uniform sampler2D map, map1, side, hall; uniform float M, M1, sideM, bank, clip, low; uniform vec3 from, from1, sunW; uniform vec2 view, az, el; uniform vec4 hallAt; varying vec3 vW; varying float vK; ${NOISE} ${FAR_AIR}
+vec2 seen(vec3 p) { vec3 x = normalize(p); return degrees(vec2(atan(x.x, -x.z), asin(clamp(x.y, -1., 1.)))); }
+vec3 paint(sampler2D map, float M, vec2 q) { return pow(textureLod(map, vec2(q.x / 360. + .5, clamp((q.y - view.x) / (view.y - view.x), .003, .997)), 0.).rgb, vec3(2.6)) * M; }
+void main() {
+  if (clip > .5 && vW.y < low) discard;
+  vec3 r = vW - cameraPosition, c = vec3(0.); vec2 q = seen(vW - from1); float l = length(r), o = 1.;
+  if (vK < .5) {
+    if (bank < .999) c = paint(map, M, seen(vW - from));
+    if (bank > .001) c = mix(c, paint(map1, M1, q), bank);
+    // close by the ground is finer than the picture of it
+    c *= 1. + (.26 * vn(vW.xz * 1.3) + .3 * vn(vW.xz * 5.1) - .28) * smoothstep(70., 12., l);
+  } else {
+    vec4 t = textureLod(side, vec2(clamp(mod(q.x - az.x, 360.) / az.y, .001, .999), clamp((q.y - el.x) / (el.y - el.x), .004, .996) * .5 + (vK > 1.5 && vK < 3.5 ? 0. : .5)), 0.); c = pow(t.rgb, vec3(2.6)) * sideM;
+    if (vK > 3.5 && bank < .999) { vec2 h = (seen(vW - from) - hallAt.xz) / vec2(hallAt.y, hallAt.w - hallAt.z); c = mix(pow(textureLod(hall, clamp(h, .002, .998), 0.).rgb, vec3(2.6)) * sideM, c, bank); }
+    if (vK > 1.5 && vK < 2.5) { o = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.); if (o < .05) discard; }
+  }
+  if (clip > .5) { vec4 h = farAir(r, l, sunW); c = mix(c, h.rgb, h.a); }
+  gl_FragColor = vec4(c, o);
 }`;
 
 /**

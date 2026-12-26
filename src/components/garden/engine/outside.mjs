@@ -6,10 +6,10 @@ import * as THREE from "three";
 import * as S from "./shaders.mjs";
 
 const SLICES = 8; // drawn in slices, like a cake: what is behind one isn't drawn
-const [GROUND, THING, BLOOM, MIRROR] = [0, 1, 2, 3];
+export const [GROUND, THING, BLOOM] = [0, 1, 2];
+const MIRROR = 3;
 /** In the file: what was built, the ground, the blossoms, what the lake mirrors. */
 const ORDER = [THING, GROUND, BLOOM, MIRROR];
-const GROUND_AT = ORDER.indexOf(GROUND);
 const MIDDLE = { x: 0.4, z: 1.4 };
 
 /** Numbers that lie column by column, each written as the step from the one before. */
@@ -38,16 +38,20 @@ class Columns {
   }
 }
 
-const slice = (x, z) =>
-  Math.min(
-    SLICES - 1,
-    Math.floor(
-      (Math.atan2(x - MIDDLE.x, MIDDLE.z - z) / (2 * Math.PI) + 0.5) * SLICES,
-    ),
-  );
-
-/** Puts every fir in its place and everything together. */
-function build({ fir, firs, rest }, buffer) {
+/**
+ * Puts every fir in its place and everything together.
+ * @param order   what the parts in the file are, one after the other
+ * @param middle  { x, z }: where the slices meet
+ * @param low     the file says for the ground how low one sees the lake there
+ */
+export function build({ fir, firs, rest }, buffer, { order, middle, low }) {
+  const slice = (x, z) =>
+    Math.min(
+      SLICES - 1,
+      Math.floor(
+        (Math.atan2(x - middle.x, middle.z - z) / (2 * Math.PI) + 0.5) * SLICES,
+      ),
+    );
   const c = new Columns(buffer);
   const trees = fir.map((n) => c.shape(n, 16384));
   const kind = c.next(firs, 1);
@@ -57,7 +61,7 @@ function build({ fir, firs, rest }, buffer) {
   const turn = c.next(firs);
   const parts = rest.map((n, i) => {
     const part = c.shape(n, 128);
-    if (i === GROUND_AT) part.rise = c.next(n[0]);
+    if (low && order[i] === GROUND) part.rise = c.next(n[0]);
     return part;
   });
 
@@ -80,7 +84,7 @@ function build({ fir, firs, rest }, buffer) {
   const at = new Float32Array(n * 3);
   const what = new Uint8Array(n);
   // how low one sees the lake from the middle, in 64ths of a degree
-  const rise = new Int16Array(n).fill(94 * 64);
+  const rise = low ? new Int16Array(n).fill(94 * 64) : null;
   const index = Array.from(faces, (k) => new Uint32Array(k * 3));
   const full = new Uint32Array(SLICES);
   let first = 0;
@@ -93,7 +97,7 @@ function build({ fir, firs, rest }, buffer) {
   parts.forEach(({ points, p, f, faces: many }, k) => {
     for (let i = 0; i < points; i++)
       for (let j = 0; j < 3; j++) at[(first + i) * 3 + j] = p[j][i];
-    what.fill(ORDER[k], first, first + points);
+    what.fill(order[k], first, first + points);
     if (parts[k].rise) rise.set(parts[k].rise, first);
     for (let i = 0; i < many; i++) face(homes[k][i], f[0][i], f[1][i], f[2][i]);
     first += points;
@@ -124,47 +128,34 @@ function build({ fir, firs, rest }, buffer) {
   return { at, what, rise, index };
 }
 
-/** @param world  the garden: its files, its picture of the distance, its light */
-export function outside(world) {
-  const { meta, numbers, pictures } = world;
-  const { at, what, rise, index } = build(meta.near, numbers.near);
-  const material = world.material(
-    S.outsideV,
-    S.outsideF,
-    {
-      map: { value: pictures.pano },
-      things: { value: pictures.near },
-      M: { value: new THREE.Vector2(meta.M.pano, meta.M.near) },
-      eveMap: { value: pictures.pano },
-      eveThings: { value: pictures.near },
-      eveM: { value: new THREE.Vector2(1, 1) },
-    },
-    { alphaToCoverage: true },
-  );
-  pictures.near.wrapS = THREE.RepeatWrapping;
+/**
+ * The slices as meshes, of which only those are drawn that lie before the lens.
+ * @param reach  how far off the nearest and the farthest things in them are
+ */
+export function slices({ at, what, rise, index }, material, middle, reach) {
   const position = new THREE.BufferAttribute(at, 3);
   const kind = new THREE.BufferAttribute(what, 1);
-  const low = new THREE.BufferAttribute(rise, 1);
+  const low = rise && new THREE.BufferAttribute(rise, 1);
   const group = new THREE.Group();
   index.forEach((list, i) => {
     if (!list.length) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", position);
     g.setAttribute("kind", kind);
-    g.setAttribute("low", low);
+    if (low) g.setAttribute("low", low);
     g.setIndex(new THREE.BufferAttribute(list, 1));
     const mesh = new THREE.Mesh(g, material);
     mesh.frustumCulled = false;
     // a few points all over the slice: is one of them before the lens?
     mesh.userData.points = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => {
       const a = ((i + k) / SLICES - 0.5) * 2 * Math.PI;
-      return [13.5, 17, 22, 30, 45, 80, 165].map((r) => [
-        MIDDLE.x + r * Math.sin(a),
-        MIDDLE.z - r * Math.cos(a),
+      return reach.map((r) => [
+        middle.x + r * Math.sin(a),
+        middle.z - r * Math.cos(a),
       ]);
     });
     mesh.matrixAutoUpdate = false;
-    mesh.renderOrder = 3; // after the garden: most of it hides behind that
+    mesh.renderOrder = 3; // after the place itself: most of it hides behind that
     group.add(mesh);
   });
   const ahead = new THREE.Vector3();
@@ -190,6 +181,33 @@ export function outside(world) {
             return (u * ahead.x + v * ahead.z) / (Math.hypot(u, v) * l) > least;
           });
     },
+  };
+}
+
+/** @param world  the garden: its files, its picture of the distance, its light */
+export function outside(world) {
+  const { meta, numbers, pictures } = world;
+  const material = world.material(
+    S.outsideV,
+    S.outsideF,
+    {
+      map: { value: pictures.pano },
+      things: { value: pictures.near },
+      M: { value: new THREE.Vector2(meta.M.pano, meta.M.near) },
+      eveMap: { value: pictures.pano },
+      eveThings: { value: pictures.near },
+      eveM: { value: new THREE.Vector2(1, 1) },
+    },
+    { alphaToCoverage: true },
+  );
+  pictures.near.wrapS = THREE.RepeatWrapping;
+  const shapes = build(meta.near, numbers.near, {
+    order: ORDER,
+    middle: MIDDLE,
+    low: true,
+  });
+  return {
+    ...slices(shapes, material, MIDDLE, [13.5, 17, 22, 30, 45, 80, 165]),
     /** The evening's pictures. */
     dusk(evening, M) {
       const { uniforms: u } = material;

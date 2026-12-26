@@ -13,6 +13,8 @@ import * as S from "./shaders.mjs";
 
 const { Vector3: V, Matrix4: M4 } = THREE;
 const NUMBERS = ["geo", "points", "ground", "env", "amb"];
+/** Pictures of the distance: never seen smaller than they are. */
+const FAR = ["pano", "mask", "sky", "bank", "bankmask", "bankside", "bankhall"];
 const none = () => new THREE.Vector4(0, -999, 0, 0);
 
 /** Fetches a place. name: its folder. */
@@ -27,14 +29,18 @@ export async function loadSite({
   const from = `${base}${name}/`;
   const meta = await (await fetch(`${from}meta.json`, { signal })).json();
   const sheets = [...Object.keys(meta.M), ...(meta.more ?? [])];
-  const list = meta.far ? [...NUMBERS, "far"] : NUMBERS;
+  const list = [
+    ...NUMBERS,
+    ...(meta.far ? ["far"] : []),
+    ...(meta.numbers ?? []),
+  ];
   const [numbers, files] = await Promise.all([
     Promise.all(list.map((n) => get(`${from}${n}.bin`, undefined, signal))),
     Promise.all(sheets.map((n) => get(`${from}${n}.avif`, undefined, signal))),
   ]);
   const pictures = {};
   for (const [i, n] of sheets.entries()) {
-    const far = n === "pano";
+    const far = FAR.includes(n);
     pictures[n] = await texture(files[i], {
       half: half && !far,
       mip: !far,
