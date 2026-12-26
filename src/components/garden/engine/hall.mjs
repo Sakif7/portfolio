@@ -25,7 +25,7 @@ export async function loadHall({ base, signal, half, aniso, get = read }) {
   const meta = await (await fetch(`${from}meta.json`, { signal })).json();
   const [numbers, files] = await Promise.all([
     Promise.all(NUMBERS.map((n) => get(`${from}${n}.bin`, undefined, signal))),
-    Promise.all(SHEETS.map((n) => get(`${from}${n}.webp`, undefined, signal))),
+    Promise.all(SHEETS.map((n) => get(`${from}${n}.avif`, undefined, signal))),
   ]);
   const pictures = {};
   for (const [i, n] of SHEETS.entries()) {

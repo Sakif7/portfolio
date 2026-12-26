@@ -3,7 +3,7 @@
 // alight on the pond and along the paths. None of it is fetched before it is
 // needed.
 import * as THREE from "three";
-import { read, texture } from "./load.mjs";
+import { colours, read, rows, texture } from "./load.mjs";
 import * as S from "./shaders.mjs";
 
 const SHEETS = [
@@ -29,7 +29,7 @@ export async function loadEvening({
   const names = [...SHEETS, "pano"];
   const [light, ...files] = await Promise.all([
     get(`${base}evening/light.bin`, undefined, signal),
-    ...names.map((n) => get(`${base}evening/${n}.webp`, undefined, signal)),
+    ...names.map((n) => get(`${base}evening/${n}.avif`, undefined, signal)),
   ]);
   const pictures = {};
   for (const [i, n] of names.entries()) {
@@ -47,8 +47,8 @@ export async function loadEvening({
   return {
     pictures,
     M,
-    corner: new Uint8Array(part("corner")),
-    points: new Uint8Array(part("points")),
+    corner: colours(part("corner"), meta.mesh.corner.n),
+    points: rows(part("points"), 3),
     amb: part("amb"),
     env: part("env"),
   };
