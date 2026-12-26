@@ -43,8 +43,13 @@ class Columns {
  * @param order   what the parts in the file are, one after the other
  * @param middle  { x, z }: where the slices meet
  * @param low     the file says for the ground how low one sees the lake there
+ * @param stands  what the firs are: those of the first kind, and of the second
  */
-export function build({ fir, firs, rest }, buffer, { order, middle, low }) {
+export function build(
+  { fir, firs, rest },
+  buffer,
+  { order, middle, low, stands = [THING] },
+) {
   const slice = (x, z) =>
     Math.min(
       SLICES - 1,
@@ -65,11 +70,12 @@ export function build({ fir, firs, rest }, buffer, { order, middle, low }) {
     return part;
   });
 
+  const tree = (i) => trees[kind[i] % trees.length];
   let n = parts.reduce((k, p) => k + p.points, 0);
   const faces = new Uint32Array(SLICES);
   for (let i = 0; i < firs; i++) {
-    n += trees[kind[i]].points;
-    faces[slice(x[i], z[i])] += trees[kind[i]].faces;
+    n += tree(i).points;
+    faces[slice(x[i], z[i])] += tree(i).faces;
   }
   const homes = parts.map(({ p, f, faces: many }) => {
     const to = new Uint8Array(many);
@@ -103,7 +109,7 @@ export function build({ fir, firs, rest }, buffer, { order, middle, low }) {
     first += points;
   });
   for (let i = 0; i < firs; i++) {
-    const { points, p, f, faces: many } = trees[kind[i]];
+    const { points, p, f, faces: many } = tree(i);
     const s = slice(x[i], z[i]);
     const [sa, ca] = [Math.sin(a[i]), Math.cos(a[i])];
     const [sb, cb] = [Math.sin(b[i]), Math.cos(b[i])];
@@ -121,7 +127,8 @@ export function build({ fir, firs, rest }, buffer, { order, middle, low }) {
       at[o + 1] = y[i] + cb * w1 - sb * u;
       at[o + 2] = z[i] - (sc * u2 + cc * v1);
     }
-    what.fill(THING, first, first + points);
+    const stand = stands[Math.floor(kind[i] / trees.length)];
+    what.fill(stand, first, first + points);
     for (let j = 0; j < many; j++) face(s, f[0][j], f[1][j], f[2][j]);
     first += points;
   }

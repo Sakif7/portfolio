@@ -7,7 +7,7 @@ import * as THREE from "three";
 import * as L from "./lake-shaders.mjs";
 import { BLOOM, build, GROUND, slices, THING } from "./outside.mjs";
 
-const [FRONT, HALL] = [3, 4];
+const [FRONT, HALL, SHORE] = [3, 4, 5];
 const ORDER = [THING, FRONT, GROUND, BLOOM, HALL];
 /** Between these two the pictures of the distance change places, in metres from the great gate to the east. */
 const [OUT, ASHORE] = [24, 38];
@@ -15,7 +15,7 @@ const [OUT, ASHORE] = [24, 38];
 /** @param lake  the place: its files, its sky */
 export function bank(lake) {
   const { meta, numbers, pictures } = lake;
-  const { M, sideM, at, az, el, hall, ...info } = meta.bank;
+  const { M, sideM, at, az, el, hall, shore, ...info } = meta.bank;
   const from = new THREE.Vector3(...at);
   const { uniforms: sky } = lake.dome.material;
   pictures.bank.wrapS = pictures.bankmask.wrapS = THREE.RepeatWrapping;
@@ -45,11 +45,18 @@ export function bank(lake) {
       el: { value: new THREE.Vector2(...el) },
       hall: { value: pictures.bankhall },
       hallAt: { value: new THREE.Vector4(...hall) },
+      shore: { value: pictures.bankshore },
+      shoreAt: { value: new THREE.Vector2(...shore) },
     },
     { alphaToCoverage: true },
   );
-  const shapes = build(info, numbers.bank, { order: ORDER, middle: from });
-  const cake = slices(shapes, material, from, [6, 9, 14, 22, 35, 60, 110]);
+  pictures.bankshore.wrapS = THREE.RepeatWrapping;
+  const shapes = build(info, numbers.bank, {
+    order: ORDER,
+    middle: from,
+    stands: [THING, SHORE],
+  });
+  const cake = slices(shapes, material, from, [6, 9, 14, 22, 35, 60, 110, 160]);
   lake.live.add(cake.group);
   return {
     see(camera) {

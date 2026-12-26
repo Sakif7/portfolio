@@ -69,12 +69,13 @@ void main() {
 /**
  * What stands behind the bank: plain shapes, coloured by pictures taken from the bank. kind: 0 the ground, from the pictures of the
  * distance; 1 what stands behind and 3 what stands in front of it, each from its own half of the second picture; 2 blossoms there,
- * of which only the flowers are seen; 4 the hall on the hill, which has a picture of its own for whoever is out on the lake.
+ * of which only the flowers are seen; 4 the hall on the hill, which has a picture of its own for whoever is out on the lake; 5 the
+ * firs along the other shores, as they look from the middle of the lake.
  */
 export const bankV =
   "attribute float kind; varying vec3 vW; varying float vK; void main() { vW = position; vK = kind; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }";
 export const bankF = /* glsl */ `
-uniform sampler2D map, map1, side, hall; uniform float M, M1, sideM, bank, clip, low; uniform vec3 from, from1, sunW; uniform vec2 view, az, el; uniform vec4 hallAt; varying vec3 vW; varying float vK; ${NOISE} ${FAR_AIR}
+uniform sampler2D map, map1, side, hall, shore; uniform float M, M1, sideM, bank, clip, low; uniform vec3 from, from1, sunW; uniform vec2 view, az, el; uniform vec4 hallAt; uniform vec2 shoreAt; varying vec3 vW; varying float vK; ${NOISE} ${FAR_AIR}
 vec2 seen(vec3 p) { vec3 x = normalize(p); return degrees(vec2(atan(x.x, -x.z), asin(clamp(x.y, -1., 1.)))); }
 vec3 paint(sampler2D map, float M, vec2 q) { return pow(textureLod(map, vec2(q.x / 360. + .5, clamp((q.y - view.x) / (view.y - view.x), .003, .997)), 0.).rgb, vec3(2.6)) * M; }
 void main() {
@@ -85,6 +86,8 @@ void main() {
     if (bank > .001) c = mix(c, paint(map1, M1, q), bank);
     // close by the ground is finer than the picture of it
     c *= 1. + (.26 * vn(vW.xz * 1.3) + .3 * vn(vW.xz * 5.1) - .28) * smoothstep(70., 12., l);
+  } else if (vK > 4.5) {
+    q = seen(vW - from); c = pow(textureLod(shore, vec2(q.x / 360. + .5, clamp((q.y - shoreAt.x) / (shoreAt.y - shoreAt.x), .003, .997)), 0.).rgb, vec3(2.6)) * sideM;
   } else {
     vec4 t = textureLod(side, vec2(clamp(mod(q.x - az.x, 360.) / az.y, .001, .999), clamp((q.y - el.x) / (el.y - el.x), .004, .996) * .5 + (vK > 1.5 && vK < 3.5 ? 0. : .5)), 0.); c = pow(t.rgb, vec3(2.6)) * sideM;
     if (vK > 3.5 && bank < .999) { vec2 h = (seen(vW - from) - hallAt.xz) / vec2(hallAt.y, hallAt.w - hallAt.z); c = mix(pow(textureLod(hall, clamp(h, .002, .998), 0.).rgb, vec3(2.6)) * sideM, c, bank); }

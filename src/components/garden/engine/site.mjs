@@ -14,7 +14,16 @@ import * as S from "./shaders.mjs";
 const { Vector3: V, Matrix4: M4 } = THREE;
 const NUMBERS = ["geo", "points", "ground", "env", "amb"];
 /** Pictures of the distance: never seen smaller than they are. */
-const FAR = ["pano", "mask", "sky", "bank", "bankmask", "bankside", "bankhall"];
+const FAR = [
+  "pano",
+  "mask",
+  "sky",
+  "bank",
+  "bankmask",
+  "bankside",
+  "bankhall",
+  "bankshore",
+];
 const none = () => new THREE.Vector4(0, -999, 0, 0);
 
 /** Fetches a place. name: its folder. */
