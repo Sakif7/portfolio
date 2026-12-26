@@ -1483,6 +1483,11 @@ export async function startGame(canvas, o) {
       },
       { signal: off.signal },
     );
+  document.addEventListener(
+    "visibilitychange",
+    () => sound.away(document.hidden),
+    { signal: off.signal },
+  );
 
   // ---- size
   let scale = 1;

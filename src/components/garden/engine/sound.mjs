@@ -163,12 +163,28 @@ export class Sound {
 
   mute(off, sec = 0.4) {
     this.on = !off;
-    if (!this.ready) return;
+    if (this.ready) this.fade(this.on, sec);
+  }
+
+  fade(on, sec) {
     const g = this.out.gain;
     const t = this.c.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(this.on ? this.level.all : 0, t + sec);
+    g.linearRampToValueAtTime(on ? this.level.all : 0, t + sec);
+  }
+
+  /** While the visitor looks at another tab nothing is heard; then it goes on where it was. */
+  away(on) {
+    if (!this.ready) return;
+    clearTimeout(this.leaving);
+    if (on) {
+      this.fade(false, 0.3);
+      this.leaving = setTimeout(() => void this.c.suspend(), 400);
+    } else {
+      void this.c.resume();
+      this.fade(this.on, 0.8);
+    }
   }
 
   quiet(on) {
@@ -1131,6 +1147,7 @@ export class Sound {
   }
 
   dispose() {
+    clearTimeout(this.leaving);
     if (this.ready) void this.c.close?.();
     this.ready = false;
   }

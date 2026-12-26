@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { Boat } from "./boat.mjs";
 import { Floats } from "./floats.mjs";
+import { OUTSIDE } from "./follow.mjs";
 import * as L from "./lake-shaders.mjs";
 import { heading } from "./places.mjs";
 import { Site } from "./site.mjs";
@@ -63,6 +64,12 @@ const LOOK = {
 };
 /** Where he comes in, and where he comes out in the garden: x, y, heading. */
 const GATE = { in: [57.7, -32.7, 272], out: [-11.9, 2.6, 90] };
+/** How far the lens may go on the bank: to the fences in the east and the north, and as far as the bank goes. */
+const BANK = [
+  [1, 0, 61.05 - OUTSIDE],
+  [0, -1, -22.9 - OUTSIDE],
+  [0, 1, 48 - OUTSIDE],
+];
 /** Where the boat lies: beside the end of the jetty, its bow to the lake. */
 const BERTH = { x: 44.35, z: 29.84, yaw: heading(270) };
 /** Where he is when he gets out of it: x, z, heading. */
@@ -75,6 +82,7 @@ export default class Lake extends Site {
     this.arrive = GATE.in;
     this.back = GATE.out;
     this.film = LOOK.film;
+    this.ground.fence = BANK;
     /** Its water shows what stands over it. */
     this.mirrors = true;
     this.water = new Water(R, this, {
