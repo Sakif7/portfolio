@@ -139,12 +139,15 @@ export function Code({
             <p className={css.first}>{say[state.line]?.join(" ")}</p>
           </div>
         ) : null}
-        <div className={css.skip}>
-          <button type="button" data-enter onClick={() => onKey("enter")}>
-            <Key>Enter</Key>
-            Back to the desk
-          </button>
-        </div>
+        <button
+          type="button"
+          data-enter
+          className={css.skip}
+          onClick={() => onKey("enter")}
+        >
+          <Key>Enter</Key>
+          Back to the desk
+        </button>
       </>
     );
 

@@ -609,6 +609,20 @@
   text-align: left;
 }
 
+/* what lies behind the words steps back a little */
+.score.aside::before,
+.score.beside::before {
+  content: "";
+  position: absolute;
+  inset: -7rem -12rem -7rem -9rem;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--night) 72%, transparent),
+    transparent
+  );
+}
+
 .score.beside {
   bottom: 50%;
   left: auto;
@@ -660,8 +674,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4cqh 1cqw;
-    font-size: 5.3cqh;
-    line-height: 1.2;
+    padding-right: 5cqw;
+    font-size: 4.9cqh;
+    line-height: 1.25;
   }
 
   & button {
@@ -682,6 +697,9 @@
   }
 
   & .out {
+    position: absolute;
+    top: 0;
+    right: 1cqw;
     border: 0;
     color: var(--faint);
   }
