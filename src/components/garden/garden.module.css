@@ -792,6 +792,11 @@
   padding: 5cqh 3cqw 0 2cqw;
   list-style: none;
 
+  /* no line of its own: in a small window that would be taller than the words */
+  & li {
+    display: flex;
+  }
+
   & button {
     width: 100%;
     padding: 1.15cqh 1cqw;
@@ -1269,7 +1274,7 @@
   font-size: 1.15rem;
 }
 
-.steer span {
+.steer > span {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;

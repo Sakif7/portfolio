@@ -1487,15 +1487,17 @@ export async function startGame(canvas, o) {
     () => walker.loose(),
   );
   const off = new AbortController();
-  addEventListener(
-    "pointermove",
-    (e) => {
-      pointer.x = (e.clientX / innerWidth) * 2 - 1;
-      pointer.y = (e.clientY / innerHeight) * 2 - 1;
-      pointer.moved++;
-    },
-    { signal: off.signal },
-  );
+  // a finger has no way there: where it comes down is where it is
+  for (const what of ["pointermove", "pointerdown"])
+    addEventListener(
+      what,
+      (e) => {
+        pointer.x = (e.clientX / innerWidth) * 2 - 1;
+        pointer.y = (e.clientY / innerHeight) * 2 - 1;
+        pointer.moved++;
+      },
+      { signal: off.signal },
+    );
   // a gamepad's button doesn't count: then sound waits for a key or a click
   for (const what of ["keydown", "pointerdown"])
     addEventListener(
