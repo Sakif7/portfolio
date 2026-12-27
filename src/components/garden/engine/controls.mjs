@@ -78,6 +78,7 @@ export class Controls {
     this.by = "keys";
     this.on = false; // walking and looking count
     this.hold = false; // a click catches the mouse
+    this.caught = false; // the mouse is caught: moving it looks around
     this.refused = false; // this browser won't have its mouse caught
     this.keys = new Set();
     this.walk = false;
@@ -130,9 +131,9 @@ export class Controls {
       "pointerlockchange",
       () => {
         const held = document.pointerLockElement === canvas;
-        if (this.held && !held && this.on && !this.letGo) this.press("menu");
+        if (this.caught && !held && this.on && !this.letGo) this.press("menu");
         this.letGo = false;
-        this.held = held;
+        this.caught = held;
       },
       o,
     );
@@ -141,7 +142,7 @@ export class Controls {
   /** Catches the mouse, so that moving it looks around. Needs a click or key. */
   async catch() {
     if (
-      this.held ||
+      this.caught ||
       !this.canvas.requestPointerLock ||
       matchMedia("(pointer: coarse)").matches
     )
@@ -159,7 +160,7 @@ export class Controls {
   }
 
   release() {
-    if (!this.held) return;
+    if (!this.caught) return;
     this.letGo = true;
     document.exitPointerLock?.();
   }
@@ -276,7 +277,7 @@ export class Controls {
       return;
     }
     if (!this.on) return;
-    if (this.held) {
+    if (this.caught) {
       if (e.button === 0) this.press("cut");
       else if (e.button === 2) this.press("dodge");
       return;
@@ -294,7 +295,7 @@ export class Controls {
   }
 
   move(e) {
-    if (this.held) {
+    if (this.caught) {
       if (!this.on) return;
       // some browsers send one wild jump now and then
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
