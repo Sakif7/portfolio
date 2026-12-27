@@ -138,7 +138,7 @@ export default class Throwing {
     this.touched = false;
     this.hand = { y: 0.09, r: 0.09 };
     this.goal = { ...this.hand };
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     walker.begin(HANDS[1], 0);
     walker.act.fit = this.fit;
     // four moves at once: how far up his hands are, and how far apart

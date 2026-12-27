@@ -73,7 +73,7 @@ export class Prayer {
       r: hands.round("r", THICK, 2),
       l: hands.round("l", THICK, 2),
     };
-    hands.swing = { l: null, r: null };
+    hands.fresh();
     this.on = this.seen = true;
     this.t = 0;
     this.rung = 0;

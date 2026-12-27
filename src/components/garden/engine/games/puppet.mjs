@@ -19,11 +19,11 @@ const SHIN = 22;
 const SOLE = 6.5;
 const TOE = 5;
 const FLIP = new M4().makeScale(-1, 1, 1);
-/** Where its second hand holds on, and how the blade lies in the first. */
+/** Where its second hand holds on. */
 const HANDLE = { greatsword: -6.4, longblade: -5.4, glaive: -15 };
-const LIE = new M4()
-  .makeRotationX(Math.PI / 2)
-  .multiply(new M4().makeRotationY(-Math.PI / 2));
+
+/** Which way the thumb of an empty hand points. */
+const THUMB = new V(0.1, 0.35, 0.9).normalize();
 
 const at = (x, y, z) => new M4().makeTranslation(x, y, z);
 const turn = (lean = 0, yaw = 0, roll = 0) =>
@@ -64,6 +64,17 @@ export const STAND = {
   hx: 0.55,
   hy: 1.25,
   hz: 0.35,
+  // the axis its blade turns round in a blow, and how much that counts
+  nx: 1,
+  ny: 0,
+  nz: 0,
+  keen: 0,
+  // 1: its thumb is at the end of the handle, not at the guard
+  overR: 0,
+  overL: 0,
+  // how high it holds a foot
+  lup: 0,
+  rup: 0,
 };
 
 export class Puppet {
@@ -85,6 +96,7 @@ export class Puppet {
       m.matrixAutoUpdate = false;
       m.frustumCulled = false;
       m.layers.set(1);
+      m.visible = !part.id.startsWith("palm");
       this.group.add(m);
       this.parts[part.id] = m;
     }
@@ -116,6 +128,11 @@ export class Puppet {
     /** Seconds for one step. */
     this.pace = 0.28;
     this.now = { ...STAND };
+    /** Where its elbows are, away from where they'd like to be. */
+    this.thumb = THUMB.clone();
+    /** Not cut through yet. */
+    this.whole = true;
+    this.elbows = { L: { at: 0, k: 1 }, R: { at: 0, k: 1 } };
     this.lag = { skirt: 0, back: 0, was: new V(), swing: 0 };
   }
 
@@ -148,6 +165,7 @@ export class Puppet {
   // one foot at a time, and only when it's worth it
   walk(dt) {
     const goal = new V();
+    this.hold(dt);
     for (const s of ["L", "R"]) {
       const f = this.feet[s];
       if (f.t >= 1) continue;
@@ -166,6 +184,7 @@ export class Puppet {
     }
     const { L, R } = this.feet;
     if (L.t < 1 || R.t < 1) return;
+    if (L.hangs || R.hangs) return;
     let best = null;
     let most = 0.085;
     for (const s of ["L", "R"]) {
@@ -184,6 +203,25 @@ export class Puppet {
       f.yaw,
       f.yaw + Math.atan2(Math.sin(to - f.yaw), Math.cos(to - f.yaw)),
     ];
+  }
+
+  // a foot it holds up goes along, and comes down hard
+  hold(dt) {
+    const goal = new V();
+    for (const s of ["L", "R"]) {
+      const f = this.feet[s];
+      const up = this.now[s === "L" ? "lup" : "rup"] ?? 0;
+      if (up < 0.004 && !f.hangs) continue;
+      this.home(s, goal);
+      const yaw = this.yaw + this.now[s === "L" ? "lyaw" : "ryaw"] * RAD;
+      const k = up < 0.004 ? 1 : 1 - Math.exp(-dt * 38);
+      f.now.lerp(goal, k);
+      f.yaw += Math.atan2(Math.sin(yaw - f.yaw), Math.cos(yaw - f.yaw)) * k;
+      f.up = up < 0.004 ? 0 : up * this.size;
+      f.t = 1;
+      if (up < 0.004) this.tell("step", { at: f.now, hard: 1 });
+      f.hangs = up >= 0.004;
+    }
   }
 
   /**
@@ -233,7 +271,7 @@ export class Puppet {
         .multiply(turn(p.nod, p.face)),
     );
     this.legs(root, p);
-    this.arms(chest, p);
+    this.arms(chest, p, dt);
   }
 
   set(id, m) {
@@ -268,6 +306,20 @@ export class Puppet {
         if (ankle.distanceTo(hip) < THIGH + SHIN - 0.3) break;
         heel += 9;
       }
+      // and when that isn't enough either, its foot is pulled along
+      const long = THIGH + SHIN - 0.3;
+      if (ankle.distanceTo(hip) > long) {
+        const drag = new V(hip.x - ankle.x, 0, hip.z - ankle.z);
+        const flat = drag.length();
+        const may = Math.sqrt(Math.max(0, long ** 2 - (hip.y - ankle.y) ** 2));
+        drag.multiplyScalar(Math.max(0, 1 - may / Math.max(flat, 1e-3)));
+        ankle.add(drag);
+        f.now.add(
+          drag
+            .multiplyScalar(this.size / U)
+            .applyAxisAngle(new V(0, 1, 0), this.yaw),
+        );
+      }
       const [thigh, shin] = bones(hip, ankle, THIGH, SHIN, ahead);
       this.set("thigh" + s, thigh);
       this.set("shin" + s, shin);
@@ -278,17 +330,24 @@ export class Puppet {
     }
   }
 
-  arms(chest, p) {
+  arms(chest, p, dt) {
     const inside = chest.clone().invert();
     const way = new M4().extractRotation(inside);
     const [x, y, z] = JOINTS.arm;
-    const one = (o, to, along, by) => {
+    const one = (o, to, along, by, { over, edge, loose } = {}) => {
+      const side = o > 0 ? "L" : "R";
       const goal = to.clone().applyMatrix4(inside);
       const dir = along.clone().applyMatrix4(way).normalize();
+      const turned = this.elbows[side];
+      turned.k = dt > 0 ? 1 - Math.exp(-dt * 26) : 1;
       const m = reach({
         to: [o * goal.x - x, goal.y - y, goal.z - z],
         along: [o * dir.x, dir.y, dir.z],
         by,
+        over,
+        loose,
+        edge: edge && [o * edge.x, edge.y, edge.z],
+        turned,
       });
       const from = chest.clone().multiply(at(o * x, y, z));
       const [upper, lower, fist] = m.map((k) =>
@@ -299,7 +358,6 @@ export class Puppet {
       // the plates over the shoulder go along with the arm, but less
       const lift = Math.acos(clamp(m[0].elements[5], -1, 1)) / RAD;
       const front = Math.atan2(-m[0].elements[6], m[0].elements[5]) / RAD;
-      const side = o > 0 ? "L" : "R";
       this.set(
         "shoulder" + side,
         from
@@ -315,34 +373,66 @@ export class Puppet {
       this.set("upper" + side, upper);
       this.set("lower" + side, lower);
       this.set("fist" + side, fist);
+      this.set("palm" + side, fist);
+      // it lets go to turn round
+      const open = over > 0.04 && over < 0.96;
+      if (this.whole && open !== turned.open) {
+        turned.open = open;
+        this.parts["palm" + side].visible = open;
+        this.parts["fist" + side].visible = !open;
+      }
       if (o > 0) this.set("extra", lower);
       return fist;
     };
     const grip = new V(p.px * U, p.py * U, p.pz * U);
     const along = new V(p.ax, p.ay, p.az).normalize();
-    const fist = one(-1, grip, along, [1, -0.45, -0.3]);
-    const tool = fist
-      .clone()
-      .multiply(at(-HELD[0] * SIZE[0], HELD[1] * SIZE[1], 0))
-      .multiply(LIE);
+    // in a blow the edge goes first: along a plane, that is its axis
+    const first =
+      p.keen > 0.01
+        ? new V(p.nx, p.ny, p.nz)
+            .cross(along)
+            .normalize()
+            .applyMatrix4(way)
+            .multiplyScalar(p.keen)
+        : undefined;
+    const fist = one(-1, grip, along, [1, -0.45, -0.3], {
+      over: p.overR,
+      edge: first,
+    });
+    // the blade runs the way it's told to, its edge where the knuckles point
+    const held = new V(-HELD[0] * SIZE[0], HELD[1] * SIZE[1], 0).applyMatrix4(
+      fist,
+    );
+    const edge = new V().setFromMatrixColumn(fist, 1).negate();
+    edge.addScaledVector(along, -along.dot(edge)).normalize();
+    const tool = new M4()
+      .makeBasis(edge, along, new V().crossVectors(edge, along))
+      .setPosition(held);
     this.set("tool", tool);
     // its other hand goes to where the handle really is
     const free = new V(p.hx * U, p.hy * U, p.hz * U);
     const two = this.single ? 0 : p.two;
     const hold = new V(0, this.handle, 0).applyMatrix4(tool);
-    const dir = new V(0, 1, 0).transformDirection(tool);
-    const side = new V(0.1, 0.35, 0.9);
-    one(
-      1,
-      free.lerp(hold, two),
-      side.lerp(dir, two).normalize(),
-      [1, -0.5, -0.3],
-    );
+    // on the handle its thumb goes along it; off it, it turns the way it likes
+    const { thumb } = this;
+    if (two > 0.98 || dt === 0) thumb.copy(two > 0.5 ? along : THUMB);
+    else {
+      const angle = thumb.angleTo(THUMB);
+      const axis = new V().crossVectors(thumb, THUMB);
+      if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0);
+      thumb.applyAxisAngle(axis.normalize(), angle * (1 - Math.exp(-dt * 9)));
+    }
+    one(1, free.lerp(hold, two), thumb, [1, -0.5, -0.3], {
+      over: p.overL * two,
+      loose: 1 - two,
+    });
   }
 
   /** The blade in the world, from above the guard to the tip. */
   edge(from, to) {
-    const m = this.parts.tool.matrixWorld;
+    const { tool } = this.parts;
+    tool.updateWorldMatrix(true, false);
+    const m = tool.matrixWorld;
     from.set(0, 10, 0).applyMatrix4(m);
     to.set(0, (this.length / this.size) * U, 0).applyMatrix4(m);
   }

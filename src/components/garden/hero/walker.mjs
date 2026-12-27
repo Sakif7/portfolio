@@ -15,6 +15,7 @@ const soft = (x) => {
   return x * x * (3 - 2 * x);
 };
 const HOLD = ["cc_sword", "cc_sword_case", "cc_sword_sheathed"];
+const [, CASE, SWORD] = HOLD;
 const UP = new V(0, 1, 0);
 
 // The three gaits: the speed they were recorded at, metres in one loop of two
@@ -25,23 +26,107 @@ const GAITS = [
   { name: "sprint", speed: 7, stride: 3.5, falls: [0.93, 0.43] },
 ];
 
-// Moves that play through once. bite: when the edge cuts. chain: from when the
-// next cut may follow. free: from when he may walk off. swap: when the sword
-// changes between scabbard and hand. fade: how long he takes to get into it.
-// back: it takes him backwards.
+// Moves that play through once. of, from, to: which part of whose clip it is.
+// bite: when the edge cuts. chain: from when the next cut may follow. free:
+// from when he may walk off, arms: his arms finish it then. hold: here he waits
+// while the key is held down. click: the sword is home. fade: how long he takes
+// to get into it. rate: how fast it runs. back: it takes him backwards.
 const ONCE = {
-  draw: { swap: 0.19, free: 0.72, fade: 0.16 },
-  sheathe: { swap: 1.955, free: 2.3, fade: 0.3 },
-  cut_1: { bite: [0.345, 0.455], chain: 0.56, free: 0.7, fade: 0.12 },
-  cut_2: { bite: [0.345, 0.455], chain: 0.56, free: 0.72, fade: 0.1 },
-  cut_3: { bite: [0.39, 0.505], chain: 0.72, free: 0.92, fade: 0.1 },
-  strike_1: { bite: [0.36, 0.455], free: 2.2, fade: 0.08 },
-  strike_2: { bite: [0.36, 0.455], free: 2.2, fade: 0.08 },
+  // the sword is out: one cut flows into the next
+  cut_1: {
+    bite: [0.105, 0.235],
+    chain: 0.25,
+    free: 0.42,
+    hold: 0.045,
+    fade: 0.07,
+  },
+  cut_2: { bite: [0.065, 0.225], chain: 0.295, free: 0.48, fade: 0.035 },
+  cut_3: { bite: [0.12, 0.455], chain: 0.6, free: 0.74, fade: 0.035 },
+  cut_4: { bite: [0.05, 0.36], chain: 0.42, free: 0.54, fade: 0.035 },
+  cut_5: {
+    bite: [0.36, 0.505],
+    chain: 0.8,
+    free: 0.9,
+    hold: 0.1,
+    fade: 0.06,
+  },
+  // it is in its scabbard: out, through, and home again
+  iai_1: {
+    bite: [0.15, 0.255],
+    chain: 0.27,
+    free: 0.42,
+    hold: 0.06,
+    fade: 0.07,
+    click: 1.083,
+    arms: true,
+  },
+  iai_2: {
+    bite: [0.086, 0.216],
+    chain: 0.266,
+    free: 0.426,
+    fade: 0.035,
+    click: 1.083,
+    arms: true,
+  },
+  iai_3: {
+    bite: [0.135, 0.275],
+    chain: 0.9,
+    free: 0.46,
+    fade: 0.035,
+    click: 0.9,
+    arms: true,
+  },
+  iai_dash: {
+    bite: [0.575, 0.695],
+    chain: 2.45,
+    free: 1.0,
+    hold: 0.5,
+    fade: 0.12,
+    click: 2.417,
+    arms: true,
+  },
+  draw: {
+    of: "iai_1",
+    from: 0,
+    to: 0.3,
+    bite: [0.15, 0.255],
+    free: 0.27,
+    fade: 0.08,
+  },
+  sheathe: {
+    of: "iai_1",
+    from: 0.43,
+    free: 0.62,
+    fade: 0.22,
+    click: 1.083,
+    arms: true,
+  },
   jump: { from: 0.04, leave: 0.133, land: 0.65, free: 0.7, fade: 0.09 },
-  bow: { free: 2.4, fade: 0.35 },
-  wave: { free: 2.5, fade: 0.35 },
+  // out of the way, the sword at home or in his hand
+  dodge: { touch: 0.215, chain: 0.21, free: 0.27, fade: 0.045 },
+  sword_dodge: { touch: 0.215, chain: 0.21, free: 0.27, fade: 0.045 },
+  bow: { free: 2.4, fade: 0.3, rate: 1.35 },
+  wave: { free: 2.5, fade: 0.3, rate: 1.35 },
 };
-const NEXT_CUT = { cut_1: "cut_2", cut_2: "cut_3", cut_3: "cut_1" };
+const NEXT = {
+  cut_1: "cut_2",
+  cut_2: "cut_3",
+  cut_3: "cut_4",
+  cut_4: "cut_5",
+  cut_5: "cut_1",
+  iai_1: "iai_2",
+  iai_2: "iai_3",
+  iai_3: "iai_1",
+  iai_dash: "iai_1",
+  draw: "cut_1",
+  dodge: "iai_1",
+  sword_dodge: "cut_1",
+};
+/** The heavy ones, and how long the key is held down for one. */
+const HEAVY = { in: "iai_dash", out: "cut_5" };
+const LONG = 0.18;
+/** So long after its time the next cut is no longer the next but the first. */
+const LATE = 0.32;
 
 // Poses that hold until he moves. low: he gets down for it. knees: he stands
 // on them.
@@ -62,6 +147,23 @@ export const POSES = [
 const POSE = Object.fromEntries(POSES.map((p) => [p.name, p]));
 const BODY = /^(spine|root)/;
 const ARMS = /arm|hand|shoulder|thumb|index|middle|ring|pinky/;
+
+// Two lines, a to b and c to e: how far apart, and where on each that is.
+function apart(a, b, c, e) {
+  const [u, v] = [b.clone().sub(a), e.clone().sub(c)];
+  const w = a.clone().sub(c);
+  const [uu, vv, uv] = [u.lengthSq(), v.lengthSq(), u.dot(v)];
+  const [uw, vw] = [u.dot(w), v.dot(w)];
+  const den = uu * vv - uv * uv;
+  let s = den > 1e-9 ? clamp((uv * vw - uw * vv) / den, 0, 1) : 0;
+  const t = clamp((uv * s + vw) / vv, 0, 1);
+  s = uu > 1e-9 ? clamp((uv * t - uw) / uu, 0, 1) : 0;
+  const [p, r] = [
+    a.clone().addScaledVector(u, s),
+    c.clone().addScaledVector(v, t),
+  ];
+  return { d: p.distanceTo(r), p, r };
+}
 
 export class Walker {
   /**
@@ -95,6 +197,7 @@ export class Walker {
     this.fit = null; // who leads his hands while he stands
     this.arms = null; // draw or put away while he walks
     this.want = null; // the cut that comes next
+    this.grip = null; // for how long the key for his sword is down
     this.out = false; // the sword is in his hand
     this.carry = 0; // 0: moves of empty hands, 1: moves with the sword out
     this.then = null; // the pose that waits for the sword to be drawn or put away
@@ -104,6 +207,7 @@ export class Walker {
     this.look = { yaw: 0, pitch: 0 };
     this.lift = { l: 0, r: 0, hips: 0 };
     this.lean = { l: [0, 0], r: [0, 0] };
+    this.nudge = new Q(); // how far an arm has pushed his sword aside
     this.breeze = 1; // how strong the wind is round him
     this.contacts = [
       [new V(), new V(), 0],
@@ -157,11 +261,16 @@ export class Walker {
 
   /** Does this pose need the sword in his hand? */
   needsSword(name) {
-    return (this.clips[name]?.shown?.evaluate(0.01)[0] ?? 0) > 0.5;
+    return (this.clip(name)?.shown?.evaluate(0.01)[0] ?? 0) > 0.5;
+  }
+
+  /** The clip behind a move. */
+  clip(name) {
+    return this.clips[this.once[name]?.of ?? name];
   }
 
   read(name, t, buf) {
-    const c = this.clips[name];
+    const c = this.clip(name);
     const u = this.once[name] ? clamp(t, 0, c.sec - 1e-4) : t % c.sec;
     for (const [curve, at, w] of c.curves) {
       const r = curve.evaluate(u);
@@ -178,13 +287,45 @@ export class Walker {
   }
 
   get cutting() {
-    return this.act?.name.startsWith("cut_") ?? false;
+    return !!this.act && !!this.once[this.act.name]?.bite;
   }
 
   /** True while the edge of his sword cuts. */
   get biting() {
-    const b = this.act && this.once[this.act.name]?.bite;
-    return !!b && this.act.t >= b[0] && this.act.t <= b[1];
+    for (const m of [this.arms, this.act]) {
+      const b = m && this.once[m.name]?.bite;
+      if (b && m.t >= b[0] && m.t <= b[1]) return true;
+    }
+    return false;
+  }
+
+  /** The sword goes straight home again: what it went through doesn't know yet. */
+  get quiet() {
+    return [this.arms, this.act].some(
+      (m) => m?.name.startsWith("iai_") && m.t < this.once[m.name].click,
+    );
+  }
+
+  /** He is ready for a heavy cut, and waits. */
+  get waits() {
+    const a = this.act;
+    return (
+      this.grip !== null &&
+      !!a &&
+      Object.values(HEAVY).includes(a.name) &&
+      a.t >= this.once[a.name].hold - 0.12
+    );
+  }
+
+  /** A cut has begun and hasn't fallen yet: he can still turn. */
+  get turns() {
+    const a = this.act;
+    if (this.dodging) return a.t < 0.1;
+    return this.cutting && a.t < this.once[a.name].bite[0] + 0.02;
+  }
+
+  get dodging() {
+    return !!this.act && this.once[this.act.name]?.touch !== undefined;
   }
 
   get airborne() {
@@ -196,36 +337,63 @@ export class Walker {
     );
   }
 
-  begin(name, sec, t = 0) {
+  begin(name, sec, t = this.once[name]?.from ?? 0) {
     this.old.set(this.shown);
     this.fade = { t: 0, sec };
     this.act = name ? { name, t, told: {} } : null;
   }
 
+  /**
+   * His hand on the sword: a tap is a quick cut, one after the other. Held down
+   * it becomes a heavy one, and that waits until the key is let go. In the
+   * scabbard the sword goes back there after every cut.
+   */
   cut() {
-    if (this.arms) return;
+    this.grip = 0;
     const a = this.act;
-    if (a?.name === "jump" || a?.name === "sheathe") return;
-    if (a?.name === "draw") {
-      this.want = "cut_1";
+    if (this.arms && !this.arms.home) return;
+    if (a?.name === "jump") {
+      if (this.airborne)
+        this.arms = {
+          name: this.out ? "cut_1" : "iai_1",
+          t: 0,
+          k: 0,
+          told: {},
+        };
       return;
     }
-    if (a && this.cutting) {
-      this.want = NEXT_CUT[a.name];
-      return;
+    const first = this.out && !this.arms ? "cut_1" : "iai_1";
+    if (a && (this.cutting || this.dodging)) {
+      const { chain, click = 9 } = this.once[a.name];
+      if (chain === undefined || a.t < chain + LATE) {
+        this.want = NEXT[a.name];
+        return;
+      }
+      // half way home it is quicker to let it go in
+      if (a.t < click && this.once[a.name].arms) {
+        this.show(false);
+        this.begin("iai_1", 0.1, this.once.iai_1.hold);
+        return;
+      }
     }
-    if (this.out) this.begin("cut_1", this.once.cut_1.fade);
-    else {
-      this.begin("draw", this.once.draw.fade);
-      this.want = "cut_1";
+    if (this.arms) {
+      this.arms = null;
+      this.show(false);
     }
+    this.begin(first, this.once[first].fade);
+  }
+
+  /** The key is let go. */
+  loose() {
+    this.grip = null;
   }
 
   /** Draws the sword or puts it away; on the move only his arms do it. */
   sword(out = !this.out) {
     if (out === this.out || this.arms || this.busy) return;
     const name = out ? "draw" : "sheathe";
-    if (this.speed > 0.35) this.arms = { name, t: 0, k: 0, told: {} };
+    if (this.speed > 0.35)
+      this.arms = { name, t: this.once[name].from, k: 0, told: {} };
     else this.begin(name, this.once[name].fade);
   }
 
@@ -239,8 +407,22 @@ export class Walker {
     return true;
   }
 
+  /** Out of the way at once, even out of a cut: only not while its edge is in something. */
+  dodge() {
+    const a = this.act;
+    if (this.biting || (this.arms && !this.arms.home)) return false;
+    if (this.busy && !this.cutting) return false;
+    // the sword that was on its way home is there now
+    if (this.arms || a?.name.startsWith("iai_") || a?.name === "sheathe")
+      this.show(false);
+    this.arms = this.want = this.then = this.grip = null;
+    const name = this.out ? "sword_dodge" : "dodge";
+    this.begin(name, POSE[a?.name]?.low ? 0.2 : this.once[name].fade);
+    return true;
+  }
+
   jump() {
-    if (this.busy || this.arms) return false;
+    if (this.busy || (this.arms && !this.arms.home)) return false;
     this.begin("jump", this.once.jump.fade, this.once.jump.from);
     return true;
   }
@@ -249,21 +431,19 @@ export class Walker {
   pose(name) {
     if (this.busy) return;
     if (!name) {
-      if (this.act) this.begin(null, POSE[this.act.name]?.low ? 1.1 : 0.55);
+      if (this.act) this.begin(null, POSE[this.act.name]?.low ? 0.75 : 0.38);
       return;
     }
     if (this.act?.name === name && !this.once[name]) return;
     const need = this.needsSword(name);
     if (need !== this.out) {
-      this.begin(
-        need ? "draw" : "sheathe",
-        POSE[this.act?.name]?.low ? 0.8 : 0.3,
-      );
+      const how = need ? "draw" : "sheathe";
+      this.begin(how, POSE[this.act?.name]?.low ? 0.7 : 0.25);
       this.then = name;
       return;
     }
     const low = POSE[name]?.low || POSE[this.act?.name]?.low;
-    this.begin(name, this.once[name]?.fade ?? (low ? 1.2 : 0.7));
+    this.begin(name, this.once[name]?.fade ?? (low ? 0.8 : 0.48));
   }
 
   show(out) {
@@ -335,7 +515,9 @@ export class Walker {
       this.mix(buf, this.one, w, start);
       start = false;
     };
-    this.carry = clamp(this.carry + (this.out ? dt : -dt) / 0.35, 0, 1);
+    // (not while his arms are only bringing it home)
+    const armed = this.out && !this.once[this.arms?.name]?.arms;
+    this.carry = clamp(this.carry + (armed ? dt : -dt) / 0.35, 0, 1);
     const sword = soft(this.carry);
     if (idle > 0 && sword < 1) {
       this.life.update(t, dt);
@@ -487,6 +669,7 @@ export class Walker {
     life.ground = null; // his soles are set down here, for every move alike
     let carried = 0;
 
+    if (this.grip !== null) this.grip += dt;
     const a = this.act;
     if (a) carried = this.advance(a, dt, m.speed);
     const now = this.act;
@@ -518,6 +701,7 @@ export class Walker {
       fit.hands(dt);
       this.keep(ARMS);
     }
+    this.aside(dt);
     this.hang(t, dt, m, place);
     this.touch();
     h.position.copy(place[0]);
@@ -527,69 +711,177 @@ export class Walker {
     return carried;
   }
 
+  /**
+   * The sword in his belt gives way when one of his arms comes against its
+   * handle, turning about the place where the scabbard hangs. Not when that
+   * hand holds it.
+   */
+  aside(dt) {
+    const { P } = this;
+    const { nudge } = this;
+    const goal = new Q();
+    if (!this.out) {
+      const q = P.quat(SWORD);
+      const along = new V(1, 0, 0).applyQuaternion(q);
+      const at = P.pos(SWORD);
+      const belt = P.pos(CASE).addScaledVector(along, 0.14);
+      const [end, guard] = [-0.185, 0.05].map((x) =>
+        at.clone().addScaledVector(along, x),
+      );
+      // where each hand is when it holds the scabbard, or the handle
+      const held = {
+        l: P.pos(CASE).addScaledVector(along, 0.115),
+        r: at.clone().addScaledVector(along, -0.07),
+      };
+      for (const s of ["l", "r"]) {
+        const [arm, elbow, hand] = [
+          "arm_stretch",
+          "forearm_stretch",
+          "hand",
+        ].map((n) => P.pos(n + s));
+        if (hand.distanceTo(held[s]) < 0.135) continue;
+        for (const [a, b] of [
+          [elbow, hand.clone().lerp(elbow, 0.08)],
+          [elbow.clone().lerp(arm, 0.6), elbow],
+        ])
+          for (let i = 0; i < 2; i++) {
+            const turned = (p) => p.clone().sub(belt).applyQuaternion(goal);
+            const [e, g] = [turned(end).add(belt), turned(guard).add(belt)];
+            const { d, p, r } = apart(a, b, e, g);
+            const short = 0.072 - d;
+            if (short <= 0) continue;
+            const way = r.clone().sub(p);
+            // right through it: down and forward is where there's room
+            if (d < 0.012) way.set(0, -0.6, 0.8);
+            way.normalize();
+            const arm_ = r.clone().sub(belt);
+            const turn = new V().crossVectors(arm_, way);
+            const l = turn.length();
+            if (l < 1e-4) continue;
+            goal.premultiply(
+              new Q().setFromAxisAngle(
+                turn.multiplyScalar(1 / l),
+                Math.min(0.6, (short * l) / arm_.lengthSq() + short * 0.5),
+              ),
+            );
+          }
+      }
+    }
+    const rest = goal.w > 0.99999;
+    nudge.slerp(goal, this.first ? 1 : 1 - Math.exp(-dt * (rest ? 7 : 26)));
+    if (nudge.w > 0.99998) return;
+    const belt = P.pos(CASE).addScaledVector(
+      new V(1, 0, 0).applyQuaternion(P.quat(CASE)),
+      0.14,
+    );
+    for (const n of [CASE, SWORD]) {
+      const [p, q] = [P.pos(n), P.quat(n)];
+      P.setP(n, p.sub(belt).applyQuaternion(nudge).add(belt));
+      P.setQ(n, q.premultiply(nudge));
+    }
+  }
+
   advance(a, dt, speed) {
     const o = this.once[a.name];
-    const c = this.clips[a.name];
+    const c = this.clip(a.name);
     const was = a.t;
-    // the longer he's in the air, the slower
-    a.t += this.airborne ? dt * (this.float ?? 1) : dt;
-    const once = (key, at, ...rest) => {
-      if (!a.told[key] && a.t >= at) {
-        a.told[key] = true;
-        this.tell(key, ...rest);
-      }
-    };
     if (!o) {
+      a.t += dt;
       // a pose holds until he walks off
-      if (speed > 0.05) this.begin(null, POSE[a.name]?.low ? 0.6 : 0.32);
+      if (speed > 0.05) this.begin(null, POSE[a.name]?.low ? 0.45 : 0.24);
       return 0;
     }
-    if (o.bite) once("swing", o.bite[0] - 0.05, a.name);
-    if (o.swap) {
-      once(a.name, o.swap);
-      if (a.t >= o.swap && this.out !== (a.name === "draw"))
-        this.show(a.name === "draw");
+    // the longer he's in the air, the slower
+    a.t += dt * (this.airborne ? (this.float ?? 1) : (o.rate ?? 1));
+    const heavy = HEAVY.in === a.name || HEAVY.out === a.name;
+    if (this.grip !== null && o.hold !== undefined) {
+      if (was <= o.hold && a.t > o.hold) a.t = o.hold;
+      // long enough to know that it isn't a tap
+      if (!heavy && this.grip > LONG) {
+        const next = HEAVY[this.out ? "out" : "in"];
+        this.begin(next, this.once[next].fade + 0.04);
+        return 0;
+      }
     }
-    if (a.name === "jump") {
-      once("leave", o.leave);
-      once("land", o.land);
-    }
+    this.report(a, o, c);
     const step = c.step
       ? c.step.evaluate(clamp(a.t, 0, c.sec))[2] -
         c.step.evaluate(clamp(was, 0, c.sec))[2]
       : 0;
-    if (this.then && a.t >= (a.name === "draw" ? 0.75 : 2.15)) {
+    const end = o.to ?? c.sec - 0.02;
+    const walks = speed > 0.05 && a.t >= o.free;
+    if (this.then && a.t >= (o.click ?? end - 0.05)) {
       const next = this.then;
       this.then = null;
-      this.begin(next, 0.6);
-    } else if (
-      this.want &&
-      (o.chain ? a.t >= o.chain : a.name === "draw" && a.t >= 0.62)
-    ) {
-      const next = this.want;
+      this.begin(next, 0.5);
+    } else if (a.t >= (o.chain ?? Infinity) && this.follow(a, o, heavy)) {
+      // the next one is on its way
+    } else if (a.name === "draw" && a.t >= end && this.want) {
       this.want = null;
-      this.begin(next, this.once[next].fade);
-    } else if (a.t >= c.sec - 0.02 || (a.t >= o.free && speed > 0.05)) {
+      this.begin("cut_1", this.once.cut_1.fade);
+    } else if (a.t >= end || walks) {
       this.want = this.then = null;
-      this.begin(null, a.name === "jump" ? 0.16 : speed > 0.05 ? 0.28 : 0.4);
+      // his arms bring the sword home while he goes
+      if (walks && o.arms && a.t < o.click + 0.1)
+        this.arms = { name: a.name, t: a.t, k: 1, told: a.told, home: true };
+      this.begin(
+        null,
+        a.name === "jump" ? 0.16 : speed > 0.05 ? 0.24 : o.to ? 0.32 : 0.4,
+      );
     }
     // some moves go back; k: only a part of the way
     return (o.back ? step : Math.max(0, step)) * (a.k ?? 1);
   }
 
-  // draw or put away with the arms while the legs walk on
+  // one cut after the other, without a stop
+  follow(a, o, heavy) {
+    let next = this.want;
+    if (!heavy && this.grip !== null && this.grip > LONG)
+      next = HEAVY[this.out ? "out" : "in"];
+    if (!next || a.t > o.chain + LATE + 0.05) return false;
+    this.want = null;
+    this.begin(next, this.once[next].fade, Math.min(0.03, a.t - o.chain));
+    return true;
+  }
+
+  // what others want to hear of a move while it runs
+  report(m, o, c) {
+    const once = (key, at, ...rest) => {
+      if (at === undefined || m.told[key] || m.t < at) return;
+      m.told[key] = true;
+      this.tell(key, ...rest);
+    };
+    if (o.bite) once("swing", o.bite[0] - 0.05, m.name);
+    once("step", o.touch, { foot: 0, speed: 5.5 });
+    if (m.name === "jump") {
+      once("leave", o.leave);
+      once("land", o.land);
+    }
+    // the sword is where the clip has it
+    if (!c.shown || !/^(cut|iai)_/.test(o.of ?? m.name)) return;
+    const out = c.shown.evaluate(clamp(m.t, 0, c.sec - 1e-4))[0] > 0.5;
+    if (out !== this.out && (!o.to || m.t <= o.to)) {
+      this.show(out);
+      if (out) this.tell("draw");
+    }
+    if (o.click) {
+      once("sheathe", o.click - 0.3);
+      once("click", o.click);
+    }
+  }
+
+  // draw, cut or put away with the arms while the legs do something else
   overlay(dt) {
     const u = this.arms;
-    const c = this.clips[u.name];
-    const o = this.once[u.name] ?? { free: c.sec - 0.25 };
-    u.t += dt;
-    if (!u.told.swap && u.t >= o.swap) {
-      u.told.swap = true;
-      this.tell(u.name);
-      this.show(u.name === "draw");
-    }
-    const end = o.free + 0.25;
-    u.k = soft(u.t / (u.only ? 0.3 : 0.14)) * (1 - soft((u.t - o.free) / 0.25));
+    const o = this.once[u.name] ?? { free: this.clips[u.name].sec - 0.25 };
+    const c = this.clip(u.name);
+    u.t += dt * (o.rate ?? 1);
+    this.report(u, o, c);
+    const end = u.only ? o.free : (o.to ?? o.click ?? o.free);
+    const from = u.home
+      ? 1
+      : soft((u.t - (o.from ?? 0)) / (u.only ? 0.3 : 0.12));
+    u.k = from * (1 - soft((u.t - end) / 0.25));
     this.read(u.name, Math.min(u.t, c.sec - 0.001), this.two);
     const { sum, two } = this;
     this.names.forEach((n, i) => {
@@ -599,7 +891,7 @@ export class Walker {
     if (!u.only)
       for (let i = this.nq + 3; i < sum.length; i++)
         sum[i] += (two[i] - sum[i]) * u.k;
-    if (u.t >= end) this.arms = null;
+    if (u.t >= end + 0.25) this.arms = null;
   }
 
   // his head turns to what he looks at, within what a neck can do

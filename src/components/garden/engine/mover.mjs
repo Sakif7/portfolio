@@ -62,6 +62,20 @@ export class Mover {
     const wants = size > 0.08 && !held;
     const before = this.yaw;
     let goal = 0;
+    // a cut goes where he is sent, and a heavy one where he looks as well
+    if (held && !this.aim && (walker.turns || walker.waits)) {
+      const way = size > 0.08 ? view - Math.atan2(go.x, go.y) : view;
+      if (size > 0.08 || walker.waits) {
+        const diff = wrap(way - this.yaw);
+        const rate = walker.waits ? 5 : walker.dodging ? 60 : 22;
+        this.yaw += clamp(
+          diff *
+            (1 - Math.exp(-dt * (walker.waits ? 9 : walker.dodging ? 45 : 24))),
+          -rate * dt,
+          rate * dt,
+        );
+      }
+    }
     if (wants) {
       const diff = wrap(view - Math.atan2(go.x, go.y) - this.yaw);
       const fast = clamp(this.speed / PACE.sprint, 0, 1);
@@ -70,9 +84,20 @@ export class Mover {
       const ahead = Math.cos(wrap(view - Math.atan2(go.x, go.y) - this.yaw));
       goal = PACE[go.pace] * size * clamp(0.12 + 0.95 * ahead, 0.1, 1);
     }
+    // he comes out of a dodge running
+    if (walker.dodging && size > 0.08) goal = PACE[go.pace] * size * 0.8;
     const lunge = this.strike(dt);
     const up = goal > this.speed;
-    const rate = walker.airborne ? 1.5 : up ? 9 : held ? 16 : 10.5;
+    // out of a run a cut carries him on
+    const rate = walker.airborne
+      ? 1.5
+      : up
+        ? 11
+        : walker.cutting && !walker.waits
+          ? 9
+          : held
+            ? 16
+            : 11;
     this.speed += clamp(goal - this.speed, -rate * dt, rate * dt);
     if (this.speed < 0.02 && !wants) this.speed = 0;
 
@@ -147,22 +172,26 @@ export class Mover {
   strike(dt) {
     const a = this.aim;
     if (!a) return null;
-    const { act } = this.walker;
+    const { act, cutting, once } = this.walker;
     if (a.after && act === a.after) return null;
-    const cutting = this.walker.cutting;
-    if (!act || (cutting && act.t > 0.36)) {
+    // until the edge is through
+    if (!act || (cutting && act.t > once[act.name].bite[0] + 0.06)) {
       this.aim = null;
       return null;
     }
     const dx = a.x - this.p.x;
     const dz = a.z - this.p.z;
-    const diff = wrap(Math.atan2(dx, dz) - this.yaw);
-    this.yaw += clamp(diff * (1 - Math.exp(-dt * 17)), -16 * dt, 16 * dt);
+    // a dash goes past it, so that it is on his left
+    const past = act.name === "iai_dash";
+    const off = past ? Math.asin(Math.min(1, 0.44 / Math.hypot(dx, dz))) : 0;
+    const diff = wrap(Math.atan2(dx, dz) - off - this.yaw);
+    this.yaw += clamp(diff * (1 - Math.exp(-dt * 26)), -24 * dt, 24 * dt);
+    if (past) return null;
     this.step = 0;
     const gap = Math.hypot(dx, dz) - (a.reach ?? 1.02);
-    return cutting || act.name === "draw"
+    return cutting
       ? clamp(gap, -0.3, 1.4) *
-          (1 - Math.exp(-dt * 9)) *
+          (1 - Math.exp(-dt * 17)) *
           Math.max(0, Math.cos(diff))
       : 0;
   }

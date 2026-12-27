@@ -39,7 +39,7 @@ export function Row({
         {shown
           ? keys.map((key, i) => (
               <button
-                key={`${state.round}-${i}-${key}`}
+                key={`${state.round}-${state.set}-${i}-${key}`}
                 type="button"
                 tabIndex={-1}
                 data-key={i}

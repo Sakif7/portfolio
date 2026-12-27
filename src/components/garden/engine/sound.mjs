@@ -432,11 +432,21 @@ export class Sound {
   }
 
   sheathe() {
-    this.play("sheathe", { loud: -22 });
+    this.play("sheathe", { loud: -25, rate: 1.25 });
   }
 
-  swing() {
-    this.play("swing", { loud: -20, air: 0.4 });
+  /** Its guard meets the scabbard: it is home. */
+  guard() {
+    this.play("guard", { loud: -19, air: 0.9 });
+  }
+
+  /** The blade through the air. heavy: with all his weight. */
+  swing(heavy = false) {
+    this.play("swing", {
+      loud: heavy ? -15 : -19,
+      rate: heavy ? 0.82 : 1.12 + Math.random() * 0.14,
+      air: 0.4,
+    });
   }
 
   /** Heavy cloth swung round his shoulders. small: only the hood. */
@@ -898,6 +908,12 @@ export class Sound {
   }
 
   /** The wind that shows the way. */
+  /** He throws himself out of the way. */
+  dodge() {
+    this.play("cloth", { loud: -22, rate: 1.25 });
+    this.play("gust", { loud: -21, rate: 1.9, free: 0.35, air: 0.25 });
+  }
+
   gust() {
     this.play("gust", { loud: -25, free: 0.6, air: 0.3 });
   }

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { ASLEEP } from "../hall.mjs";
 import { Dragon } from "../dragon.mjs";
-import { Arc } from "./flair.mjs";
+import { Slash } from "./flair.mjs";
 import { ease } from "./keys.mjs";
 import { Surge } from "./surge.mjs";
 import { GLIDE, PLANT, SIZE, SUNK, Titan } from "./titan.mjs";
@@ -84,9 +84,9 @@ export default class Wade {
 
   dispose() {
     this.titan?.dispose();
-    this.arc?.dispose();
+    this.slash?.dispose();
     this.dragon?.dispose();
-    this.titan = this.arc = this.surge = this.dragon = null;
+    this.titan = this.slash = this.surge = this.dragon = null;
   }
 
   tell(news) {
@@ -211,13 +211,7 @@ export default class Wade {
       this.noise(what, d),
     );
     this.surge ??= new Surge(this.site);
-    this.arc ??= new Arc(this.site.world.scene, {
-      tone: [1, 0.34, 0.22],
-      keep: 0.2,
-      many: 90,
-      fine: 3,
-      k: 0.7,
-    });
+    this.slash ??= new Slash(this.site.world.scene, { keep: 0.3 });
     const { titan } = this;
     titan.show(true);
     titan.place(RISE.x, RISE.z, RISE.yaw, { lift: -5.6, pose: SUNK });
@@ -411,6 +405,8 @@ export default class Wade {
       ax: way.x,
       ay: way.y,
       az: way.z,
+      overR: 0,
+      overL: 0,
       two: 0,
       hx: 0.52,
       hy: 1.0,
@@ -461,14 +457,14 @@ export default class Wade {
     this.surge.update(dt);
     this.dragon?.update(dt, (what) => this.answers(what));
     this.hum();
-    // the arc of its blade, while that is quick
+    // what its blade leaves in the air, while that is quick
     const a = (this.v4 ??= new V());
     const b = (this.v5 ??= new V());
     titan.body.edge(a, b);
     const quick = this.tip && dt > 0 ? b.distanceTo(this.tip) / dt : 0;
     (this.tip ??= new V()).copy(b);
     const { blow } = titan;
-    this.arc.update(
+    this.slash.update(
       dt,
       !!blow && blow.t > blow.up && blow.t < blow.down + 0.2 && quick > 9,
       a,

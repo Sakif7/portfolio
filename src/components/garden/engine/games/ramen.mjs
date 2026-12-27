@@ -30,6 +30,8 @@ const EAT = { from: 4.25, up: [0.72, 1.5], slurp: [1.45, 2.75], down: 3.05 };
 const LENGTH = 0.225;
 const GRASP = 0.15;
 const UP = new V(0, 1, 0);
+/** Where the side of a bowl lies in his palm, seen from the wrist. */
+const PALM = new V(0, 0.07, -0.02);
 
 /** The broths: what one sees of them, and the fat on them. */
 const BROTH = [
@@ -453,8 +455,8 @@ export default class Ramen {
     face.base = "easy";
     light.more(0.45);
     this.facing = new Q().setFromAxisAngle(UP, mover.yaw);
-    this.hands.swing = { l: null, r: null };
-    this.easy = null;
+    this.hands.fresh();
+    this.hands.fresh("r");
     // nobody eats through a mask
     this.masked = mask.kind && mask.how === "face";
     if (this.masked) mask.turn("side");
@@ -575,7 +577,7 @@ export default class Ramen {
   drink() {
     if (this.drinks) return;
     this.drinks = { t: 0 };
-    this.easy = null;
+    this.hands.fresh("r");
     this.k.walker.begin("ramen_drink", 0.4);
     this.k.walker.act.fit = this.fit;
     this.tell({ phase: "soup", busy: true });
@@ -595,7 +597,7 @@ export default class Ramen {
     this.near += (goal - this.near) * (1 - Math.exp(-real * 2.2));
     if (this.phase === "thanks" && walker.act?.name !== "ramen_thanks") {
       this.phase = "eat";
-      this.easy = null;
+      this.hands.fresh("r");
       walker.begin("ramen_eat", 0.5, 3.9);
       walker.act.fit = this.fit;
       walker.act.k = 0;
@@ -636,7 +638,7 @@ export default class Ramen {
         else {
           this.phase = "soup";
           for (const i of this.plate) this.tops[i].visible = false;
-          this.easy = null;
+          this.hands.fresh("r");
           for (const o of this.sticks) o.visible = false;
           walker.begin("ramen_wait", 0.6);
           walker.act.fit = this.fit;
@@ -727,16 +729,7 @@ export default class Ramen {
         mix(-0.2, -0.8, this.q),
       ],
     );
-    const from = hands.P.pos("arm_stretchr");
-    const best = hands.eased("r", from, spot, at, wish, 38);
-    this.easy ??= best;
-    this.easy.slerp(best, 1 - Math.exp(-dt * 9));
-    hands.reach(
-      "r",
-      spot.clone().sub(at.clone().applyQuaternion(this.easy)),
-      this.easy,
-      dt,
-    );
+    hands.ease("r", spot, at, wish, 42, dt);
     hands.fingers("r", shape);
     // two sticks that meet at their tips when they hold something
     const gap = this.eats && (u < 3 || this.eats.in) ? 0.0035 : 0.011;
@@ -766,8 +759,7 @@ export default class Ramen {
       new V(-o * 0.42, -0.02, 0.9).applyQuaternion(held).toArray(),
       new V(-o * 0.9, 0.1, -0.4).applyQuaternion(held).toArray(),
     );
-    const palm = new V(0, 0.07, -0.02).applyQuaternion(q);
-    hands.reach(s, side.sub(palm), q, dt);
+    hands.ease(s, side, PALM, q, 22, dt);
     const back = tilt.clone().invert();
     const v = new V();
     hands.wrap(

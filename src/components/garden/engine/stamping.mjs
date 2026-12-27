@@ -105,7 +105,7 @@ export class Stamping {
   start(desk, now) {
     this.desk = desk;
     const { walker } = this.k;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     walker.fit = {
       body: () => {
         const u = now();

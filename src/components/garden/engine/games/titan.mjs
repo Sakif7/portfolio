@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import * as L from "../lake-shaders.mjs";
 import { ease, track } from "./keys.mjs";
-import { STRIKES } from "./foe.mjs";
+import { STRIKES, beyond, fall, share } from "./blows.mjs";
 import { Puppet } from "./puppet.mjs";
 
 const { Vector3: V, Vector4: V4 } = THREE;
@@ -46,16 +46,23 @@ export const PLANT = {
   ryaw: -18,
   lheel: 0,
   rheel: 0,
-  px: -0.05,
+  px: 0,
   py: 1.36,
-  pz: 0.6,
-  ax: 0.02,
+  pz: 0.58,
+  ax: 0,
   ay: -0.99,
-  az: 0.08,
+  az: 0.1,
   two: 1,
   hx: 0.55,
   hy: 1.2,
   hz: 0.3,
+  nx: 1,
+  ny: 0,
+  nz: 0,
+  keen: 0,
+  overR: 1,
+  overL: 1,
+  rup: 0,
 };
 /** On its way: the blade drags through the water behind it. */
 const MARCH = {
@@ -70,16 +77,18 @@ const MARCH = {
   rx: -0.21,
   rz: 0,
   ryaw: -5,
-  px: -0.72,
-  py: 1.04,
-  pz: -0.08,
-  ax: -0.3,
-  ay: -0.42,
-  az: -0.86,
+  px: -0.74,
+  py: 1.02,
+  pz: -0.04,
+  ax: -0.42,
+  ay: -0.36,
+  az: -0.83,
   two: 0,
-  hx: 0.62,
-  hy: 1.08,
-  hz: 0.12,
+  hx: 0.6,
+  hy: 1.02,
+  hz: 0.18,
+  overR: 0,
+  overL: 0,
 };
 /** Over the water, one leg before the other. */
 const SKATE = {
@@ -99,16 +108,18 @@ const SKATE = {
   ryaw: -16,
   lheel: 4,
   rheel: 34,
-  px: -0.78,
-  py: 1.12,
-  pz: -0.3,
-  ax: -0.42,
-  ay: -0.16,
-  az: -0.9,
+  px: -0.76,
+  py: 1.09,
+  pz: -0.15,
+  ax: -0.5,
+  ay: -0.12,
+  az: -0.86,
   two: 0,
   hx: 0.76,
   hy: 1.0,
   hz: -0.12,
+  overR: 0,
+  overL: 0,
 };
 /** In the air. */
 const SOAR = {
@@ -128,16 +139,18 @@ const SOAR = {
   ryaw: -10,
   lheel: 46,
   rheel: 58,
-  px: -0.72,
-  py: 1.5,
+  px: -0.76,
+  py: 1.44,
   pz: 0.12,
-  ax: -0.52,
+  ax: -0.56,
   ay: 0.3,
-  az: -0.8,
+  az: -0.77,
   two: 0,
   hx: 0.86,
   hy: 1.42,
   hz: 0.12,
+  overR: 0,
+  overL: 0,
 };
 /** Down again, and low. */
 const CROUCH = {
@@ -160,13 +173,15 @@ const CROUCH = {
   px: -0.84,
   py: 0.98,
   pz: 0.06,
-  ax: -0.62,
+  ax: -0.66,
   ay: 0.26,
-  az: -0.74,
+  az: -0.7,
   two: 0,
   hx: 0.62,
   hy: 0.62,
   hz: 0.62,
+  overR: 0,
+  overL: 0,
 };
 /** Under the water, before it comes up. */
 export const SUNK = {
@@ -178,15 +193,15 @@ export const SUNK = {
   lz: 0.24,
   rz: -0.34,
   rheel: 44,
-  py: 1.2,
-  pz: 0.66,
+  py: 1.18,
+  pz: 0.76,
 };
 const NAMES = Object.keys(PLANT);
 /** Its blows: seconds to the top, to where it hits, and until it's over. */
 const BLOWS = [
-  { S: STRIKES.right, up: 0.36, down: 0.6, over: 1.05, side: -1 },
-  { S: STRIKES.left, up: 0.32, down: 0.55, over: 1.0, side: 1 },
-  { S: STRIKES.crown, up: 0.46, down: 0.76, over: 1.35, side: 0 },
+  { S: STRIKES.right, up: 0.42, down: 0.64, over: 1.1, side: -1 },
+  { S: STRIKES.left, up: 0.4, down: 0.62, over: 1.1, side: 1 },
+  { S: STRIKES.crown, up: 0.52, down: 0.78, over: 1.45, side: 0 },
 ];
 
 export class Titan {
@@ -389,7 +404,9 @@ export class Titan {
     const B = BLOWS[kind];
     this.next = (kind + 1) % 3;
     const start = { ...this.pose };
-    const top = { ...B.S.top, two: 1 };
+    const held = (p) => ({ two: 1, rup: 0, ...p });
+    // up slowly, still a little further, and then all at once
+    const high = B.up + 0.07;
     this.blow = {
       ...B,
       t: 0,
@@ -397,12 +414,13 @@ export class Titan {
       far: [],
       at: track([
         [0, start],
-        [B.up, top],
-        [B.up + 0.06, top],
-        [mix(B.up + 0.06, B.down, 0.55), { ...B.S.mid, two: 1 }],
-        [B.down, { ...B.S.hit, two: 1 }],
-        [B.down + 0.16, { ...B.S.after, two: 1 }],
-        [B.over, { ...B.S.after, two: 1 }],
+        [B.up * 0.08, { overR: start.overR }],
+        [B.up * 0.45, { overR: 0, overL: start.overL }],
+        [B.up * 0.85, { overL: 0 }],
+        [B.up, held(B.S.top)],
+        [high, held(beyond(B.S))],
+        ...fall(B.S, B.down - high).map(([t, p]) => [high + t, held(p)]),
+        [B.over, held(B.S.rest ?? B.S.after)],
       ]),
     };
     this.tell("wind", { at: this.p, kind });
@@ -528,7 +546,7 @@ export class Titan {
     const { w, body, pose, dip, v } = this;
     const o = { ...PLANT };
     const over = (q, k) => {
-      if (k > 0.001) for (const n in q) o[n] = mix(o[n], q[n], k);
+      if (k > 0.001) for (const n in q) o[n] = mix(o[n], q[n], share(n, k));
     };
     over(MARCH, ease(w.march));
     over(SKATE, w.skate);
@@ -602,7 +620,7 @@ export class Titan {
       const out = ease((blow.t - blow.over + 0.12) / 0.5);
       const skip =
         this.air || this.glides
-          ? ["y", "lx", "lz", "rx", "rz", "lheel", "rheel", "lyaw", "ryaw"]
+          ? "y lx lz rx rz lheel rheel lyaw ryaw rup".split(" ")
           : [];
       for (const n in all)
         if (n in o && !skip.includes(n)) o[n] = mix(all[n], o[n], out);
@@ -623,7 +641,7 @@ export class Titan {
         if (e.out >= e.off) this.extra = null;
       }
       for (const n of NAMES) {
-        const a = mix(e.from[n], e.pose[n] ?? PLANT[n], k);
+        const a = mix(e.from[n], e.pose[n] ?? PLANT[n], share(n, k));
         o[n] = mix(o[n], a, keep);
       }
     }
@@ -833,6 +851,8 @@ class Wader extends Puppet {
 
   walk(dt) {
     const { L: left, R: right } = this.feet;
+    if (this.loose || this.goes) this.now.rup = 0;
+    this.hold(dt);
     const goal = new V();
     const now = this.now;
     if (this.loose) {
@@ -878,7 +898,7 @@ class Wader extends Puppet {
             : at >= was && at < this.phase
         )
           this.raise(s, 0.46 * T, 0.62);
-    } else if (left.t >= 1 && right.t >= 1) {
+    } else if (left.t >= 1 && right.t >= 1 && !left.hangs && !right.hangs) {
       let best = null;
       let most = 0.09 * this.size;
       for (const s of ["L", "R"]) {

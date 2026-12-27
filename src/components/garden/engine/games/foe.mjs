@@ -3,361 +3,14 @@
 import * as THREE from "three";
 import * as S from "../shaders.mjs";
 import { Tumble } from "../tumble.mjs";
+import { GUARD, KNEEL, beyond, fall, share } from "./blows.mjs";
 import { ease, track } from "./keys.mjs";
 import { Puppet, STAND } from "./puppet.mjs";
 
 const { Matrix4: M4, Quaternion: Q, Vector3: V } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const mirror = (p) => {
-  const o = { ...p };
-  for (const k of ["px", "ax", "yaw", "chest", "face", "tip", "roll", "x"])
-    if (k in o) o[k] = -o[k];
-  return o;
-};
-
-/** How it waits, by what it holds. */
-const GUARD = {
-  greatsword: {
-    px: -0.3,
-    py: 1.56,
-    pz: 0.2,
-    ax: -0.2,
-    ay: 0.93,
-    az: -0.3,
-    chest: -14,
-    face: 20,
-  },
-  longblade: {},
-  glaive: { py: 1.22, ay: 0.24, az: 0.97, chest: -14, yaw: -14, face: 24 },
-};
-/** Down on one knee, its blade in the boards. */
-export const KNEEL = {
-  y: 0.72,
-  z: -0.05,
-  lean: 12,
-  yaw: 0,
-  bend: 16,
-  chest: 0,
-  nod: 24,
-  face: 0,
-  lx: 0.24,
-  lz: -0.6,
-  lyaw: 6,
-  lheel: 62,
-  rx: -0.27,
-  rz: 0.4,
-  ryaw: -8,
-  px: -0.06,
-  py: 1.12,
-  pz: 0.62,
-  ax: 0.03,
-  ay: -0.86,
-  az: 0.5,
-};
-export const REEL = {
-  y: 1.0,
-  z: -0.22,
-  lean: 12,
-  bend: 16,
-  yaw: -16,
-  chest: -24,
-  tip: -9,
-  nod: 20,
-  face: 22,
-  px: -0.46,
-  py: 1.0,
-  pz: 0.24,
-  ax: -0.34,
-  ay: -0.66,
-  az: 0.6,
-  two: 0,
-  hx: 0.62,
-  hy: 1.02,
-  hz: 0.12,
-  lz: -0.46,
-  rz: 0.36,
-};
-const HIGH = {
-  y: 1.2,
-  z: -0.1,
-  lean: -6,
-  bend: -9,
-  chest: 4,
-  yaw: -4,
-  nod: 5,
-  face: 4,
-  px: 0,
-  py: 2.12,
-  pz: 0.02,
-  ax: 0.05,
-  ay: 0.42,
-  az: -0.9,
-};
-
-const right = {
-  stop: "parry_left",
-  far: 2.25,
-  top: {
-    y: 1.15,
-    z: -0.12,
-    lean: 0,
-    bend: -4,
-    yaw: -24,
-    chest: -38,
-    tip: -4,
-    nod: 2,
-    face: 54,
-    px: -0.46,
-    py: 1.86,
-    pz: -0.02,
-    ax: -0.35,
-    ay: 0.62,
-    az: -0.7,
-  },
-  mid: {
-    yaw: -8,
-    chest: -8,
-    face: 14,
-    px: -0.36,
-    py: 1.72,
-    pz: 0.55,
-    ax: -0.82,
-    ay: 0.3,
-    az: 0.48,
-  },
-  hit: {
-    y: 1.04,
-    z: 0.4,
-    lean: 12,
-    bend: 10,
-    yaw: 8,
-    chest: 14,
-    tip: 2,
-    face: -18,
-    px: 0.06,
-    py: 1.36,
-    pz: 1.0,
-    ax: -0.3,
-    ay: 0.02,
-    az: 0.95,
-  },
-  after: {
-    y: 1.0,
-    z: 0.46,
-    lean: 14,
-    bend: 14,
-    yaw: 20,
-    chest: 38,
-    face: -44,
-    px: 0.5,
-    py: 1.0,
-    pz: 0.72,
-    ax: 0.62,
-    ay: -0.25,
-    az: 0.74,
-  },
-  back: {
-    y: 1.12,
-    z: -0.02,
-    lean: -5,
-    bend: -4,
-    yaw: -12,
-    chest: -20,
-    face: 30,
-    px: -0.36,
-    py: 1.62,
-    pz: 0.6,
-    ax: -0.64,
-    ay: 0.5,
-    az: 0.58,
-  },
-};
-const other = (s) => ({
-  ...s,
-  stop: "parry_right",
-  ...Object.fromEntries(
-    ["top", "mid", "hit", "after", "back"].map((k) => [k, mirror(s[k])]),
-  ),
-});
-/**
- * What it strikes with. stop: his move against it; dodge: what gets him out of
- * its way instead, for it can't be stopped. far: how close it comes for it.
- */
-export const STRIKES = {
-  crown: {
-    stop: "parry_high",
-    far: 2.2,
-    top: HIGH,
-    mid: {
-      y: 1.12,
-      z: 0.15,
-      lean: 4,
-      bend: 2,
-      px: 0,
-      py: 2.06,
-      pz: 0.55,
-      ax: 0,
-      ay: 0.85,
-      az: 0.5,
-    },
-    hit: {
-      y: 1.04,
-      z: 0.42,
-      lean: 14,
-      bend: 13,
-      chest: 0,
-      yaw: 0,
-      face: 0,
-      nod: -4,
-      px: 0,
-      py: 1.7,
-      pz: 1.02,
-      ax: 0,
-      ay: 0.05,
-      az: 1,
-    },
-    after: {
-      y: 0.93,
-      z: 0.5,
-      lean: 21,
-      bend: 25,
-      nod: -10,
-      px: 0,
-      py: 0.98,
-      pz: 1.05,
-      ax: 0,
-      ay: -0.36,
-      az: 0.93,
-    },
-    back: {
-      y: 1.15,
-      z: 0,
-      lean: -9,
-      bend: -8,
-      chest: 2,
-      px: 0,
-      py: 2.0,
-      pz: 0.46,
-      ax: 0.02,
-      ay: 0.84,
-      az: 0.54,
-    },
-  },
-  right,
-  left: other(right),
-  thrust: {
-    dodge: "slip",
-    far: 2.35,
-    top: {
-      y: 1.02,
-      z: -0.3,
-      lean: 4,
-      bend: 6,
-      yaw: -32,
-      chest: -28,
-      face: 56,
-      px: -0.34,
-      py: 1.34,
-      pz: -0.26,
-      ax: 0.12,
-      ay: 0.03,
-      az: 1,
-    },
-    mid: {
-      yaw: -12,
-      chest: -8,
-      face: 18,
-      px: -0.2,
-      py: 1.35,
-      pz: 0.4,
-      ax: 0.06,
-    },
-    hit: {
-      y: 0.98,
-      z: 0.6,
-      lean: 15,
-      bend: 12,
-      yaw: 14,
-      chest: 18,
-      face: -26,
-      px: -0.06,
-      py: 1.36,
-      pz: 1.26,
-      ax: 0,
-      ay: 0,
-      az: 1,
-    },
-    after: {
-      y: 0.97,
-      z: 0.62,
-      px: -0.06,
-      py: 1.35,
-      pz: 1.28,
-      ax: 0,
-      ay: 0,
-      az: 1,
-    },
-  },
-  sweep: {
-    dodge: "duck",
-    far: 2.15,
-    top: {
-      y: 1.06,
-      z: -0.05,
-      lean: 5,
-      yaw: -32,
-      chest: -50,
-      face: 60,
-      px: -0.54,
-      py: 1.44,
-      pz: -0.2,
-      ax: -0.55,
-      ay: 0.1,
-      az: -0.83,
-    },
-    mid: {
-      yaw: -6,
-      chest: -12,
-      face: 10,
-      px: -0.44,
-      py: 1.48,
-      pz: 0.56,
-      ax: -0.9,
-      ay: 0.02,
-      az: 0.42,
-    },
-    hit: {
-      y: 1.03,
-      z: 0.36,
-      lean: 9,
-      yaw: 6,
-      chest: 12,
-      face: -14,
-      px: 0,
-      py: 1.48,
-      pz: 0.98,
-      ax: 0,
-      ay: 0.01,
-      az: 1,
-    },
-    after: {
-      y: 1.03,
-      z: 0.36,
-      lean: 8,
-      yaw: 28,
-      chest: 50,
-      face: -62,
-      px: 0.56,
-      py: 1.42,
-      pz: 0.46,
-      ax: 0.93,
-      ay: 0,
-      az: 0.36,
-    },
-  },
-};
-/** Seconds from the top of a blow to where it lands. */
-export const DROP = 0.2;
+/** What isn't so unless a pose says it. */
+const REST = { lheel: 0, rheel: 0, lup: 0, rup: 0, overR: 0, overL: 0 };
 /** What flies off first. */
 const LOOSE = ["shoulderR", "extra", "shoulderL", "back", "skirt"];
 
@@ -410,7 +63,7 @@ export class Foe {
   /** Changes to a pose within so many seconds. */
   go(pose, sec, how = ease) {
     this.from = { ...this.pose };
-    this.to = { ...this.guard, lheel: 0, rheel: 0, ...pose };
+    this.to = { ...REST, ...this.guard, ...pose };
     this.move = { sec: Math.max(0.01, sec), how };
     this.t = 0;
   }
@@ -434,12 +87,14 @@ export class Foe {
     return !!this.move?.line && !this.back;
   }
 
-  /** A blow falls. */
-  drop({ mid, hit }) {
-    this.play([
-      [DROP * 0.5, mid],
-      [DROP, hit],
-    ]);
+  /** The blade is at the top; the longer it stays there, the further back it goes. */
+  wait(S, sec) {
+    this.go(beyond(S), Math.max(0.12, sec), (x) => 1 - (1 - x) ** 2);
+  }
+
+  /** A blow falls, through where it lands and on. */
+  drop(S, sec) {
+    this.play(fall(S, sec));
   }
 
   /** A blow that hit it: how hard, and from which side. */
@@ -455,9 +110,13 @@ export class Foe {
     const { pose, move } = this;
     if (move?.line) this.line(Math.min(this.t, move.sec), pose);
     else if (move) {
-      const k = move.how(clamp(this.t / move.sec, 0, 1));
-      for (const n in this.to)
+      const x = clamp(this.t / move.sec, 0, 1);
+      // from the end of the handle to its guard, or back
+      const turns = this.from.overR !== this.to.overR;
+      for (const n in this.to) {
+        const k = turns ? share(n, x, move.how) : move.how(x);
         pose[n] = (this.from[n] ?? this.to[n]) * (1 - k) + this.to[n] * k;
+      }
     }
     if (move && this.t >= move.sec) this.move = null;
     if (this.way) {
@@ -617,8 +276,9 @@ export class Foe {
     body.group.updateMatrixWorld(true);
     const { tool, hips } = body.parts;
     const above = [];
+    body.whole = false;
     for (const o of Object.values(body.parts)) {
-      if (o.userData.off) continue;
+      if (o.userData.off || !o.visible) continue;
       const m = new THREE.Mesh(o.geometry, o === tool ? whole : material);
       m.matrixAutoUpdate = false;
       m.matrix.copy(o.matrixWorld);
@@ -658,11 +318,11 @@ export class Foe {
     this.u.heat.value = Math.max(0.12, 1 - h.t * 0.3);
     h.u.power.value = Math.max(0, h.u.power.value - dt * 0.8);
     this.power.to = 0;
-    if (h.t < 0.55) return false;
+    if (h.t < 0.1) return false;
     const { slide } = h.u;
     if (!h.body) {
-      // first it only creeps, then it goes
-      h.v += (h.s < 0.06 ? 0.35 : 3.4) * dt;
+      // for a moment it only creeps, then it goes
+      h.v += (h.s < 0.05 ? 1.1 : 4.4) * dt;
       h.s += h.v * dt;
       const spin = (h.s > 0.2 ? 1.9 : 0.12) * Math.min(1, h.s * 5);
       h.tip += spin * dt;

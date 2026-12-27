@@ -12,6 +12,7 @@ import { CUES, PIER, SHOTS } from "./ending.mjs";
 import { Errand } from "./errand.mjs";
 import { Lanterns, loadEvening } from "./evening.mjs";
 import { FENCE, Follow, within } from "./follow.mjs";
+import { Gleam, Slash } from "./games/flair.mjs";
 import { Ground } from "./ground.mjs";
 import { Light, SUN, SUN_COLOR, WEAR, loadHim } from "./him.mjs";
 import { Lift } from "./lift.mjs";
@@ -205,10 +206,11 @@ export async function startGame(canvas, o) {
       if (what === "step" && p)
         sound.step(ground.kind(p.x, p.z), d.speed, d.foot);
       else if (what === "land" && p) sound.land(ground.kind(p.x, p.z));
-      else if (what === "swing") sound.swing();
+      else if (what === "swing") sound.swing(d === "cut_5" || d === "iai_dash");
       else if (what === "leave") mover?.leaves();
       else if (what === "draw") sound.draw();
       else if (what === "sheathe") sound.sheathe();
+      else if (what === "click") sound.guard();
       if (state.where === "garden") {
         if (what === "leave") wishes?.hear("jump");
         else if (what === "swing") wishes?.hear("cut");
@@ -256,6 +258,11 @@ export async function startGame(canvas, o) {
         follow.shake = 0.35;
         soon("smirk", 1.7, 0.45);
       } else if (what === "knock") sound.knock(d.hard);
+      else if (what === "gleam") {
+        const way = d.way.multiplyScalar(0.34);
+        gleam.flash(d.at.clone().sub(way), d.at.clone().add(way));
+        return;
+      }
       tell(what, d);
     },
   );
@@ -902,6 +909,8 @@ export async function startGame(canvas, o) {
     sound,
     props,
     cutting,
+    /** Flashes up where a cut went through: flash(from, to). */
+    gleam: { flash: (...at) => gleam.flash(...at) },
     meta,
     him,
     /** The mask he has, and what the page is to remember of it. */
@@ -1416,13 +1425,14 @@ export async function startGame(canvas, o) {
     }
     if (mode === "play") {
       // with the rope in his hands he lets go of it first
-      const hands = ["jump", "sword", "cut", "cloak"].includes(name);
+      const hands = ["jump", "sword", "cut", "dodge", "cloak"].includes(name);
       if (prayer.on && hands) return (prayer.leave(), true);
       if (errand.on && hands) return ((errand.on = false), true);
       if (name === "use") return act();
       if (name === "jump") return walker.jump() || true;
       if (name === "sword") return (walker.sword(), true);
       if (name === "cut") return (strike(), true);
+      if (name === "dodge") return (dodge(), true);
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
       if (name === "mask") return masked();
@@ -1445,6 +1455,12 @@ export async function startGame(canvas, o) {
     tell("key", name);
     return name !== "enter" && name !== "cut";
   }
+  // out of the way, where he is steered to
+  function dodge() {
+    if (!walker.dodge()) return;
+    mover.aim = null;
+    sound.dodge();
+  }
   // a cut goes to the bamboo in reach, with a step
   function strike() {
     const q =
@@ -1460,10 +1476,16 @@ export async function startGame(canvas, o) {
 
   // in a game the letters are only letters
   const letter = (key) => state.mode === "game" && !!state.game?.key(key);
-  const controls = new Controls(canvas, press, letter, (by) => {
-    if (under.hall) under.hall.machines.by = by;
-    tell("by", by);
-  });
+  const controls = new Controls(
+    canvas,
+    press,
+    letter,
+    (by) => {
+      if (under.hall) under.hall.machines.by = by;
+      tell("by", by);
+    },
+    () => walker.loose(),
+  );
   const off = new AbortController();
   addEventListener(
     "pointermove",
@@ -1515,6 +1537,8 @@ export async function startGame(canvas, o) {
 
   // ---- one step
   const blade = [new V(), new V()];
+  const slash = new Slash(world.scene);
+  const gleam = new Gleam(world.scene);
   const ahead = new V();
   let anchor = null;
   let slots = null;
@@ -1579,8 +1603,10 @@ export async function startGame(canvas, o) {
     him.lamp.cast = game?.cast ?? null;
     him.follow();
     if (walker.biting) walker.blade(blade[0], blade[1]);
+    slash.update(dt, walker.biting, blade[0], blade[1]);
     if (state.where === "garden")
-      cutting.update(dt, walker.biting ? blade : null);
+      cutting.update(dt, walker.biting ? blade : null, walker.quiet);
+    gleam.update(dt);
     game?.update(dt, real);
     if (place) {
       world.u.time.value = t;

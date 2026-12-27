@@ -30,6 +30,9 @@ const SHOULDER = new V(-0.125, 1.338, 0.12);
 /** From its butt: the middle of each hand, the rear sight, the muzzle. */
 const GRIP = 0.205;
 const FORE = 0.47;
+/** Where it lies in his right hand, and in his left, seen from the wrists. */
+const RIGHT = new V(0, 0.074, -0.024);
+const LEFT = new V(0, 0.062, -0.022);
 const SIGHT = 0.36;
 const LONG = 0.93;
 const UP = new V(0, 1, 0);
@@ -196,7 +199,7 @@ export default class Shooting {
     face.base = "focused";
     walker.begin("aim", 0);
     walker.act.fit = this.fit;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     this.facing = new Q().setFromAxisAngle(UP, mover.yaw);
     this.gun.visible = true;
     // nobody walks between him and the lens
@@ -452,8 +455,7 @@ export default class Shooting {
       new V(0.28, -0.3, 0.91).applyQuaternion(q).toArray(),
       new V(0.93, 0.28, -0.12).applyQuaternion(q).toArray(),
     );
-    const palm = new V(0.0, 0.074, -0.024).applyQuaternion(right);
-    hands.reach("r", grip.clone().sub(palm), right, dt);
+    hands.ease("r", grip, RIGHT, right, 26, dt);
     const back = q.clone().invert();
     const v = new V();
     const far = (p) => {
@@ -470,8 +472,7 @@ export default class Shooting {
       new V(-0.74, 0.1, 0.66).applyQuaternion(q).toArray(),
       new V(0.12, 0.98, -0.02).applyQuaternion(q).toArray(),
     );
-    const under = new V(0, 0.062, -0.022).applyQuaternion(left);
-    hands.reach("l", fore.clone().sub(under), left, dt);
+    hands.ease("l", fore, LEFT, left, 34, dt);
     const hold = (p) => {
       v.copy(p).sub(at).applyQuaternion(back);
       return Math.hypot(v.x, (v.y + 0.012) * 0.9) - 0.0195;

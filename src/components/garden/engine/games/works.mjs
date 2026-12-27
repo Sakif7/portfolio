@@ -2,7 +2,7 @@
 // is empty, as they do it in the villages. Behind him the great show begins.
 // And whoever likes sends up one more, right where he points.
 import * as THREE from "three";
-import { Hands, turned } from "../../hero/hands.mjs";
+import { Hands } from "../../hero/hands.mjs";
 import { heading } from "../places.mjs";
 import { Shapes } from "../shapes.mjs";
 import { sparkF, sparkV } from "../street-shaders.mjs";
@@ -78,6 +78,10 @@ export default class Works {
     this.at = "street";
     const site = (this.site = tools.here());
     this.hands = new Hands(tools.walker);
+    this.fists = {
+      r: this.hands.loose("r", THICK, [-22, -8, 6, 20]),
+      l: this.hands.loose("l", THICK, [-22, -8, 6, 20]),
+    };
     this.fit = { hands: (dt) => this.lead(dt) };
     this.eye = { p: new V(), to: new V(), fov: 50 };
     this.focus = new V();
@@ -182,7 +186,7 @@ export default class Works {
     this.facing = new Q().setFromAxisAngle(new V(0, 1, 0), mover.yaw);
     walker.begin("tube", 0);
     walker.act.fit = this.fit;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     this.tube.visible = this.sparks.visible = true;
     this.site.idle = false;
     // they keep their distance, and watch
@@ -360,25 +364,13 @@ export default class Works {
       return Math.hypot(v.x, v.z) - THICK - 0.009;
     };
     // his right arm lies round it from outside, the hand low on its front
-    const low = new V(-0.008, 0.12, 0.066).applyQuaternion(q).add(foot);
-    const right = turned([0.78, -0.1, 0.62], [0.5, 0.02, -0.86]);
-    hands.reach(
-      "r",
-      low.sub(new V(0, 0.07, -0.022).applyQuaternion(right)),
-      right,
-      dt,
-    );
+    const low = new V(0, 0.12, 0).applyQuaternion(q).add(foot);
+    hands.bar("r", this.fists.r, low, WAY, dt);
     hands.wrap("r", skin, { least: [4, 8, 4], most: [48, 56, 34] });
     hands.thumb("r", [4, 12, 12, 4, 30]);
     // his left holds it higher up
-    const high = new V(0.028, 0.46, 0.066).applyQuaternion(q).add(foot);
-    const left = turned([-0.8, 0.12, 0.42], [-0.42, 0.06, -0.9]);
-    hands.reach(
-      "l",
-      high.sub(new V(0, 0.068, -0.022).applyQuaternion(left)),
-      left,
-      dt,
-    );
+    const high = new V(0, 0.46, 0).applyQuaternion(q).add(foot);
+    hands.bar("l", this.fists.l, high, WAY, dt);
     hands.wrap("l", skin, { least: [4, 8, 4], most: [52, 60, 36] });
     hands.thumb("l", [4, 14, 12, 4, 28]);
   }

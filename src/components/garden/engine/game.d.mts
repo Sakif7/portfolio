@@ -44,6 +44,8 @@ export interface RowState {
   /** Seconds for all four rounds, and how often he slipped. */
   time: number;
   slips: number;
+  /** Which of the round's cuts these keys are for. */
+  set?: number;
 }
 
 /** Fishing: how far a cast is, why the last one failed, and what was caught. */

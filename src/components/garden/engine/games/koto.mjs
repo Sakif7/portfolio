@@ -98,7 +98,7 @@ export default class Playing {
       (over === null ? 0 : 0.05 * clamp(over, 0, 1));
     to.z -= 0.022 * Math.sin(Math.PI * clamp(this.since / 0.3, 0, 1));
     const q = turned([0.3, -0.42, 0.86], [0.3, -0.92, -0.2]);
-    hands.reach("r", to.sub(tips.r.tip.clone().applyQuaternion(q)), q, dt);
+    hands.ease("r", to, tips.r.tip, q, 30, dt);
     hands.fingers("r", tips.r.shape);
 
     // the left one goes along slowly
@@ -109,12 +109,7 @@ export default class Playing {
     const rest = on(3.4 + 0.35 * this.m, REST);
     rest.y += 0.004;
     const p = turned([-0.3, -0.36, 0.88], [-0.25, -0.95, -0.1]);
-    hands.reach(
-      "l",
-      rest.clone().sub(tips.l.tip.clone().applyQuaternion(p)),
-      p,
-      dt,
-    );
+    hands.ease("l", rest, tips.l.tip, p, 26, dt);
     hands.fingers("l", tips.l.shape);
     hands.wrap("l", (v) => v.y - rest.y, {
       least: [18, 14, 6],
@@ -144,7 +139,7 @@ export default class Playing {
       ];
     };
     walker.act.fit = this.fit;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     this.since = 9;
     this.last = this.n = this.m = undefined;
     this.t = 0;

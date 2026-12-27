@@ -22,6 +22,7 @@ const UP = new V(0, 1, 0);
 const ACROSS = new V(1, 0, 0);
 const OUT = new V(0, 0, 1);
 const D2R = Math.PI / 180;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /**
  * His thumb and fingers round the edge of something thin, and of something
@@ -74,11 +75,21 @@ export class Hands {
     this.P = walker.P;
     /** By how much each hand missed its place, in metres. */
     this.off = { l: 0, r: 0 };
-    // where each elbow is: an angle, 0 straight down, more is outward
-    this.swing = { l: null, r: null };
+    this.fresh();
     const { N } = this.P;
     this.upper = N.forearm_stretchl.p.length();
     this.lower = N.handl.p.length();
+  }
+
+  /** Something else in his hands: they find their way of holding it anew. */
+  fresh(...which) {
+    // where each elbow is: an angle, 0 straight down, more is outward
+    this.swing ??= {};
+    // how a bar lies in each hand, and how a hand is turned that may choose
+    this.bars ??= {};
+    this.turns ??= {};
+    for (const s of which.length ? which : ["l", "r"])
+      this.swing[s] = this.bars[s] = this.turns[s] = null;
   }
 
   /**
@@ -165,6 +176,116 @@ export class Hands {
       if (c < least) [best, least] = [a, c];
     }
     return best;
+  }
+
+  /**
+   * Fists for a bar that may lie in his hand as it likes: from straight across
+   * the palm to slantwise along the fingers, as one holds a stick to point it.
+   */
+  loose(s, r, tilts = [14, 27, 40, 53]) {
+    return tilts.map((tilt) => this.round(s, r, tilt));
+  }
+
+  // how hard it is to hold a bar that's turned like q in this one of the fists
+  held(s, from, fists, slant, at, q) {
+    const fist = this.fist(fists, slant);
+    const wrist = fist.wrist.applyQuaternion(q).add(at);
+    const short = wrist.distanceTo(from) - 0.95 * (this.upper + this.lower);
+    return (
+      this.easiest(s, from, wrist, q.clone().multiply(fist.q), 0.28).least +
+      0.25 * slant +
+      900 * Math.max(0, short) ** 2
+    );
+  }
+
+  /**
+   * Finds how to hold a bar that will be moved about: the one way that is good
+   * for all of these places. After that only its direction changes it.
+   * @param places  [[at, to], ...] (see bar)
+   */
+  settle(s, fists, places) {
+    const from = this.P.pos("arm_stretch" + s);
+    let least = Infinity;
+    const roll = new Q();
+    const over = new Q();
+    for (let slant = 0; slant < fists.length; slant++)
+      for (let a = 0; a < 360; a += 12) {
+        let c = 0;
+        const [, first] = places[0];
+        const q = aimed(first);
+        q.premultiply(roll.setFromAxisAngle(first, a * D2R));
+        for (const [at, to] of places) {
+          over.setFromUnitVectors(first, to);
+          const x = this.held(s, from, fists, slant, at, over.multiply(q));
+          c += x + 0.5 * Math.max(0, x - 6);
+        }
+        if (c < least) {
+          least = c;
+          this.bars[s] = { age: 9, home: { q, to: first.clone() }, q, slant };
+        }
+      }
+  }
+
+  /**
+   * Hand s round a bar he may hold any way round. How it's rolled and how it
+   * lies in his fingers are found so that wrist and elbow are at ease; from
+   * then on they only drift there, a little each step.
+   * @param fists  see loose
+   * @param at     the middle of the fist
+   * @param to     where the far end points, on the side of his thumb
+   * @return how the bar is turned
+   */
+  bar(s, fists, at, to, dt, k = 1) {
+    const from = this.P.pos("arm_stretch" + s);
+    const last = fists.length - 1;
+    const dir = to.clone().normalize();
+    const now = (this.bars[s] ??= { age: 0, q: aimed(dir), slant: 0, to: dir });
+    // it goes along with the bar, without rolling
+    const { home } = now;
+    if (home) now.q = new Q().setFromUnitVectors(home.to, dir).multiply(home.q);
+    else now.q.premultiply(new Q().setFromUnitVectors(now.to, dir)).normalize();
+    now.to = dir;
+    now.age++;
+    const rolled = (deg) =>
+      new Q().setFromAxisAngle(dir, deg * D2R).multiply(now.q);
+    const cost = (deg, slant) =>
+      this.held(s, from, fists, slant, at, rolled(deg));
+    let [roll, slant] = [0, now.slant];
+    let least = home ? 0 : cost(0, slant);
+    const better = (r, l, margin) => {
+      const c = cost(r, l);
+      if (c < least - margin) [roll, slant, least] = [r, l, c];
+    };
+    // in the first steps, before everything has come to its place, the best of
+    // all; later on what is close by, and only if that's bad a look at the rest
+    if (now.age < 5)
+      for (let i = 0; i <= last; i++)
+        for (let r = -180; r < 180; r += 15) better(r, i, 0);
+    else if (!home) {
+      better(-9, slant, 0.01);
+      better(9, slant, 0.01);
+      better(0, clamp(now.slant - 0.3, 0, last), 0.01);
+      better(0, clamp(now.slant + 0.3, 0, last), 0.01);
+      if (least > 7)
+        for (const i of [now.age * 2, now.age * 2 + 1])
+          better(((i * 7) % 24) * 15 - 180, i % (last + 1), 4);
+    }
+    const u = now.age < 5 ? 1 : 1 - Math.exp(-dt * 14);
+    now.q = rolled(roll * u);
+    now.slant += (slant - now.slant) * u;
+    this.hold(s, this.fist(fists, now.slant), at, now.q, dt, k);
+    return now.q.clone();
+  }
+
+  // a fist between two of a set
+  fist(fists, slant) {
+    const i = Math.min(Math.floor(slant), fists.length - 2);
+    const [a, b, u] = [fists[i], fists[i + 1], slant - i];
+    return {
+      wrist: a.wrist.clone().lerp(b.wrist, u),
+      q: a.q.clone().slerp(b.q, u),
+      shape: a.shape.map((x, j) => x.clone().slerp(b.shape[j], u)),
+    };
   }
 
   /** Hand s round a bar: at is the middle of the fist, q how the bar is turned. */
@@ -393,6 +514,7 @@ export class Hands {
   }
 
   easiest(s, at, wrist, q, step) {
+    this.trunk(s);
     const line = wrist.clone().sub(at);
     const far = Math.min(line.length(), 0.9995 * (this.upper + this.lower));
     line.normalize();
@@ -450,6 +572,54 @@ export class Hands {
     return best;
   }
 
+  /**
+   * Hand s to something, turned about as wished: it may differ by `give`
+   * degrees where that's easier for the wrist, and finds that step by step.
+   * @param at     where the thing is
+   * @param grasp  the same, seen from its wrist
+   * @param wish   how the hand is turned at best
+   */
+  ease(s, at, grasp, wish, give, dt, k = 1) {
+    const from = this.P.pos("arm_stretch" + s);
+    const turn = (this.turns[s] ??= { age: 0, off: new Q() });
+    // in the first steps, before everything has come to its place, found anew
+    if (++turn.age < 5)
+      turn.off
+        .copy(wish)
+        .invert()
+        .multiply(this.eased(s, from, at, grasp, wish, give));
+    // kept as the way it differs from the wish, which may move
+    const now = wish.clone().multiply(turn.off);
+    const cost = (r) => {
+      const wrist = at.clone().sub(grasp.clone().applyQuaternion(r));
+      const short = wrist.distanceTo(from) - 0.95 * (this.upper + this.lower);
+      return (
+        this.easiest(s, from, wrist, r, 0.3).least +
+        2 * (r.angleTo(wish) / (give * D2R)) ** 2 +
+        900 * Math.max(0, short) ** 2
+      );
+    };
+    let [best, least] = [now, cost(now)];
+    for (const axis of [ACROSS, UP, OUT])
+      for (const side of [-1, 1]) {
+        const r = new Q()
+          .setFromAxisAngle(axis, side * 6 * D2R)
+          .premultiply(now);
+        const c = cost(r);
+        if (c < least - 0.01) [best, least] = [r, c];
+      }
+    now.slerp(best, 1 - Math.exp(-dt * 16));
+    turn.off.copy(wish).invert().multiply(now);
+    this.reach(
+      s,
+      at.clone().sub(grasp.clone().applyQuaternion(now)),
+      now,
+      dt,
+      k,
+    );
+    return now;
+  }
+
   // how hard it is for his wrist with the elbow on that side
   strain(s, line, far, pole, q) {
     const { upper: a, lower: b, P } = this;
@@ -473,7 +643,59 @@ export class Hands {
         ),
     );
     const w = P.wristOf(s, turn.invert().multiply(q));
-    return (w.flex / 42) ** 2 + (w.side / 24) ** 2 + (w.turn / 62) ** 2;
+    const lean = w.side * (s === "l" ? 1 : -1);
+    const past = (v, most) => Math.max(0, v - most);
+    return (
+      ((w.flex + 4) / 34) ** 2 +
+      ((lean + 6) / 18) ** 2 +
+      (w.turn / 62) ** 2 +
+      past(Math.abs(w.flex), 46) / 3 +
+      past(lean, 18) / 2 +
+      past(-lean, 32) / 2 +
+      past(Math.abs(w.turn), 84) / 4 +
+      26 * this.within(elbow, fore)
+    );
+  }
+
+  // where his trunk is, for this step: an elbow has no business in his ribs
+  trunk(s) {
+    const { P } = this;
+    // in his own axes, wherever on the page he is
+    const { hero } = P;
+    const own = hero.quaternion.clone().invert();
+    const way = (a, b) => P.pos(b).sub(P.pos(a)).applyQuaternion(own);
+    const turned_ = (n) =>
+      own.clone().multiply(P.quat(n)).multiply(P.B[n].q.clone().invert());
+    this.body = {
+      from: way("arm_stretch" + s, "rootx"),
+      up: way("rootx", "neckx"),
+      hips: turned_("rootx"),
+      chest: turned_("spine_03x"),
+    };
+  }
+
+  // how deep the elbow and the forearm's upper half are in it, both seen from
+  // the shoulder
+  within(elbow, fore) {
+    const { body } = this;
+    if (!body) return 0;
+    let deep = 0;
+    for (const k of [0, 0.28, 0.55]) {
+      const p = elbow
+        .clone()
+        .addScaledVector(fore, k * this.lower)
+        .sub(body.from);
+      const t = p.dot(body.up) / body.up.lengthSq();
+      if (t < -0.25 || t > 1.03) continue;
+      p.addScaledVector(body.up, -clamp(t, -0.1, 1)).applyQuaternion(
+        body.hips
+          .clone()
+          .slerp(body.chest, clamp(t * 1.6, 0, 1))
+          .invert(),
+      );
+      deep += Math.max(0, 1 - Math.hypot(p.x / 0.215, (p.z - 0.01) / 0.18));
+    }
+    return deep;
   }
 
   /** Turns and leans his upper body: degrees forward, to his left, to his right. */

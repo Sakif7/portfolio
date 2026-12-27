@@ -117,10 +117,13 @@ export class Dress {
     this.mats = new Float64Array(this.names.length * 16);
     for (const n of ["coat", "cape", "mantle"])
       this[n] = new Cloth(make[n].d, make[n].o);
+    // it flies out as wide as it likes, but never up over his chest
+    this.coat.swing ||= 1.18;
     this.legs = this.lines(LEGS);
     this.hands = this.lines(HANDS);
     this.body = this.lines(BODY);
     this.worn = false;
+    this.hips = null;
     this.heights = new Float64Array(NET * NET);
     this.floor = (x, z) => {
       const u = clamp((x / WIDE + 1) * 0.5 * (NET - 1), 0, NET - 1.001);
@@ -258,7 +261,26 @@ export class Dress {
 
   /** Hang it anew: he was put somewhere else. */
   fresh() {
+    this.hips = null;
     for (const n of ["coat", "cape", "mantle"]) this[n].fresh = true;
+  }
+
+  // In a cut or a somersault his hips turn faster than cloth could follow: it
+  // would wrap itself round his head. From a certain speed on they take it
+  // along, the more the faster they are.
+  whip(dt) {
+    const { P, hips } = this;
+    const now = { p: P.pos("rootx"), q: P.quat("rootx") };
+    this.hips = now;
+    if (!hips || dt <= 0) return null;
+    const q = now.q.clone().multiply(hips.q.clone().invert());
+    if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    const rate = (2 * Math.acos(Math.min(1, q.w))) / dt;
+    const share = clamp((rate - 5) / 11, 0, 0.82);
+    if (share <= 0) return null;
+    const turn = new Q().slerp(q, share);
+    const to = hips.p.clone().lerp(now.p, share);
+    return [turn.toArray(), hips.p.toArray(), to.toArray()];
   }
 
   /**
@@ -287,6 +309,8 @@ export class Dress {
     const move = (c, share) =>
       went && c.carry(went.turned, went.x, went.y, went.z, share);
     move(coat, 0.45);
+    const whip = this.whip(dt);
+    if (whip) coat.whirl(...whip);
     coat.pose(mats);
     const near = this.caps(this.hands, legs.slice());
     coat.step(dt, { caps: near, over, wind, floor });
@@ -296,6 +320,7 @@ export class Dress {
     let below = coat;
     for (const c of [cape, mantle]) {
       move(c, 0.62);
+      if (whip) c.whirl(...whip);
       c.pose(mats);
       c.step(dt, { caps: all, over: laid, wind, floor, under: below });
       below = c;

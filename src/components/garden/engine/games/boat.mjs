@@ -3,7 +3,7 @@
 // and let it swim, or go ashore on the islet and sit under the old cherry tree.
 // Nothing can be won here.
 import * as THREE from "three";
-import { aimed, Hands, turned } from "../../hero/hands.mjs";
+import { Hands, turned } from "../../hero/hands.mjs";
 import { FLOOR } from "../boat.mjs";
 import { PAPER } from "../floats.mjs";
 
@@ -29,6 +29,8 @@ const KNEEL = { a: -0.45, b: 0.06, turn: 90 };
 const FREE = 1.72;
 /** Closer than this to the jetty or the islet he can go ashore. */
 const NEAR = { jetty: 4.6, islet: 3.4 };
+/** Where a lantern's side lies in his palm, seen from the wrist. */
+const PALM = new V(0, 0.088, -0.02);
 /** How much there's room for on one lantern. */
 export const ROOM = 60;
 
@@ -41,11 +43,9 @@ export default class Row {
     this.ask = { x: 0, z: 0, fast: false };
     const hands = (this.hands = new Hands(tools.walker));
     this.fists = {
-      r: hands.round("r", 0.019, 20),
-      l: hands.round("l", 0.021, 20),
+      r: hands.loose("r", 0.019),
+      l: hands.loose("l", 0.021),
     };
-    /** How the oar is rolled in each fist: chosen when he first takes it. */
-    this.rolls = null;
     this.oar = { hands: (dt) => this.hold(dt) };
     this.lamp = { hands: (dt) => this.carry(dt) };
     /** What the visitor has done before needs no words any more. */
@@ -113,7 +113,7 @@ export default class Row {
     this.phase = "row";
     this.k.roams(true);
     this.near = null;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     walker.begin("scull_rest", 0);
     walker.act.fit = this.oar;
     walker.act.of = () => {
@@ -174,7 +174,7 @@ export default class Row {
     floats.say("");
     floats.u.alone.value.y = this.sign;
     floats.held.visible = true;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     walker.begin("float_hold", 0);
     walker.act.fit = this.lamp;
     this.tell({ near: null });
@@ -285,20 +285,9 @@ export default class Row {
       .shaft((this.v2 ??= new V()))
       .applyAxisAngle((this.up ??= new V(0, 1, 0)), -mover.yaw);
     // each thumb lies towards the end of the handle
-    this.rolls ??= Object.fromEntries(
-      ["r", "l"].map((s) => [
-        s,
-        hands.roll(
-          s,
-          fists[s],
-          Hands.own(mover, boat.on(GRIPS[s])),
-          shaft.clone(),
-        ),
-      ]),
-    );
     for (const s of ["r", "l"]) {
       const at = Hands.own(mover, boat.on(GRIPS[s], (this.v3 ??= new V())));
-      hands.hold(s, fists[s], at, aimed(shaft, this.rolls[s]), dt);
+      hands.bar(s, fists[s], at, shaft, dt);
     }
   }
 
@@ -333,11 +322,12 @@ export default class Row {
         [0.05 * o, mix(-0.12, -0.8, dip), mix(0.98, 0.58, dip)],
         [-0.97 * o, 0.05, -0.12],
       );
-      const palm = new V(0, 0.088, -0.02).applyQuaternion(q);
-      hands.reach(
+      hands.ease(
         s,
-        new V(at.x + o * (PAPER.wide / 2 + 0.016), y, at.z - 0.02).sub(palm),
+        new V(at.x + o * (PAPER.wide / 2 + 0.016), y, at.z - 0.02),
+        PALM,
         q,
+        16,
         dt,
       );
       const face = at.x + (o * PAPER.wide) / 2;

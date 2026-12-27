@@ -13,9 +13,9 @@ const soft = (x) => {
 
 export const moves = "street";
 export const once = {
-  mask_on: { free: 2.35, fade: 0.3 },
-  ramen_thanks: { free: 2.1, fade: 0.4 },
-  ramen_drink: { free: 3.6, fade: 0.4 },
+  mask_on: { free: 2.35, fade: 0.25, rate: 1.3 },
+  ramen_thanks: { free: 2.1, fade: 0.3, rate: 1.3 },
+  ramen_drink: { free: 3.6, fade: 0.3, rate: 1.15 },
 };
 
 /** Where he stands, and the heading he has: before the counter. */

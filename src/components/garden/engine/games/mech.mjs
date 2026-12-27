@@ -2103,91 +2103,214 @@ const ARMS = {
 };
 /** What a fist closes round, seen from its wrist. */
 export const HELD = [-0.35, -2.55, 0];
-function hand(f, c, open = false) {
-  f.bar([0, 0.8, 0], [0, -0.8, 0], cyl(1.25), 8, DARK);
+// A piece of a finger from one joint to the next: a plate with a ridge along
+// its back, and dark metal showing at both ends. z: which finger, w: how wide.
+function piece(f, a, b, z, w, [h0, h1], tone, tip = 0) {
+  const u = new V(b[0] - a[0], b[1] - a[1], 0);
+  const l = u.length();
+  u.normalize();
+  // away from what it holds
+  const n = new V(u.y, -u.x, 0);
+  const at = (k, h, q) => [
+    a[0] + u.x * k + n.x * h,
+    a[1] + u.y * k + n.y * h,
+    z + q,
+  ];
+  const [k0, k1] = [0.12, l - 0.12 + tip];
+  const e = tip ? 0.55 : 1;
   f.block(
     [
-      [1.3, -0.5, 1.9],
-      [1.3, -0.5, -1.9],
-      [-1.1, -0.5, 1.7],
-      [-1.1, -0.5, -1.7],
-      [1.7, -3.2, 2.0],
-      [1.7, -3.2, -2.0],
-      [0.6, -3.4, 1.8],
-      [0.6, -3.4, -1.8],
+      at(k0, -h0 * 0.42, w / 2),
+      at(k0, -h0 * 0.42, -w / 2),
+      at(k0, h0 * 0.36, w / 2),
+      at(k0, h0 * 0.36, -w / 2),
+      at(k1, -h1 * 0.4, (w / 2) * e),
+      at(k1, -h1 * 0.4, (-w / 2) * e),
+      at(k1, h1 * 0.34 * e, (w / 2) * e),
+      at(k1, h1 * 0.34 * e, (-w / 2) * e),
+      at(k0 + 0.12, h0 * 0.62, w * 0.2),
+      at(k0 + 0.12, h0 * 0.62, -w * 0.2),
+      at(k1 - 0.2, h1 * 0.6 * e, w * 0.18 * e),
+      at(k1 - 0.2, h1 * 0.6 * e, -w * 0.18 * e),
+    ],
+    tone,
+    { bevel: 0.07, lines: false },
+  );
+}
+function hand(f, c, open = false) {
+  // the joint and the cuff over it
+  f.bar([0, 1.0, 0], [0, -0.9, 0], cyl(1.0), 8, DARK);
+  f.bar(
+    [0, 0.9, 0],
+    [0, -0.35, 0],
+    [
+      [1.18, 0],
+      [1.42, 0.45],
+      [1.2, 1],
+    ],
+    8,
+    c.b,
+  );
+  // the palm
+  f.block(
+    [
+      [1.0, -0.4, 1.35],
+      [1.0, -0.4, -1.35],
+      [-0.7, -0.4, 1.15],
+      [-0.7, -0.4, -1.15],
+      [1.6, -1.5, 1.95],
+      [1.6, -1.5, -1.95],
+      [0.35, -1.5, 1.8],
+      [0.35, -1.5, -1.8],
+      [1.7, -3.3, 1.95],
+      [1.7, -3.3, -1.95],
+      [0.42, -3.35, 1.85],
+      [0.42, -3.35, -1.85],
     ],
     DARK,
-    { lines: false, bevel: 0.2 },
-  );
-  f.block(
-    [
-      [1.4, 0.3, 1.6],
-      [1.4, 0.3, -1.6],
-      [2.4, -0.6, 1.8],
-      [2.4, -0.6, -1.8],
-      [2.6, -3.0, 1.9],
-      [2.6, -3.0, -1.9],
-      [1.7, -3.5, 1.7],
-      [1.7, -3.5, -1.7],
-    ],
-    c.a,
-    { bevel: 0.18, lines: false },
-  );
-  for (let i = 0; i < 4; i++) {
-    const z = 1.5 - i * 1.0;
-    const box = (x0, x1, y0, y1) =>
-      f.block(
-        [x0, x1].flatMap((x) =>
-          [y0, y1].flatMap((y) => [z - 0.42, z + 0.42].map((q) => [x, y, q])),
-        ),
-        STEEL,
-        { bevel: 0.14, lines: false },
-      );
-    if (open) {
-      f.in(put(1.1, -3.3, z, 0, 0, -8 + i * 2), () =>
-        f.block(
-          [
-            [-0.5, 0],
-            [0.5, 0],
-            [-0.42, -2.0],
-            [0.42, -2.0],
-          ].flatMap(([x, y]) => [-0.4, 0.4].map((q) => [x, y, q])),
-          STEEL,
-          { bevel: 0.14, lines: false },
-        ),
-      );
-      f.in(put(1.3 - i * 0.06, -5.4, z, 0, 0, -34), () =>
-        f.block(
-          [
-            [-0.42, 0, -0.36],
-            [0.42, 0, -0.36],
-            [-0.42, 0, 0.36],
-            [0.42, 0, 0.36],
-            [0, -2.5, 0],
-          ],
-          c.t,
-          { bevel: 0.08, lines: false },
-        ),
-      );
-    } else {
-      box(-1.0, 1.7, -3.4, -4.4);
-      box(-1.75, -0.95, -1.7, -4.2);
-    }
-  }
-  f.block(
-    [
-      [-0.9, -0.8, 1.7],
-      [-1.9, -1.4, 1.5],
-      [-0.9, -0.8, 2.6],
-      [-1.9, -1.4, 2.5],
-      [-1.5, -3.2, 1.6],
-      [-2.2, -2.8, 1.5],
-      [-1.5, -3.2, 2.4],
-      [-2.2, -2.8, 2.3],
-    ],
-    STEEL,
     { bevel: 0.14, lines: false },
   );
+  // the plate on its back, a keel down the middle
+  f.block(
+    [
+      [1.25, -0.2, 1.2],
+      [1.25, -0.2, -1.2],
+      [2.05, -0.75, 1.0],
+      [2.05, -0.75, -1.0],
+      [1.75, -1.3, 2.05],
+      [1.75, -1.3, -2.05],
+      [2.4, -1.5, 1.35],
+      [2.4, -1.5, -1.35],
+      [1.75, -2.95, 2.1],
+      [1.75, -2.95, -2.1],
+      [2.42, -2.75, 1.5],
+      [2.42, -2.75, -1.5],
+    ],
+    c.a,
+    { bevel: 0.14, lines: false },
+  );
+  f.block(
+    [
+      [2.2, -0.7, 0.34],
+      [2.2, -0.7, -0.34],
+      [2.78, -1.5, 0.24],
+      [2.78, -1.5, -0.24],
+      [2.74, -2.6, 0.24],
+      [2.74, -2.6, -0.24],
+      [2.2, -3.2, 0.3],
+      [2.2, -3.2, -0.3],
+    ],
+    c.t,
+    { bevel: 0.06, lines: false },
+  );
+  const [x0, y0] = HELD;
+  const on = (deg, r) => [
+    x0 + r * Math.cos((deg * Math.PI) / 180),
+    y0 + r * Math.sin((deg * Math.PI) / 180),
+  ];
+  for (let i = 0; i < 4; i++) {
+    const z = 1.5 - i * 1.0;
+    const small = [0, 0.02, 0, -0.07][i];
+    const w = i === 3 ? 0.84 : 0.92;
+    const root = [1.42 + [-0.06, 0.06, 0.02, -0.14][i], -3.36 + small];
+    // a wedge over each knuckle
+    f.block(
+      [
+        [1.5, -2.95, z + 0.4],
+        [1.5, -2.95, z - 0.4],
+        [2.5, -3.0, z + 0.2],
+        [2.5, -3.0, z - 0.2],
+        [2.32, -3.75, z + 0.3],
+        [2.32, -3.75, z - 0.3],
+        [1.35, -4.08, z + 0.42],
+        [1.35, -4.08, z - 0.42],
+      ],
+      c.b,
+      { bevel: 0.07, lines: false },
+    );
+    const pin = ([x, y], r) =>
+      f.bar([x, y, z - w * 0.46], [x, y, z + w * 0.46], cyl(r), 7, DARK);
+    const joints = open
+      ? [root, [1.55 - i * 0.04, -5.3], [1.05, -6.8 + 0.1 * i]]
+      : [root, on(-98 - i * 1.5, 1.12 + small), on(-184, 1.16 + small)];
+    const end = open ? [0.2, -8.3 + 0.25 * i] : on(112, 1.02 + small);
+    pin(joints[0], 0.42);
+    pin(joints[1], 0.38);
+    pin(joints[2], 0.34);
+    piece(f, joints[0], joints[1], z, w, [0.9, 0.84], STEEL);
+    piece(f, joints[1], joints[2], z, w, [0.84, 0.78], STEEL);
+    piece(
+      f,
+      joints[2],
+      end,
+      z,
+      w * 0.94,
+      [0.76, 0.62],
+      open ? c.t : STEEL,
+      open ? 0.9 : 0,
+    );
+  }
+  // the thumb comes round from the other side and lies over the first two
+  const thumb = open
+    ? [
+        [0.4, -1.3, 2.1],
+        [-0.7, -2.7, 3.2],
+        [-1.2, -4.0, 3.5],
+        [-1.5, -5.4, 3.3],
+      ]
+    : [
+        [0.5, -1.25, 1.95],
+        [-1.05, -1.3, 2.5],
+        [-2.12, -2.3, 2.05],
+        [-2.2, -3.45, 1.15],
+      ];
+  for (let i = 0; i < 3; i++) {
+    const [p, q] = [new V(...thumb[i]), new V(...thumb[i + 1])];
+    const u = q.clone().sub(p);
+    const l = u.length();
+    u.normalize();
+    // its back looks away from the hand
+    const out = new V(-1, 0.35, 0.75);
+    out.addScaledVector(u, -out.dot(u)).normalize();
+    const side = new V().crossVectors(u, out);
+    const h = [0.98, 0.9, 0.8][i];
+    const m = new M4().makeBasis(u, out, side).setPosition(p);
+    f.bar(
+      p
+        .clone()
+        .addScaledVector(side, -h * 0.44)
+        .toArray(),
+      p
+        .clone()
+        .addScaledVector(side, h * 0.44)
+        .toArray(),
+      cyl(0.4),
+      7,
+      DARK,
+    );
+    f.in(m, () => {
+      const [k0, k1] = [0.1, l - (i === 2 ? 0 : 0.1)];
+      const e = i === 2 ? 0.72 : 0.95;
+      f.block(
+        [
+          [k0, -h * 0.42, h / 2],
+          [k0, -h * 0.42, -h / 2],
+          [k0, h * 0.36, h / 2],
+          [k0, h * 0.36, -h / 2],
+          [k1, -h * 0.4 * e, (h / 2) * e],
+          [k1, -h * 0.4 * e, (-h / 2) * e],
+          [k1, h * 0.32 * e, (h / 2) * e],
+          [k1, h * 0.32 * e, (-h / 2) * e],
+          [k0 + 0.1, h * 0.6, h * 0.2],
+          [k0 + 0.1, h * 0.6, -h * 0.2],
+          [k1 - 0.2, h * 0.56 * e, h * 0.16],
+          [k1 - 0.2, h * 0.56 * e, -h * 0.16],
+        ],
+        i === 2 && open ? c.t : STEEL,
+        { bevel: 0.07, lines: false },
+      );
+    });
+  }
 }
 const EXTRA = {
   none() {},
@@ -2278,11 +2401,21 @@ const EXTRA = {
   },
 };
 /** How much larger than it's drawn a hand is. */
-export const SIZE = [1.16, 1.16, 1.1];
+export const SIZE = [1.42, 1.42, 1.36];
+/** How far a handle may lie aslant in a fist, and how far a wrist likes to bend. */
+const SLANT = 0.32;
+const GIVE = 0.24;
+/** How far it turns its hand round the handle for the sake of the edge. */
+const KEEN = 0.45;
+const [UPPER, LOWER] = [14.5, 17.2];
 /**
  * Where its three pieces are. Either by angles, or `to`: what the fist closes
  * round, seen from the shoulder, `along`: which way that runs, and `by`: where
- * the elbow points.
+ * the elbow would like to be. It turns away from there when the wrist would
+ * have to bend too far; `turned` says how far it did, and what was before.
+ * edge: which way the knuckles should look, as long as it is that; over: 1 when
+ * the thumb is at the other end, in between it's on its way there; loose: 1 when
+ * it holds nothing, and the fist simply goes on where the arm ends.
  */
 export function reach({
   front = 6,
@@ -2292,40 +2425,106 @@ export function reach({
   to,
   along,
   by,
+  edge,
+  over = 0,
+  loose = 0,
+  turned,
 }) {
   if (!to) {
     const upper = put(0, 0, 0, -front, 0, out).multiply(put(0, 0, 0, 0, twist));
-    const lower = upper.clone().multiply(put(0, -14.5, 0, -elbow));
-    return [upper, lower, lower.clone().multiply(put(0, -17.2, 0))];
+    const lower = upper.clone().multiply(put(0, -UPPER, 0, -elbow));
+    return [upper, lower, lower.clone().multiply(put(0, -LOWER, 0))];
   }
   const goal = new V(...to);
   const z = new V(...along).normalize();
+  const held = new V(...HELD).multiply(new V(...SIZE));
+  const wish = new V(...by).normalize();
+  const keen = edge && new V(...edge);
+  const slant = SLANT + (1.5 - SLANT) * loose;
+  const place = (angle) => {
+    let way = goal.clone().normalize();
+    let fist;
+    let wrist;
+    let mid;
+    let bend;
+    for (let i = 0; i < 7; i++) {
+      // the knuckles point on from the forearm, as far as what it holds allows
+      const lean = Math.asin(Math.max(-1, Math.min(1, way.dot(z))));
+      const s = Math.max(-slant, Math.min(slant, lean));
+      const e = way.clone().addScaledVector(z, -way.dot(z)).normalize();
+      if (keen) {
+        const off = Math.atan2(
+          new V().crossVectors(e, keen).dot(z),
+          e.dot(keen),
+        );
+        const near = Math.max(0, Math.min(1, 2.6 - Math.abs(off)));
+        e.applyAxisAngle(
+          z,
+          KEEN * Math.tanh(off / KEEN) * near * keen.length(),
+        );
+      }
+      const y = e
+        .clone()
+        .multiplyScalar(-Math.cos(s))
+        .addScaledVector(z, -Math.sin(s));
+      const n = z
+        .clone()
+        .multiplyScalar(Math.cos(s))
+        .addScaledVector(e, -Math.sin(s));
+      fist = new M4().makeBasis(new V().crossVectors(y, n), y, n);
+      if (over) fist.multiply(new M4().makeRotationY(Math.PI * over));
+      wrist = goal.clone().sub(held.clone().applyMatrix4(fist));
+      const l = Math.min(wrist.length(), UPPER + LOWER - 0.1);
+      const a = (l * l + UPPER ** 2 - LOWER ** 2) / (2 * l);
+      const dir = wrist.clone().normalize();
+      wrist = dir.clone().multiplyScalar(l);
+      const side = wish.clone().applyAxisAngle(dir, angle);
+      side.addScaledVector(dir, -side.dot(dir)).normalize();
+      mid = dir
+        .multiplyScalar(a)
+        .addScaledVector(side, Math.sqrt(Math.max(0, UPPER ** 2 - a * a)));
+      way = wrist.clone().sub(mid).normalize();
+      bend = way.angleTo(y.clone().negate());
+    }
+    return { fist, wrist, mid, way, bend };
+  };
+  // how bad it is to have the elbow there
+  const cost = (angle) => {
+    const { mid, bend } = place(angle);
+    const inside =
+      Math.max(0, Math.min(1, (-1.5 - mid.x) / 5)) *
+      Math.max(0, Math.min(1, (11 - Math.abs(mid.z)) / 4));
+    return (
+      (Math.max(0, bend - GIVE) / 0.26) ** 2 +
+      (angle / 1.15) ** 2 +
+      9 * inside +
+      (turned ? 0.3 * (angle - turned.at) ** 2 : 0)
+    );
+  };
+  let best = 0;
+  let least = Infinity;
+  const row = [];
+  for (let i = -7; i <= 7; i++) {
+    const c = cost(i * 0.22);
+    row.push(c);
+    if (c < least) [best, least] = [i, c];
+  }
+  let angle = best * 0.22;
+  if (Math.abs(best) < 7) {
+    const [a, b, c] = [row[best + 6], row[best + 7], row[best + 8]];
+    angle += (0.22 * 0.5 * (a - c)) / Math.max(1e-6, a - 2 * b + c);
+  }
+  if (turned) {
+    turned.at += (angle - turned.at) * turned.k;
+    angle = turned.at;
+  }
+  const { fist, wrist, mid, way, bend } = place(angle);
+  if (turned) turned.bend = bend;
+  fist.setPosition(wrist);
   const basis = (y, near) => {
     const x = near.clone().addScaledVector(y, -near.dot(y)).normalize();
     return new M4().makeBasis(x, y, new V().crossVectors(x, y));
   };
-  // the fist first: it runs on from the forearm as far as what it holds allows
-  let way = goal.clone().normalize();
-  let fist;
-  let wrist;
-  let mid;
-  for (let i = 0; i < 6; i++) {
-    const y = way.clone().negate().addScaledVector(z, way.dot(z)).normalize();
-    fist = new M4().makeBasis(new V().crossVectors(y, z), y, z);
-    wrist = goal
-      .clone()
-      .sub(new V(...HELD).multiply(new V(...SIZE)).applyMatrix4(fist));
-    const l = Math.min(wrist.length(), 31.6);
-    const a = (l * l + 14.5 ** 2 - 17.2 ** 2) / (2 * l);
-    const dir = wrist.clone().normalize();
-    const side = new V(...by);
-    side.addScaledVector(dir, -side.dot(dir)).normalize();
-    mid = dir
-      .multiplyScalar(a)
-      .addScaledVector(side, Math.sqrt(Math.max(0, 14.5 ** 2 - a * a)));
-    way = wrist.clone().sub(mid).normalize();
-  }
-  fist.setPosition(wrist);
   // the elbow's axis stands across both bones
   const axis = new V().crossVectors(way, mid).normalize();
   const upper = basis(mid.clone().normalize().negate(), axis);
@@ -3258,5 +3457,19 @@ export function limbs(seed) {
       );
   }
   soot(parts);
+  // for a moment without anything in them its hands are open
+  for (const [side, o] of [
+    ["L", 1],
+    ["R", -1],
+  ]) {
+    const f = new Armour();
+    const coat = bare && o > 0 ? { ...c, ...BARE } : c;
+    f.in(o > 0 ? put() : flip, () =>
+      f.in(wide(...SIZE), () => hand(f, coat, true)),
+    );
+    const palm = { id: "palm" + side, m: put(), list: f.list };
+    soot([palm]);
+    parts.push(palm);
+  }
   return { seed, ...called, code, pick, coat: c, parts };
 }

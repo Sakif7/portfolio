@@ -1,6 +1,7 @@
 // The cutting yard: eight poles of fresh bamboo in a ring. The sword cuts them
 // where it really passes, at the angle it really has, and the pieces fall.
 import * as THREE from "three";
+import { between } from "./games/flair.mjs";
 import * as S from "./shaders.mjs";
 import { Shapes } from "./shapes.mjs";
 import { SUN, SUN_COLOR } from "./him.mjs";
@@ -136,6 +137,7 @@ export class Cutting {
       return p;
     });
     this.pieces = [];
+    this.due = [];
     this.last = [new V(), new V()];
     this.held = false;
     this.first = true;
@@ -240,9 +242,14 @@ export class Cutting {
     this.pieces = [];
   }
 
-  /** @param blade  from guard to tip in the world while the edge cuts, or null */
-  update(dt, blade) {
+  /**
+   * @param blade  from guard to tip in the world while the edge cuts, or null
+   * @param later  what is cut stays as it is until the sword is home: drop()
+   */
+  update(dt, blade, later = false) {
     if (!this.group.visible) return;
+    this.later = later;
+    if (!later && this.due.length) this.drop();
     const { eve } = this.light;
     if (eve !== this.eve) {
       // without the sun the poles throw no shadow
@@ -262,17 +269,15 @@ export class Cutting {
 
   // did the edge go through a pole on its way from the last frame to this one?
   pass([a0, b0], [a1, b1]) {
+    const way = [];
+    for (let i = 0; i <= 8; i++) way.push(between(a0, b0, a1, b1, i / 8));
     for (const p of this.poles) {
       if (p.hit || p.top < 0.3) continue;
       let near = Infinity;
       let y = 0;
-      for (let s = 0; s <= 6; s++)
+      for (const [a, b] of way)
         for (let k = 0; k <= 10; k++) {
-          const u = s / 6;
-          const w = k / 10;
-          const q = new V()
-            .lerpVectors(a0, b0, w)
-            .lerp(new V().lerpVectors(a1, b1, w), u);
+          const q = new V().lerpVectors(a, b, k / 10);
           const d = Math.hypot(q.x - p.at.x, q.z - p.at.z);
           if (d < near) {
             near = d;
@@ -288,7 +293,23 @@ export class Cutting {
       // never flatter or steeper than a cut that looks like one
       n.y = Math.max(n.y, 0.5);
       n.normalize();
-      this.cut(p, Math.min(h, p.top - 0.1), n, moved);
+      p.hit = true;
+      const cut = { p, h: Math.min(h, p.top - 0.1), n, moved, along };
+      if (this.later) this.due.push(cut);
+      else this.cut(p, cut.h, n, moved);
+    }
+  }
+
+  /** The sword is home: now everything falls, from the top down. */
+  drop() {
+    const list = this.due.sort((a, b) => b.h - a.h);
+    this.due = [];
+    for (const { p, h, n, moved, along } of list) {
+      if (h > p.top - 0.06) continue;
+      const at = new V(p.at.x, p.at.y + FOOT + h, p.at.z);
+      const way = along.clone().addScaledVector(n, -along.dot(n)).normalize();
+      this.cut(p, h, n, moved);
+      this.tell("gleam", { at, way });
     }
   }
 

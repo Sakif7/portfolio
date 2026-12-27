@@ -1,7 +1,8 @@
 // Cutting a row: bamboo stands side by side in a rack, with a key on every
 // stalk along one slanting line. All of them pressed in order and in time, and
-// one long cut goes through the lot. Three rows, each longer and quicker, and
-// then a man of straw.
+// his sword is out, through the lot, and on its way home. Nothing happens until
+// it is: then everything falls. Three rows, each longer and quicker, and then a
+// man of straw.
 //
 // Everything is laid out in the axes he stands in: x to his left, y up, z
 // ahead of him. The camera looks at him over the row.
@@ -10,6 +11,7 @@ import { lay, pole } from "../cutting.mjs";
 import { heading } from "../places.mjs";
 import { Shapes } from "../shapes.mjs";
 import { Tumble } from "../tumble.mjs";
+import { between } from "./flair.mjs";
 import { slice, solid, straw } from "./straw.mjs";
 
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE;
@@ -21,28 +23,65 @@ const soft = (x) => {
 
 const FACE = 215; // which way he looks, degrees from north
 const BACK = 0.95; // he starts this far behind the middle of the yard
-const AWAY = 1.24; // and the row is this far ahead of him
+const AWAY = 1.26; // and the row is this far ahead of him
+const ASIDE = 0.15; // he stands a little to the left of its middle
+const PAST = 0.46; // and passes the straw man this far to the side
 const GAP = 0.125;
 const TALL = 1.74;
 const WOOD = [0.082, 0.05, 0.03];
 const ROPE = [0.17, 0.115, 0.055];
-// what each round asks for. side 1: down to his left, -1: down to his right
+// one long cut after the other, every one with its own keys. line: its way
+// through the row from the first key to the last, x to his left
+const UP = { move: "iai_1", line: [0.44, 0.79, -0.44, 0.955] };
+const DOWN = { move: "iai_2", line: [-0.44, 1.16, 0.44, 0.745] };
+const PASS = { move: "iai_dash", line: [-0.4, 1.58, 0.4, 0.82] };
+// what each round asks for
 const ROUNDS = [
-  { name: "Three stalks", many: 3, keys: "wasd", sec: 2.3, side: 1 },
-  { name: "Five stalks", many: 5, keys: "wasd", sec: 2.7, side: -1 },
-  { name: "Seven stalks", many: 7, keys: "wasdqe", sec: 3.3, side: 1 },
   {
-    name: "The straw man",
-    keys: "wasdqe",
+    name: "Three stalks",
+    many: 3,
+    keys: "wasd",
+    cuts: [{ ...UP, sec: 2.3 }],
+  },
+  {
+    name: "Five stalks",
+    many: 5,
+    keys: "wasd",
     cuts: [
-      { many: 3, sec: 1.6, line: [-0.34, 1.6, 0.36, 0.98] },
-      { many: 3, sec: 1.5, line: [0.34, 1.52, -0.36, 0.9] },
-      { many: 4, sec: 1.8, line: [-0.4, 0.99, 0.4, 0.9] },
+      { ...UP, sec: 2.7 },
+      { ...DOWN, sec: 2.2 },
     ],
   },
+  {
+    name: "Seven stalks",
+    many: 7,
+    keys: "wasdqe",
+    cuts: [
+      { ...UP, sec: 3.3 },
+      { ...DOWN, sec: 2.7 },
+    ],
+  },
+  {
+    name: "The straw man",
+    doll: true,
+    many: 7,
+    keys: "wasdqe",
+    cuts: [{ ...PASS, sec: 3 }],
+  },
 ];
-/** How high his long cut goes through the row, x to his left. */
-const line = (x, side) => 1.09 - 0.96 * x * side;
+/** How high a cut is meant to go through the row at x. */
+const height = ({ line: [x0, y0, x1, y1] }, x) =>
+  y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+/** He holds still at the end of a cut while the next keys are pressed. */
+const STILL = 0.31;
+/** Where the lens is for the straw man. */
+const DOLL = { side: -0.98, far: 2.95, fov: 45 };
+/** Where the straw man comes apart: a point, the way up from there, a push. */
+const SLICES = [
+  [new V(0, 1.42, 0), new V(-0.62, 0.78, 0.05), new V(-0.8, 0.3, 0.25)],
+  [new V(0.02, 1.14, 0), new V(0.72, 0.69, 0.05), new V(0.85, 0, 0.2)],
+  [new V(0, 0.86, 0), new V(-0.2, 0.98, 0.08), new V(-0.6, 0.1, 0.35)],
+];
 const MISS = 1; // seconds that a slip costs
 const HURRY = 0.88; // after a round without a slip there is this much less time
 
@@ -77,9 +116,8 @@ export default class Row {
     this.total = 0;
     this.slips = 0;
     this.level = 0;
+    this.k.walker.loose();
     this.set(0);
-    this.k.walker.show(true);
-    this.k.walker.begin("sword_ready", 0);
   }
 
   stop() {
@@ -89,6 +127,7 @@ export default class Row {
     this.k.cutting.material.uniforms.gain.value = 1;
     this.k.light.more(0);
     this.k.cutting.hide(false);
+    this.k.walker.show(false);
     if (this.k.walker.act) this.k.walker.begin(null, 0);
   }
 
@@ -144,18 +183,24 @@ export default class Row {
 
   /** Round n, fresh. */
   set(n) {
-    const { mover, light, follow } = this.k;
+    const { mover, light, follow, walker } = this.k;
     this.wipe();
     this.waiting = false;
     this.n = n;
     this.cutNo = 0;
-    this.goal = this.done = this.stuck = 0;
+    this.held = null;
+    this.falls = null;
     const r = ROUNDS[n];
-    mover.place(this.home.x, this.home.z, this.yaw);
+    const at = this.home
+      .clone()
+      .addScaledVector(this.left, r.doll ? -PAST : ASIDE);
+    mover.place(at.x, at.z, this.yaw);
     mover.aim = null;
+    walker.show(false);
+    walker.begin("ready_to_draw", 0);
     light.first = true;
     follow.snap(mover);
-    if (r.cuts) this.setDoll();
+    if (r.doll) this.setDoll();
     else this.setRow(r.many);
     this.phase = "ready";
     this.t = -1.35;
@@ -192,7 +237,7 @@ export default class Row {
         h += 0.26 + ((i * 0.61 + h) % 0.05)
       )
         nodes.push(h);
-      const q = { x, tall, nodes, top: tall, own: i * 1.9 };
+      const q = { x, tall, nodes, own: i * 1.9, cuts: [] };
       q.mesh = this.stalk(q, 0, tall);
       q.shadow = this.shadow(x, tall, 0.17);
       this.stalks.push(q);
@@ -254,8 +299,7 @@ export default class Row {
   }
 
   get cut() {
-    const r = this.round;
-    return r.cuts ? r.cuts[this.cutNo] : r;
+    return this.round.cuts[this.cutNo];
   }
 
   /** Seconds for the keys at hand. */
@@ -265,20 +309,18 @@ export default class Row {
 
   /** Where key i hangs, in the garden's axes. */
   spot(i) {
-    const { cut } = this;
-    if (cut.line) {
-      const [x0, y0, x1, y1] = cut.line;
-      const u = cut.many > 1 ? i / (cut.many - 1) : 0;
-      return this.at(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 0.2);
-    }
-    const x = (i - (cut.many - 1) / 2) * GAP * cut.side;
-    return this.at(x, line(x, cut.side), 0.06);
+    const { cut, round } = this;
+    const [x0, , x1] = cut.line;
+    const k = i / (round.many - 1) - 0.5;
+    const wide = round.doll ? x1 - x0 : (round.many - 1) * GAP;
+    const x = k * (round.doll ? wide : wide * Math.sign(x1 - x0));
+    return this.at(x, height(cut, x), round.doll ? 0.2 : 0.06);
   }
 
   ask() {
-    const { cut, round } = this;
+    const { round } = this;
     const keys = [];
-    while (keys.length < cut.many) {
+    while (keys.length < round.many) {
       const k = round.keys[Math.floor(Math.random() * round.keys.length)];
       // never three of a kind in a row
       if (k !== keys.at(-1) || k !== keys.at(-2)) keys.push(k);
@@ -288,7 +330,7 @@ export default class Row {
     this.phase = "keys";
     this.t = 0;
     this.k.sound.tick();
-    this.tell({ phase: "keys", keys, at: 0, wide: !!cut.line });
+    this.tell({ phase: "keys", keys, at: 0, set: this.cutNo });
   }
 
   /** @returns true when the key meant something here */
@@ -300,7 +342,6 @@ export default class Row {
         this.total = 0;
         this.slips = 0;
         this.set(0);
-        this.k.walker.begin("sword_ready", 0);
       });
       return true;
     }
@@ -314,7 +355,7 @@ export default class Row {
     this.k.sound.key(this.i + this.cutNo * 3);
     this.i++;
     this.tell({ phase: "key", at: this.i });
-    if (this.i === this.keys.length) this.strike(this.keys.length);
+    if (this.i === this.keys.length) this.strike();
     return true;
   }
 
@@ -322,121 +363,184 @@ export default class Row {
     const { sound, face, walker } = this.k;
     this.total += this.t + MISS;
     this.slips++;
-    this.missed = this.i;
     this.phase = "miss";
     this.t = 0;
     sound.slip();
     face.show("surprised", 1);
     this.tell({ phase: "miss", at: this.i, why });
-    // what he had goes through; there the blade stops
-    if (this.stalks.length && this.i > 0) this.strike(this.i, true);
-    else if (!this.doll) walker.begin("sword_ready", 0.35);
+    // what he has cut by now falls all the same
+    this.held = null;
+    if (this.cutNo) this.falls = walker.act;
   }
 
-  strike(many, short = false) {
-    const { walker, mover, face } = this.k;
-    if (!short) {
-      this.total += this.t;
-      this.phase = "cut";
-      this.t = 0;
-      this.tell({ phase: "cut" });
-    }
-    this.goal = many;
-    this.done = 0;
-    if (this.doll) {
-      walker.begin(["cut_1", "cut_2", "cut_3"][this.cutNo], 0.1);
-      mover.aim = { x: this.foot.x, z: this.foot.z, after: null };
-    } else walker.begin(this.cut.side > 0 ? "strike_1" : "strike_2", 0.08);
-    walker.tell("swing");
+  strike() {
+    const { walker, face } = this.k;
+    const { move } = this.cut;
+    this.total += this.t;
+    this.phase = "cut";
+    this.t = 0;
+    this.held = null;
+    this.was = null;
+    this.tell({ phase: "cut" });
+    if (move === "iai_dash") {
+      walker.begin(move, 0.12, 0.36);
+      walker.act.k = 0.43;
+    } else walker.begin(move, this.cutNo ? 0.035 : 0.07, this.cutNo ? 0 : 0.05);
     face.show("angry", 0.9);
   }
 
   // ---- the blade goes through
 
-  // one stalk after the other, as the blade reaches it
+  /** Where the edge is just now, in the axes of the row. */
+  blade() {
+    const [a, b] = [new V(), new V()];
+    this.k.walker.blade(a, b);
+    const m = this.frame.clone().invert();
+    return [a.applyMatrix4(m), b.applyMatrix4(m)];
+  }
+
+  // which stalks it has gone through since the last time, and how
   pass() {
     const { walker } = this.k;
-    const a = walker.act;
-    if (this.done >= this.goal || !a) return;
-    if (this.doll) {
-      if (a.t >= (this.cutNo === 2 ? 0.445 : 0.4)) this.halve();
-      return;
-    }
-    const { side } = this.cut;
-    const n = this.stalks.length;
-    while (
-      this.done < this.goal &&
-      a.t >= 0.413 + ((this.done - (n - 1) / 2) * GAP * 0.052) / 0.69
-    ) {
-      const i = side > 0 ? this.done : n - 1 - this.done;
-      const q = this.stalks[i];
-      const y = line(q.x, side);
-      const tilt = new V(0.96 * side, 1, 0.1).normalize();
-      this.group.remove(q.mesh);
-      q.mesh.geometry.dispose();
-      q.mesh = this.stalk(q, 0, y, null, tilt);
-      lay(q.shadow, this.at(q.x, 0), y, this.k.ground, 0.17);
-      const top = this.stalk(q, y, q.tall, tilt, null);
-      // the piece turns round its middle, not its foot
-      const half = (q.tall - y) / 2;
-      top.geometry.translate(0, -half, 0);
-      const mid = this.at(q.x, y + half);
-      top.position.copy(mid);
-      const slide = new V(side * 1.15, -0.8, 0.5).applyQuaternion(this.turn);
-      this.fall(
-        top,
-        [0.036, half, 0.036],
-        mid,
-        slide,
-        new V(0.5, 0, -side * (0.9 + 0.35 * i)).applyQuaternion(this.turn),
-      );
-      this.k.sound.chop(0, 1 + this.done * 0.06);
-      this.done++;
-      this.k.shake(this.done === n ? 0.75 : 0.25);
+    const now = this.blade();
+    const { was } = this;
+    this.was = now;
+    if (!was || !walker.biting) return;
+    const steps = Array.from({ length: 13 }, (_, i) =>
+      between(...was, ...now, i / 12),
+    );
+    for (const q of this.stalks) {
+      if (q.cuts.length > this.cutNo) continue;
+      let side = 0;
+      for (const [a, b] of steps) {
+        const k = (q.x - a.x) / (b.x - a.x);
+        if (!(k > 0 && k < 1.12)) {
+          side = 0;
+          continue;
+        }
+        const z = a.z + (b.z - a.z) * k;
+        if (side && Math.sign(z) !== side) {
+          const along = b.clone().sub(a);
+          const n = along.clone().cross(now[1].clone().sub(was[1])).normalize();
+          this.mark(q, a.y + (b.y - a.y) * k, n);
+          break;
+        }
+        side = Math.sign(z);
+      }
     }
   }
 
-  halve() {
-    const c = this.cutNo;
-    const [at, n, push] = [
-      [new V(0.02, 1.2, 0), new V(0.86, 0.5, 0.05), new V(0.95, -0.2, 0.2)],
-      [new V(0, 1.1, 0), new V(-0.8, 0.6, 0.05), new V(-0.95, -0.1, 0.2)],
-      [new V(0, 0.88, 0), new V(0.12, 0.99, 0.08), new V(0.8, 0.25, 0.4)],
-    ][c];
-    const [front, rest] = slice(this.doll.parts, at, n.normalize());
+  mark(q, y, n) {
+    if (n.y < 0) n.negate();
+    n.y = Math.max(n.y, 0.55);
+    q.cuts.push({ y: clamp(y, 0.78, q.tall - 0.12), n: n.normalize() });
+  }
+
+  // the ones it only just missed have been cut as well
+  rest() {
+    const { cut } = this;
+    const [x0, y0, x1, y1] = cut.line;
+    for (const q of this.stalks)
+      if (q.cuts.length <= this.cutNo)
+        this.mark(q, height(cut, q.x), new V((y0 - y1) / (x1 - x0), 1, 0.05));
+  }
+
+  // ---- and then it is home
+
+  drop() {
+    const { sound, shake, gleam } = this.k;
+    if (this.doll) {
+      SLICES.forEach((c, i) => this.halve(c, 0.05 + i * 0.07));
+      sound.rustle();
+      shake(0.6);
+      return;
+    }
+    let heard = 0;
+    this.stalks.forEach((q, i) => {
+      if (!q.cuts.length) return;
+      const cuts = q.cuts.sort((a, b) => a.y - b.y);
+      this.group.remove(q.mesh);
+      q.mesh.geometry.dispose();
+      q.mesh = this.stalk(q, 0, cuts[0].y, null, cuts[0].n);
+      lay(q.shadow, this.at(q.x, 0), cuts[0].y, this.k.ground, 0.17);
+      cuts.forEach(({ y, n }, j) => {
+        const next = cuts[j + 1];
+        const top = next?.y ?? q.tall;
+        const half = (top - y) / 2;
+        const m = this.stalk(q, y, top, n, next?.n ?? null);
+        // the piece turns round its middle, not its foot
+        m.geometry.translate(0, -half, 0);
+        const mid = this.at(q.x, y + half);
+        m.position.copy(mid);
+        // down along the cut
+        const push = new V(0, -1, 0)
+          .addScaledVector(n, n.y)
+          .normalize()
+          .multiplyScalar(0.95 + 0.25 * j)
+          .add(new V(0, 0, 0.32));
+        const s = Math.sign(push.x) || 1;
+        this.fall(
+          m,
+          [0.036, half, 0.036],
+          mid,
+          push.applyQuaternion(this.turn),
+          new V(0.4, 0, -s * (0.7 + 0.22 * ((i * 7) % 5))).applyQuaternion(
+            this.turn,
+          ),
+          0.028 * i,
+        );
+        const way = new V(n.y, -n.x, 0).normalize().multiplyScalar(0.11);
+        gleam.flash(
+          this.at(q.x - way.x, y - way.y, 0.05),
+          this.at(q.x + way.x, y + way.y, 0.05),
+          { wide: 0.012, sec: 0.2, wait: 0.028 * i },
+        );
+        if (heard++ < 6) sound.chop(0.028 * i, 0.95 + heard * 0.05);
+      });
+    });
+    shake(0.5);
+  }
+
+  /** One slice through what is left of the straw man. */
+  halve([at, n, push], wait) {
+    const { gleam, sound } = this.k;
+    const [front, rest] = slice(this.doll.parts, at, n.clone().normalize());
     this.doll.parts = rest;
     this.shape();
-    lay(
-      this.doll.shadow,
-      this.at(0, 0),
-      [1.45, 1.15, 0.9][c],
-      this.k.ground,
-      [0.5, 0.4, 0.36][c],
+    const way = new V(n.y, -n.x, 0).normalize().multiplyScalar(0.62);
+    gleam.flash(
+      this.at(at.x - way.x, at.y - way.y, 0.3),
+      this.at(at.x + way.x, at.y + way.y, 0.3),
+      { wide: 0.03, sec: 0.3, wait: wait - 0.05 },
     );
-    const drop = ({ mesh, half, mid }, k, spin) =>
+    const drop = ({ mesh, half, mid }, k, p, spin) =>
       this.fall(
         mesh,
         half.multiplyScalar(k).toArray(),
         mid,
-        push.clone().applyQuaternion(this.turn),
+        p.clone().applyQuaternion(this.turn),
         spin.applyQuaternion(this.turn),
+        wait + 0.06,
       );
     if (front.length)
-      drop(this.lump(front), 0.72, new V(1.2, 0.4, c === 1 ? 3.2 : -3.2));
+      drop(
+        this.lump(front),
+        0.72,
+        push,
+        new V(0.8, 0.4, -Math.sign(push.x) * 2.4),
+      );
     if (this.doll.hat) {
-      push.set(-0.35, 1.5, 0.3);
-      drop(this.doll.hat, 0.9, new V(1.6, 2.5, 2.1));
+      drop(this.doll.hat, 0.9, new V(-0.35, 1.5, 0.3), new V(1.6, 2.5, 2.1));
       this.doll.hat = null;
     }
-    this.done = this.goal;
-    this.k.sound.chop(0, 0.72);
-    this.k.sound.rustle();
-    this.k.shake(0.7);
+    lay(this.doll.shadow, this.at(0, 0), at.y, this.k.ground, 0.4);
+    sound.chop(wait, 0.8);
   }
 
-  fall(mesh, half, mid, push, spin) {
+  fall(mesh, half, mid, push, spin, wait = 0) {
     this.loose.push({
       mesh,
+      wait,
       body: new Tumble(half, mid, mesh.quaternion, push, spin),
     });
   }
@@ -445,15 +549,16 @@ export default class Row {
 
   /** How fast time runs for him and all that moves. */
   time() {
-    const a = this.k.walker.act;
-    let goal = 1;
-    if (this.phase === "cut" && a) {
-      if (this.doll) {
-        if (this.cutNo === 2 && a.t > 0.4 && a.t < 0.95) goal = 0.24;
-        else if (a.t > 0.37 && a.t < 0.5) goal = 0.42;
-      } else if (a.t > 0.35 && a.t < 0.53) goal = 0.17;
-    }
-    this.pace += (goal - this.pace) * (goal < this.pace ? 0.6 : 0.07);
+    const { act, once } = this.k.walker;
+    const bite = once[act?.name]?.bite;
+    const goal =
+      this.phase === "cut" &&
+      bite &&
+      act.t > bite[0] - 0.025 &&
+      act.t < bite[1] + 0.02
+        ? 0.17
+        : 1;
+    this.pace += (goal - this.pace) * (goal < this.pace ? 0.6 : 0.09);
     return this.pace;
   }
 
@@ -461,28 +566,41 @@ export default class Row {
   update(dt, real) {
     const { walker, sound, face } = this.k;
     this.t += real;
+    const { act } = walker;
+    if (this.held && act === this.held) act.t = STILL;
     if (this.phase === "ready") {
-      if (this.t > -0.95 && walker.act?.name !== "sword_high")
-        walker.begin("sword_high", 0.5);
       if (this.t >= 0) this.ask();
     } else if (this.phase === "keys") {
       if (this.t > this.sec) this.miss("late");
     } else if (this.phase === "miss") {
-      this.pass();
-      this.stick(real);
       if (this.t > 1.9) this.again();
-    } else if (this.phase === "cut") {
-      this.pass();
-      if (this.done >= this.goal) {
-        this.after = (this.after ?? 0) + real;
-        const last = !this.round.cuts || this.cutNo === 2;
-        if (this.after > (last ? 2.1 : 0.42)) {
-          this.after = 0;
-          this.next(last);
-        }
+    } else if (this.phase === "cut" && act?.name === this.cut.move) {
+      if (!this.doll) this.pass();
+      if (act.t > walker.once[act.name].bite[1] + 0.03 && !act.told.row) {
+        act.told.row = true;
+        if (!this.doll) this.rest();
+        this.k.shake(0.3);
+        if (this.cutNo < this.round.cuts.length - 1) {
+          this.held = act;
+          this.cutNo++;
+          this.ask();
+        } else this.falls = act;
       }
     }
+    // everything stands as if nothing had happened, until the sword is home
+    const { falls } = this;
+    if (falls && (act !== falls || act.t >= walker.once[falls.name].click)) {
+      this.falls = null;
+      this.after = 0;
+      this.drop();
+      if (this.phase === "cut") this.phase = "falls";
+    }
+    if (this.phase === "falls" && (this.after += real) > 1.7) this.next();
     for (const q of this.loose) {
+      if (q.wait > 0) {
+        q.wait -= dt;
+        continue;
+      }
       q.body.step(dt, this.floor, (hard) => sound.knock(hard));
       q.mesh.position.copy(q.body.at);
       q.mesh.quaternion.copy(q.body.turn);
@@ -490,52 +608,24 @@ export default class Row {
     face.base = this.phase === "done" ? "smile" : "focused";
   }
 
-  // after a slip the blade stops where the keys did
-  stick(real) {
-    if (this.doll || !this.goal || this.done < this.goal || this.stuck < 0)
-      return;
-    const a = this.k.walker.act;
-    if (this.stuck === 0) {
-      this.held = a?.t ?? 0;
-      this.k.sound.knock(1);
-    }
-    this.stuck += real;
-    if (this.stuck > 0.55 || !a?.name.startsWith("strike")) {
-      this.stuck = -1;
-      this.k.walker.begin("sword_ready", 0.5);
-    } else a.t = this.held;
-  }
-
   again() {
     if (this.waiting) return;
     this.waiting = true;
     const { n } = this;
-    this.k.veil(() => {
-      this.set(n);
-      this.k.walker.begin("sword_ready", 0);
-    });
+    this.k.veil(() => this.set(n));
   }
 
-  next(last) {
-    if (!last) {
-      this.cutNo++;
-      this.ask();
-      return;
-    }
+  next() {
     if (this.n < ROUNDS.length - 1) {
       const n = this.n + 1;
       this.phase = "wait";
       this.k.face.show("smirk", 1.2);
-      this.k.veil(() => {
-        this.set(n);
-        this.k.walker.begin("sword_ready", 0);
-      });
+      this.k.veil(() => this.set(n));
       return;
     }
     this.phase = "done";
     this.t = 0;
     this.k.sound.found();
-    this.k.walker.begin("sword_ready", 0.9);
     this.tell({
       phase: "done",
       time: Math.round(this.total * 100) / 100,
@@ -548,24 +638,24 @@ export default class Row {
   look(real) {
     const { eye } = this;
     // over the row at him, from the side his blade comes from: the stalks fall
-    // away from him there, and he stays in the picture
-    const side = this.doll
-      ? 0.72
-      : -(0.58 + 0.036 * this.cut.many) * this.cut.side;
-    const near = this.phase === "cut" || this.phase === "done" ? 1 : 0;
+    // away from him there, and he stays in the picture. The straw man from the
+    // side he passes on, so that both are in it afterwards
+    const side = this.doll ? DOLL.side : -(0.58 + 0.036 * this.round.many);
+    const near = ["cut", "falls", "done"].includes(this.phase) ? 1 : 0;
     this.near =
       (this.near ?? 0) +
       (near - (this.near ?? 0)) * (1 - Math.exp(-real * 1.6));
-    const far = (this.doll ? 2.75 : 2.62) - 0.22 * soft(this.near);
-    eye.to.copy(this.at(this.doll ? 0.1 : 0, 1.13, this.doll ? -0.35 : -0.2));
-    eye.p.copy(
-      this.at(
-        Math.sin(side) * far,
-        1.3 - 0.12 * soft(this.near),
-        Math.cos(side) * far,
-      ),
+    const k = soft(this.near);
+    const far = this.doll ? DOLL.far : 2.62 - 0.22 * k;
+    eye.to.copy(
+      this.doll
+        ? this.at(-0.16, 1.02, -0.28 + 0.36 * k)
+        : this.at(0, 1.13, -0.2),
     );
-    eye.fov = 38;
+    eye.p.copy(
+      this.at(Math.sin(side) * far, 1.3 - 0.12 * k, Math.cos(side) * far),
+    );
+    eye.fov = this.doll ? DOLL.fov : 38;
     return eye;
   }
 

@@ -6,8 +6,9 @@
 // They stand on a line from south to north, he on its southern end; the lens
 // looks at them from the east, into the setting sun.
 import * as THREE from "three";
-import { Arc, Glint } from "./flair.mjs";
-import { DROP, Foe, KNEEL, REEL, STRIKES } from "./foe.mjs";
+import { Glint, Slash, steel } from "./flair.mjs";
+import { DROP, KNEEL, LAST, REEL, STRIKES } from "./blows.mjs";
+import { Foe } from "./foe.mjs";
 import { ease } from "./keys.mjs";
 import { Kits } from "./kits.mjs";
 import { Sparks } from "./sparks.mjs";
@@ -23,15 +24,15 @@ export const once = {
   parry_left: { free: 0.52, fade: 0.05 },
   parry_right: { free: 0.52, fade: 0.05 },
   hurt: { free: 0.9, fade: 0.05, back: true },
-  slip: { free: 0.52, fade: 0.05, back: true },
-  duck: { free: 0.6, fade: 0.04 },
-  flash: { free: 1.88, fade: 0.04 },
-  flick: { free: 1.45, fade: 0.14 },
+  slip: { free: 0.52, fade: 0.04, back: true, rate: 1.2 },
+  duck: { free: 0.6, fade: 0.04, rate: 1.12 },
 };
 
 /** The machines that were always there. */
 const HOUSE = [812, 47, 3301];
 const HOME = 1.35; // how far from the middle he likes to stand
+const DASH = 4.7; // how far his dash takes him
+const BACK = 0.85; // and a step back
 const LIVES = 3;
 const RED = [1, 0.12, 0.05];
 
@@ -44,8 +45,7 @@ export default class Duel {
     const { scene } = tools.world;
     this.sparks = new Sparks(scene, 0, 260, true);
     this.glint = new Glint(scene);
-    this.his = new Arc(scene, { tone: [1.1, 0.42, 0.3], keep: 0.13 });
-    this.its = new Arc(scene, { tone: [1, 0.86, 0.7], keep: 0.17 });
+    this.its = new Slash(scene, { keep: 0.22 });
     this.eye = { p: new V(6.4, 1.1, 0), to: new V(-1.5, 1.2, 0), fov: 31 };
     this.v = [new V(), new V(), new V(), new V()];
     this.wins = tools.duels.length;
@@ -78,7 +78,7 @@ export default class Duel {
     this.slow = { k: 1, left: 0 };
     this.level = this.k.duels.length;
     this.lives = LIVES;
-    this.parts = this.armour = Math.min(9, 6 + Math.floor(this.level / 2));
+    this.parts = this.armour = Math.min(15, 10 + this.level);
     this.need = Math.min(7, 3 + Math.floor(this.level / 2));
     this.balance = 0;
     this.held = false;
@@ -90,6 +90,7 @@ export default class Duel {
     this.goal = null;
     this.foe?.dispose();
     const { kit } = this.order;
+    this.its.paint(steel(kit.glows));
     this.foe = new Foe(this.site, kit, {
       size: 0.96 + 0.03 * Math.min(6, this.level),
       tell: (what, d) => this.noise(what, d),
@@ -128,9 +129,8 @@ export default class Duel {
     this.script = null;
     this.foe?.dispose();
     this.foe = null;
-    for (const x of [this.his, this.its]) x.list = [];
+    this.its.clear();
     this.glint.mesh.visible = false;
-    this.his.mesh.visible = this.its.mesh.visible = false;
     ground.posts.splice(ground.posts.indexOf(this.post), 1);
     walker.fit = null;
     mover.aim = null;
@@ -144,7 +144,7 @@ export default class Duel {
   dispose() {
     this.foe?.dispose();
     this.kits.dispose();
-    for (const x of [this.sparks, this.glint, this.his, this.its]) x.dispose();
+    for (const x of [this.sparks, this.glint, this.its]) x.dispose();
   }
 
   tell(news) {
@@ -195,6 +195,7 @@ export default class Duel {
     this.held = on;
     if (!on) {
       this.freed = this.clock;
+      this.k.walker.loose();
       return;
     }
     if (this.phase === "fight") this.stopIt();
@@ -329,7 +330,7 @@ export default class Duel {
       if (!early) early = yield* quiet(rnd(1.5, 0.6));
     }
     // now
-    const wind = Math.max(0.2, 0.3 - 0.02 * this.level);
+    const wind = Math.max(0.27, 0.37 - 0.02 * this.level);
     const S = STRIKES.crown;
     const total = wind + DROP;
     foe.go(S.top, wind);
@@ -360,10 +361,10 @@ export default class Duel {
       // he is quicker
       foe.stride(foe.z, 0.01);
       const far = mover.p.z - foe.z;
-      this.lash(clamp((far - 1.05) / 3.5, 0.25, 1));
+      this.lash(clamp(far - 1.15, 0.9, 4));
       this.drum(2, -11);
-      this.slowly(0.32, 0.5);
-      yield* this.wait(0.24);
+      this.slowly(0.32, 0.4);
+      yield* this.wait(0.16);
       this.land(2);
       foe.play([[0.2, STRIKES.right.back]], true);
       foe.stride(foe.z - 0.7, 0.5);
@@ -372,10 +373,6 @@ export default class Duel {
       yield* this.wait(0.3);
       yield* this.away_();
     } else {
-      foe.play([
-        [0.12, S.after],
-        [0.4, S.after],
-      ]);
       this.struck();
       walker.show(true);
       yield* this.wait(0.55);
@@ -388,11 +385,12 @@ export default class Duel {
     this.goal = HOME;
   }
 
-  /** He gets himself out of reach again. */
+  /** He gets himself out of reach again, back to where he likes to stand. */
   *away_() {
-    const { walker, sound } = this.k;
-    walker.begin("slip", 0.1);
-    sound.play("cloth", { loud: -26 });
+    const { walker, mover, sound } = this.k;
+    walker.begin("slip", 0.08);
+    walker.act.k = clamp((HOME - mover.p.z) / BACK, 1, 2.9);
+    sound.play("cloth", { loud: -24 });
     yield* this.wait(0.55);
   }
 
@@ -437,7 +435,7 @@ export default class Duel {
     const S = STRIKES[kind];
     const red = !!S.dodge;
     const quick = 1 - Math.min(0.34, level * 0.045);
-    const wind = (first ? 0.62 : 0.44) * quick;
+    const wind = (first ? 0.67 : 0.49) * quick;
     const hold = (first ? rnd(0.42, 0.14) : rnd(0.24, 0.04)) * quick;
     const lead = Math.min(wind + hold, (red ? 0.52 : 0.4) * quick + 0.06);
     const total = wind + hold + DROP;
@@ -448,8 +446,13 @@ export default class Duel {
     this.coming = coming;
     let shone = false;
     let fell = false;
+    let high = false;
     while (this.clock < coming.at) {
       const left = coming.at - this.clock;
+      if (!high && left <= hold + DROP) {
+        high = true;
+        foe.wait(S, hold);
+      }
       if (!shone && left <= lead) {
         shone = true;
         this.flare(red);
@@ -474,20 +477,15 @@ export default class Duel {
       yield* this.wait(0.16);
     } else if (gone > 0.02 && gone < 0.46) {
       // past him
-      foe.play([
-        [0.11, S.after],
-        [0.3, S.after],
-      ]);
-      if (kind === "crown") this.k.shake(0.35);
       if (red) this.gain(1);
-      yield* this.wait(0.34);
+      if (kind === "crown") {
+        yield* this.wait(0.06);
+        this.bite();
+      }
+      yield* this.wait(0.42);
     } else {
-      foe.play([
-        [0.11, S.after],
-        [0.36, S.after],
-      ]);
       this.struck();
-      yield* this.wait(0.62);
+      yield* this.wait(0.66);
     }
   }
 
@@ -524,6 +522,17 @@ export default class Duel {
     );
     foe.stride(foe.z - (just ? 0.4 : 0.16), 0.22);
     this.gain(just ? 2 : 1);
+  }
+
+  /** Its blade goes into the floor. */
+  bite() {
+    const [, , a, b] = this.v;
+    this.foe.body.edge(a, b);
+    b.y = 0.06;
+    this.sparks.throw(b, 30, 3.6, new V(0, 0.8, 0.5));
+    this.k.sound.play("stomp", { loud: -13, rate: 1.3 });
+    this.k.sound.play("scrap", { loud: -17, rate: 0.8 });
+    this.k.shake(0.8);
   }
 
   gain(n) {
@@ -567,11 +576,12 @@ export default class Duel {
     this.slowly(0.3, 0.32);
     this.cuts = 0;
     const until = this.clock + 2.35;
-    while (this.clock < until && this.cuts < 3 && this.armour > 0) yield;
+    while (this.clock < until && this.cuts < 5 && this.armour > 0) yield;
     this.tell({ phase: "open", cue: null });
-    while (walker.cutting && walker.act.t < 0.62) yield;
     this.phase = "between";
+    walker.loose();
     walker.want = null;
+    while (walker.cutting && walker.busy) yield;
     mover.aim = null;
     foe.power.weak = false;
     if (this.armour <= 0) return;
@@ -585,10 +595,10 @@ export default class Duel {
   /** His edge has met it. n: how much that was worth. */
   land(n = 1) {
     const { foe } = this;
-    const { sound, shake, walker } = this.k;
+    const { sound, shake } = this.k;
     this.cuts = (this.cuts ?? 0) + 1;
     this.armour = Math.max(0, this.armour - n);
-    const side = walker.act?.name === "cut_2" ? -1 : 1;
+    const side = this.cuts % 2 ? 1 : -1;
     const at = this.v[0].set(0.05 * side, 1.35, foe.z + foe.pose.z + 0.3);
     const way = new V(0.25 * side, 0.25, -1);
     this.sparks.throw(at, 34, 4.6, new V(0.3 * side, 0.6, 0.4));
@@ -597,12 +607,13 @@ export default class Duel {
       sec: 0.2,
       tone: [1, 0.55, 0.25],
     });
-    for (let i = 0; i < n; i++) foe.shed(way);
+    // every other blow takes a plate of it along
+    if (n > 1 || this.armour % 2 === 0) foe.shed(way);
     foe.knock(n > 1 ? 1.2 : 0.8, side);
     sound.play("slash", { loud: -11, air: 0.8 });
     sound.play("clash", { loud: -19, rate: 0.8, air: 0.8 });
     shake(0.7);
-    this.slowly(0.07, 0.07);
+    this.slowly(0.06, 0.05);
     this.tell({ phase: this.phase, armour: this.armour });
   }
 
@@ -614,7 +625,7 @@ export default class Duel {
     foe.power.weak = true;
     foe.go(REEL, 0.3);
     foe.stride(foe.z - 0.5, 0.6);
-    yield* this.wait(0.55);
+    yield* this.away_();
     // both of them apart again
     yield* this.black(() => {
       foe.pose = { ...foe.guard, ...KNEEL };
@@ -631,9 +642,9 @@ export default class Duel {
     sound.suspense(true);
     this.drum(1, -14);
     yield* this.wait(0.35);
-    walker.begin("sheathe", 0.3);
-    yield* this.wait(2.35);
-    walker.begin("ready_to_draw", 0.7);
+    walker.begin("sheathe", 0.25);
+    yield* this.wait(1.15);
+    walker.begin("ready_to_draw", 0.5);
     this.held = false;
     this.tell({ phase: "last", cue: "hold" });
     let t = 0;
@@ -682,37 +693,33 @@ export default class Duel {
     foe.stride(mover.p.z - 2.1, DROP);
     this.whoosh();
     yield* this.wait(DROP);
-    foe.play([
-      [0.12, STRIKES.crown.after],
-      [0.4, STRIKES.crown.after],
-    ]);
     this.struck();
     yield* this.wait(0.9);
     return false;
   }
 
-  /** Out of the scabbard, k times as far as he can. */
-  lash(k) {
+  /** Out of the scabbard and past it, so many metres far. */
+  lash(far) {
     const { walker, sound, face } = this.k;
-    walker.show(true);
-    walker.begin("flash", 0.03, 0.06);
-    walker.act.k = k;
+    const { hold } = walker.once.iai_dash;
+    walker.show(false);
+    walker.loose();
+    walker.begin("iai_dash", 0.03, hold);
+    walker.act.k = far / DASH;
     face.show("angry", 0.8);
-    sound.play("draw", { loud: -13, rate: 1.25, air: 1 });
-    sound.play("swing", { loud: -14, rate: 0.8, at: 0.05, air: 0.8 });
     sound.play("cloth", { loud: -20 });
   }
 
   *win() {
     const { foe } = this;
-    const { mover, walker, sound, shake } = this.k;
+    const { walker, sound, shake } = this.k;
     this.phase = "done";
     // through it: he on the side of the lens, his blade through its waist
-    const from = mover.p.clone();
-    foe.stride(foe.z + 0.55, 0.5);
-    foe.drop(STRIKES.crown);
+    foe.body.pace = 0.15;
+    foe.stride(foe.z + 0.32, 0.2);
+    foe.drop({ ...STRIKES.crown, hit: LAST, after: LAST }, 0.2);
     this.whoosh();
-    this.lash(1.04);
+    this.lash(4.1);
     this.aside = { t: 0, x: 0.62 };
     this.slowly(0.3, 0.55);
     yield* this.wait(0.2);
@@ -727,26 +734,25 @@ export default class Duel {
     sound.play("ring", { loud: -15, air: 1.6, rate: 0.8 });
     this.drum(2, -10);
     shake(1);
-    foe.play([[0.25, { ...STRIKES.crown.after, ay: -0.2, py: 1.1 }]]);
     yield* this.wait(0.4);
     foe.split(at, new V(0.1, 0.9, 0.42));
     this.view = "after";
     this.shot = 0;
     this.k.tell({ id: "duel", phase: "done", cue: null });
-    void from;
-    yield* this.wait(1.15);
-    walker.begin("flick", 0.22);
-    yield* this.wait(0.58);
-    sound.play("swing", { loud: -19, rate: 1.3 });
-    yield* this.wait(0.85);
-    walker.begin("sheathe", 0.3);
-    // when the sword clicks home, it falls
-    yield* this.wait(1.97);
+    // it stands there as if nothing had happened. When the sword clicks home,
+    // it falls
+    const { act } = walker;
+    while (walker.act === act && act.t < walker.once.iai_dash.click) yield;
+    this.k.gleam.flash(
+      new V(at.x - 0.75, at.y + 0.05, at.z + 0.3),
+      new V(at.x + 0.75, at.y - 0.1, at.z + 0.3),
+      { wide: 0.035, sec: 0.35 },
+    );
     this.view = "fall";
     this.shot = 0;
     sound.play("servo", { loud: -22, rate: 0.5 });
     foe.falling = true;
-    yield* this.wait(3.3);
+    yield* this.wait(2.8);
     sound.suspense(false);
     this.k.beat(this.order.seed);
     this.wins++;
@@ -794,9 +800,13 @@ export default class Duel {
     if (!this.foe) return;
     const { walker, mover, ground } = this.k;
     // blades that landed
-    if (walker.cutting && walker.act.t >= 0.4 && !walker.act.told.duel) {
-      walker.act.told.duel = true;
-      if (this.phase === "open") this.land();
+    if (walker.biting && this.phase === "open") {
+      const { act } = walker;
+      const { bite } = walker.once[act.name];
+      if (act.t > bite[0] + 0.45 * (bite[1] - bite[0]) && !act.told.duel) {
+        act.told.duel = true;
+        this.land();
+      }
     }
     // what a stopped blow does to him
     if (this.push > 0.02) {
@@ -815,15 +825,8 @@ export default class Duel {
     foe.update(dt);
     const wide = this.k.him.lamp.wide;
     wide.mid.set(0, 1.1, (mover.p.z + foe.z) / 2);
-    // arcs: only while a blade is really quick
+    // its slash: only while the blade is really quick
     const [a, b] = this.v;
-    walker.blade(a, b);
-    const act = walker.act?.name;
-    const t = walker.act?.t ?? 0;
-    const mine =
-      (walker.biting && walker.cutting) ||
-      (act === "flash" && t > 0.19 && t < 0.42);
-    this.his.update(dt, mine, a, b);
     foe.body.edge(a, b);
     const speed = this.tip ? b.distanceTo(this.tip) / Math.max(dt, 1e-3) : 0;
     (this.tip ??= new V()).copy(b);

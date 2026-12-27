@@ -228,7 +228,7 @@ export default class Arcade {
     follow.snap(mover);
     walker.show(false);
     walker.first = hall.light.first = true;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     walker.begin("arms_crossed", 0);
     walker.act.fit = this.fit;
     hall.machines.busy = this.i;

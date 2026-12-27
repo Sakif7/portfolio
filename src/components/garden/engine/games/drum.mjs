@@ -2,7 +2,7 @@
 // it is his. Red lanterns are for the middle of the skin, pale ones for its
 // edge; each glides along its cord to the hoop, and there he has to strike.
 import * as THREE from "three";
-import { aimed, Hands } from "../../hero/hands.mjs";
+import { Hands } from "../../hero/hands.mjs";
 import { heading } from "../places.mjs";
 import { live } from "../things.mjs";
 
@@ -58,10 +58,12 @@ const HOOP = 0.24;
 /** Where he stands, and how high; the drum leans back towards him. */
 const STAND = [0, 0.62, 180];
 const STICK = 0.33;
+/** How slantwise a stick can lie in his hand, in degrees. */
+const STICKS = [26, 38, 50, 62];
 /** His fists and his sticks, seen from himself, for his left (mirrored for the right). */
 const POSE = {
-  rest: { at: [0.215, 1.27, 0.27], to: [-0.3, 0.42, 0.85] },
-  up: { at: [0.255, 1.6, 0.17], to: [-0.12, 0.96, -0.12] },
+  rest: { at: [0.225, 1.25, 0.27], to: [-0.46, 0.4, 0.8] },
+  up: { at: [0.285, 1.58, 0.18], to: [-0.36, 0.92, -0.04] },
 };
 /** From where one looks, and from which bar on: page's axes, from the tower's foot. */
 const VIEWS = {
@@ -107,8 +109,8 @@ export default class Drum {
     const { walker } = tools;
     this.hands = new Hands(walker);
     this.fists = {
-      l: this.hands.round("l", 0.0135, 26),
-      r: this.hands.round("r", 0.0135, 26),
+      l: this.hands.loose("l", 0.0135, STICKS),
+      r: this.hands.loose("r", 0.0135, STICKS),
     };
     this.fit = { body: (dt) => this.sway(dt), hands: (dt) => this.lead(dt) };
     this.eye = { p: new V(), to: new V(), fov: 45 };
@@ -178,7 +180,7 @@ export default class Drum {
     this.facing = new Q().setFromAxisAngle(UP, mover.yaw);
     walker.begin("drum", 0);
     walker.act.fit = this.fit;
-    this.hands.swing = { l: null, r: null };
+    this.hands.fresh();
     for (const m of this.sticks) m.visible = true;
     this.begin();
   }
@@ -446,6 +448,18 @@ export default class Drum {
       .addScaledVector(this.down, 0.02 + side);
   }
 
+  // he takes a stick the way that is good for all of a stroke
+  take(s, at, way) {
+    const o = s === "l" ? 1 : -1;
+    const mirror = ([x, y, z]) => new V(x * o, y, z);
+    this.hands.settle(s, this.fists[s], [
+      [mirror(POSE.rest.at), mirror(POSE.rest.to).normalize()],
+      [mirror(POSE.up.at), mirror(POSE.up.to).normalize()],
+      [at.clone(), way.clone()],
+      [at.clone(), way.clone()],
+    ]);
+  }
+
   lead(dt) {
     const { hands, k, clock: t } = this;
     for (const [i, s] of ["l", "r"].entries()) {
@@ -483,16 +497,14 @@ export default class Drum {
       const way =
         a.what === "r"
           ? new V(o * 0.2, 0.12, 0.96).normalize()
-          : new V(-o * 0.34, 0.2, 0.92).normalize();
+          : new V(-o * 0.52, 0.2, 0.83).normalize();
       const hitAt = goalAt
         .addScaledVector(way, -STICK)
         .addScaledVector(this.out, 0.014);
       at.lerp(hitAt, down);
       to.lerp(way, down).normalize();
-      this.rolls ??= {};
-      this.rolls[s] ??= hands.roll(s, this.fists[s], hitAt, way);
-      const q = aimed(to, this.rolls[s]);
-      hands.hold(s, this.fists[s], at, q, dt);
+      if (!hands.bars[s]) this.take(s, hitAt, way);
+      const q = hands.bar(s, this.fists[s], at, to, dt);
       const m = this.sticks[i];
       m.matrix
         .compose(k.mover.p, this.facing, ONE)

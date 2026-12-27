@@ -254,6 +254,34 @@ export class Cloth {
       }
   }
 
+  /**
+   * His hips have whipped round by themselves: they take the cloth along.
+   * @param q     the turn, as a quaternion, from the last picture to this one
+   * @param from  where they were, to: where they are; three numbers each
+   */
+  whirl(q, from, to) {
+    if (this.fresh) return;
+    const { p, v, n, free } = this;
+    const [qx, qy, qz, qw] = q;
+    const turn = (list, i, a, b) => {
+      const x = list[i] - a[0];
+      const y = list[i + 1] - a[1];
+      const z = list[i + 2] - a[2];
+      const tx = 2 * (qy * z - qz * y);
+      const ty = 2 * (qz * x - qx * z);
+      const tz = 2 * (qx * y - qy * x);
+      list[i] = x + qw * tx + qy * tz - qz * ty + b[0];
+      list[i + 1] = y + qw * ty + qz * tx - qx * tz + b[1];
+      list[i + 2] = z + qw * tz + qx * ty - qy * tx + b[2];
+    };
+    const none = [0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      if (!free[i]) continue;
+      turn(p, i * 3, from, to);
+      turn(v, i * 3, none, none);
+    }
+  }
+
   // hangs it as it is cut. thrown: lifted and spread, as if he had just swung
   // it round his shoulders; from there it falls
   reset() {

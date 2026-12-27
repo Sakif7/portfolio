@@ -174,8 +174,7 @@ export default class Goldfish {
     face.base = "focused";
     walker.begin("scoop", 0);
     walker.act.fit = this.fit;
-    this.hands.swing = { l: null, r: null };
-    this.easy = {};
+    this.hands.fresh();
     this.turnBack = new Q().setFromAxisAngle(UP, mover.yaw);
     this.bowl.visible = this.poi.visible = true;
     this.begin();
@@ -522,24 +521,16 @@ export default class Goldfish {
       [Math.sin(yaw) * 0.9 + 0.2, -0.42, Math.cos(yaw) * 0.9],
       [0.55, -0.8, 0.1],
     );
-    this.easy.r ??= hands.eased("r", from, spot, at, wish, 30);
-    this.easy.r.slerp(
-      hands.eased("r", from, spot, at, wish, 30),
-      1 - Math.exp(-dt * 6),
-    );
-    hands.reach(
-      "r",
-      spot.sub(at.clone().applyQuaternion(this.easy.r)),
-      this.easy.r,
-      dt,
-    );
+    hands.ease("r", spot, at, wish, 34, dt);
     hands.fingers("r", shape);
     this.put(this.poi, p, q);
 
     const c = BOWL;
     const palm = turned([-0.42, 0.02, 0.9], [-0.12, 0.98, 0.12]);
-    const wrist = c.clone().add(new V(0.036, -0.061, -0.08));
-    hands.reach("l", wrist, palm, dt);
+    // the middle of his palm is under it, wherever his wrist likes to be
+    const under = new V(-0.036, 0.061, 0.08);
+    under.applyQuaternion(palm.clone().invert());
+    hands.ease("l", c.clone(), under, palm, 18, dt);
     hands.wrap(
       "l",
       (v) =>

@@ -33,6 +33,8 @@ class Spring {
 const FING = ["index", "middle", "ring", "pinky", "thumb"];
 
 // ---- when he does what: one loop of 48 seconds. Weight: 1 on his right leg, -1 on his left. Gaze: degrees to his left, degrees down.
+/** How much quicker his hands are than when these were first written down. */
+const QUICK = 1.45;
 export const LOOP = 48,
   SCORE = {
     weight: [
@@ -163,14 +165,14 @@ export class Life {
     this.dress = null; // his coat, once it hangs (dress.mjs)
     const S = (x, f, z) => new Spring(x, f, z);
     this.s = {
-      w: S(1, 0.62, 0.92),
-      wc: S(1, 0.46, 0.95),
-      yaw: S(22, 1.05, 0.92),
-      pit: S(2, 1.15, 0.92),
-      cy: S(22, 0.5, 1),
-      armx: S(-0.3, 0.95, 0.45),
-      armz: S(0.05, 0.95, 0.45),
-      clear: S(0, 1.5, 1),
+      w: S(1, 0.84, 0.92),
+      wc: S(1, 0.62, 0.95),
+      yaw: S(22, 1.42, 0.92),
+      pit: S(2, 1.55, 0.92),
+      cy: S(22, 0.68, 1),
+      armx: S(-0.3, 1.28, 0.45),
+      armz: S(0.05, 1.28, 0.45),
+      clear: S(0, 2.03, 1),
     };
     this.first = true;
     this.info = {};
@@ -304,7 +306,7 @@ export class Life {
     let u = 0,
       push = 0;
     for (const a of SCORE.glasses) {
-      const x = T - a;
+      const x = (T - a) * QUICK;
       if (x > 0 && x < 3.4) {
         u = ease(x / 1.0) * (1 - ease((x - 1.65) / 1.2));
         push = ease((x - 1.0) / 0.24) * (1 - ease((x - 1.38) / 0.3));
@@ -316,7 +318,7 @@ export class Life {
       cl = 0,
       wv = [0, 0, 0, 0];
     for (const a of SCORE.arm) {
-      const x = T - a;
+      const x = (T - a) * QUICK;
       if (x > 0 && x < 6.6) {
         m = ease((x - 0.18) / 1.05) * (1 - ease((x - 4.95) / 1.15));
         op = ease(x / 0.32) * (1 - ease((x - 5.95) / 0.4));

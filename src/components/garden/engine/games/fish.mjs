@@ -48,7 +48,7 @@ const PALM = {
 const THUMB = [2, 12, 12, 0, 18];
 
 export const moves = "fish";
-export const once = { rod_cast: { free: 1.7, fade: 0.25 } };
+export const once = { rod_cast: { free: 1.7, fade: 0.2, rate: 1.2 } };
 
 export default class Fishing {
   constructor(tools) {
@@ -458,8 +458,7 @@ export default class Fishing {
       this.rod.visible = this.float.visible = this.cord.visible = false;
       this.k.walker.begin("fish_hold", 0);
       this.k.walker.act.fit = { hands: (dt) => this.lead(dt) };
-      this.hands.swing = { l: null, r: null };
-      this.easy = {};
+      this.hands.fresh();
       this.k.follow.snap(this.k.mover);
       this.phase = "caught";
       this.t = 0;
@@ -796,7 +795,7 @@ export default class Fishing {
 
   // his hands at it: a fish on his palms, anything else by its edges
   lead(dt) {
-    const { hands, easy, come, long } = this;
+    const { hands, come, long } = this;
     const { p, q } = (this.held_ = this.hold());
     const back = q.clone().invert();
     const v = new V();
@@ -821,22 +820,15 @@ export default class Fishing {
       ["l", 1],
       ["r", -1],
     ]) {
-      const from = hands.P.pos("arm_stretch" + s);
       if (!real) {
         const { at, shape } = this.edge[s];
         const spot = new V(side * 0.084, -0.045, 0).applyQuaternion(q).add(p);
-        easy[s] ??= hands.eased(
+        hands.ease(
           s,
-          from,
           spot,
           at,
           turned([side * 0.15, 0.25, 0.95], [-side, 0, 0]),
-          26,
-        );
-        hands.reach(
-          s,
-          spot.sub(at.clone().applyQuaternion(easy[s])),
-          easy[s],
+          30,
           dt,
         );
         hands.fingers(s, shape);
@@ -848,18 +840,12 @@ export default class Fishing {
         .multiplyScalar(long)
         .applyQuaternion(q)
         .add(p);
-      easy[s] ??= hands.eased(
+      hands.ease(
         s,
-        from,
         spot,
         PALM[s],
         turned([-side * 0.2, 0.06, 1], [0, 1, -0.06]),
-        28,
-      );
-      hands.reach(
-        s,
-        spot.sub(PALM[s].clone().applyQuaternion(easy[s])),
-        easy[s],
+        32,
         dt,
       );
       hands.wrap(s, far, { least: [2, 4, 2], most: [44, 56, 30] });
