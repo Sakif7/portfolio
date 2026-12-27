@@ -12,6 +12,12 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ["F", "draw the sword, put it away", ["LB", "L1"]],
   ["Click", "cut, again and again; hold it for a heavy one", ["X", "\u25a1"]],
   ["Right click", "dodge", ["B", "\u25cb"]],
+  ["R", "a blast out of his metal palm; hold it for the cannon", ["LT", "L2"]],
+  [
+    "V",
+    "his metal arm becomes a blade, and a hand again",
+    ["\u2190", "\u2190"],
+  ],
   ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
   ["G", "his mask from the festival: to the side, off, on again"],
   ["Q", "the wind shows the way", ["\u2191", "\u2191"]],

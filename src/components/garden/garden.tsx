@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import type {
+  ArmShape,
   Game,
   GameNews,
   GameState,
@@ -43,7 +44,7 @@ import { Pot } from "./screens/games/pot";
 import { Ramen } from "./screens/games/ramen";
 import { Row } from "./screens/games/row";
 import { Shoot } from "./screens/games/shoot";
-import { Hints, Line, StoneLines } from "./screens/hud";
+import { ArmLines, Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
 import { Menu } from "./screens/menu";
 import { choose, isWay, roam } from "./roam";
@@ -146,9 +147,11 @@ export function Garden({
   const [before, setBefore] = useState<number | null>(null);
   const [line, setLine] = useState<string | null>(null);
   const [hints, setHints] = useState(false);
+  const [range, setRange] = useState(false);
   const [him, setHim] = useState({ x: 0, y: 0, deg: 0 });
   const [pose, setPose] = useState<string | null>(null);
   const [face, setFace] = useState("serious");
+  const [shape, setShape] = useState<ArmShape>("hand");
   const [blur, setBlur] = useState(13);
   const [flash, setFlash] = useState(0);
   const [by, setBy] = useState<"keys" | "pad" | "ps">("keys");
@@ -164,6 +167,7 @@ export function Garden({
     evening,
     wear,
     mask,
+    arm,
     wishes,
     blades,
     pots,
@@ -174,6 +178,7 @@ export function Garden({
     if (next === "photo") {
       setPose(null);
       setFace("serious");
+      setShape(game.current?.arm() ?? "hand");
     }
     if (next === "play") setFresh(false);
     const g = game.current;
@@ -333,6 +338,13 @@ export function Garden({
         return setNear(detail);
       case "stone":
         return setStone(detail);
+      case "range":
+        return setRange(detail);
+      case "arm": {
+        const { arm: tried } = recall();
+        if (!tried.includes(detail)) remember({ arm: [...tried, detail] });
+        return;
+      }
       case "stamping":
         return setLine(null);
       case "stamped": {
@@ -669,6 +681,8 @@ export function Garden({
           <Line key={line}>{line}</Line>
         ) : hints ? (
           <Hints />
+        ) : range && where === "garden" && arm.length < 3 ? (
+          <ArmLines tried={arm} />
         ) : null
       ) : null}
 
@@ -756,16 +770,23 @@ export function Garden({
           pose={pose}
           faces={lists.faces}
           face={face}
+          arm={shape}
           wear={wear}
           mask={mask}
           blur={blur}
           onPose={(next) => {
             setPose(next);
             game.current?.pose(next);
+            setShape(game.current?.arm() ?? "hand");
           }}
           onFace={(next) => {
             setFace(next);
             game.current?.face(next);
+          }}
+          onArm={(next) => {
+            setShape(next);
+            if (next === "cannon") setPose(null);
+            game.current?.arm(next);
           }}
           onWear={(next) => game.current?.wear(next)}
           onMask={(next) => game.current?.mask(next)}

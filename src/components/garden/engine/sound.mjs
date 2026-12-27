@@ -522,6 +522,53 @@ export class Sound {
     this.play("bell", { loud: -19 - less, pan, air: 0.9 });
   }
 
+  // ---- his metal arm
+
+  /** Its plates fly into another shape: "cannon", "blade", or "hand" again. */
+  morph(to) {
+    const name = { cannon: "morph", blade: "out" }[to] ?? "unmorph";
+    this.play(name, { loud: to === "hand" ? -25 : -20, air: 0.6, free: 0.6 });
+  }
+
+  /** A shot out of his palm. */
+  palm() {
+    this.play("palm", { loud: -14, air: 1.1, free: 1.4 });
+  }
+
+  /** The cannon is being loaded. k: how full it is, 0 to 1; null: it isn't. */
+  loading(k) {
+    if (!this.ready) return;
+    this.want("load", k === null ? 0 : 0.25 + 0.75 * k, -23, 0.09);
+    if (k !== null) this.speed(this.calls.load, 0.7 + 1.25 * k, 0.08);
+  }
+
+  /** It goes off, and burns for so many seconds. k: how full it was. */
+  cannon(k, sec) {
+    if (!this.ready) return;
+    this.play("cannon", { loud: -12 + 4 * k, air: 1.5, rate: 1.12 - 0.16 * k });
+    this.want("lance", 1, -19 + 3 * k, 0.03);
+    clearTimeout(this.burning);
+    this.burning = setTimeout(
+      () => this.want("lance", 0, -19, 0.1),
+      sec * 1000,
+    );
+  }
+
+  /** What it hits. k: 1 out of the palm, far: how far off, in metres. */
+  struck(k = 1, far = 5) {
+    this.play("struck", {
+      loud: -20 + 9 * Math.log10(k) - 12 * Math.log10(1 + far / 9),
+      at: far / 340,
+      rate: 1.12 - 0.12 * Math.min(k, 2.4),
+      air: 0.9,
+    });
+  }
+
+  /** Smoke comes out of it; or there was nothing left in it. */
+  vent(empty = false) {
+    this.play(empty ? "spent" : "vent", { loud: empty ? -25 : -27, air: 0.5 });
+  }
+
   // ---- the lift
 
   /** The folding gate runs along its rail, open or shut, and catches. */

@@ -16,6 +16,9 @@ import * as P from "./street-shaders.mjs";
 
 const { Vector3: V } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+/** What a shot out of his arm looks like when it opens. */
+const CRIMSON = [1, 0.03, 0.07];
+const WHITE = [1, 0.86, 0.82];
 /** The same light it was built in: see Blender. Directions in degrees. */
 const LOOK = {
   name: "street",
@@ -230,6 +233,24 @@ export default class Street extends Site {
     this.own = false;
     /** Nobody lights the fuses just now: then one goes up now and then. */
     this.idle = true;
+  }
+
+  /**
+   * A shot out of his arm goes up here and opens over the roofs.
+   * @param at   how far the light of it goes, way: which way, k: how strong
+   */
+  salute(at, way, k) {
+    const far = 38 / Math.hypot(way.x, way.z);
+    this.works.fire({
+      kind: k > 1.2 ? "twin" : "peony",
+      x: at.x + way.x * far,
+      y: 17 + 5 * k,
+      z: at.z + way.z * far,
+      tones: k > 1.2 ? [CRIMSON, WHITE] : [CRIMSON, CRIMSON],
+      size: 0.45 + 0.4 * k,
+      rise: 0.35,
+      climb: 7,
+    });
   }
 
   // every sheet knows what the fireworks do to it; the paving mirrors

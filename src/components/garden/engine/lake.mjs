@@ -53,6 +53,7 @@ const LOOK = {
     size: [2048, 1024],
   },
   low: -0.02,
+  water: 0,
   solid: ["shore"],
   sky: L.nightF,
   defines: { FIRES: LIGHTS },
@@ -324,6 +325,12 @@ export default class Lake extends Site {
         reach: 1.5,
       },
     ].map((s) => ({ ...s, where: this.name }));
+  }
+
+  /** A shot goes into the water. k: how hard. */
+  splash(at, k) {
+    this.water.stir(at.x, at.z, 0.35 + 0.25 * k, 0, 0, 0.7, -26 * k);
+    this.spray.splash(at.x, at.z, 0.12 + 0.08 * k, 0.6 + 0.6 * k, 20 + 18 * k);
   }
 
   see(camera) {

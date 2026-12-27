@@ -4,7 +4,7 @@ import * as THREE from "three";
 const { Vector3: V } = THREE;
 
 const VERT = `uniform float wide; attribute vec3 tail; attribute vec2 side; attribute float hot; varying float vH; varying vec2 vS; void main() { vec4 a = viewMatrix * vec4(position, 1.), b = viewMatrix * vec4(tail, 1.); vec2 d = a.xy - b.xy; float l = length(d); d = l > 1e-5 ? d / l : vec2(1., 0.); vec4 v = mix(b, a, side.y); v.xy += vec2(-d.y, d.x) * side.x * (.0022 + .0011 * -v.z) * wide * smoothstep(0., .25, hot); vH = hot; vS = side; gl_Position = projectionMatrix * v; }`;
-const FRAG = `uniform float solid; varying float vH; varying vec2 vS; void main() { if (vH < .01) discard; vec3 c = mix(vec3(1., .16, .02), mix(vec3(1., .72, .30), vec3(1., .46, .07), solid), smoothstep(.2, .9, vH)); float k = vH * (.25 + .75 * vS.y); gl_FragColor = vec4(c * k * mix(9., 2.6, solid), solid * min(1., k * 1.8)); }`;
+const FRAG = `uniform float solid; uniform vec3 last, warm, hot; varying float vH; varying vec2 vS; void main() { if (vH < .01) discard; vec3 c = mix(last, mix(hot, warm, solid), smoothstep(.2, .9, vH)); c = mix(c, hot, solid * step(.93, vH)); float k = vH * (.25 + .75 * vS.y); gl_FragColor = vec4(c * k * mix(9., 2.6, solid), solid * min(1., k * 1.8)); }`;
 
 export class Sparks {
   /**
@@ -42,6 +42,9 @@ export class Sparks {
         vertexShader: VERT,
         fragmentShader: FRAG,
         uniforms: {
+          last: { value: new V(1, 0.16, 0.02) },
+          warm: { value: new V(1, 0.46, 0.07) },
+          hot: { value: solid ? new V(1, 0.46, 0.07) : new V(1, 0.72, 0.3) },
           solid: { value: solid ? 1 : 0 },
           wide: { value: solid ? 1.5 : 1 },
         },
@@ -60,6 +63,14 @@ export class Sparks {
     this.mesh.visible = false;
     scene.add(this.mesh);
     this.list = [];
+  }
+
+  /** In other colours: at their end, while they burn, and at first. */
+  paint(last, warm, hot) {
+    const { uniforms: u } = this.mesh.material;
+    u.last.value.set(...last);
+    u.warm.value.set(...warm);
+    u.hot.value.set(...hot);
   }
 
   /**

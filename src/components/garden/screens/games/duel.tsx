@@ -5,6 +5,9 @@ import css from "../../garden.module.css";
 import { Key } from "../parts";
 
 const SPACE = <Key>Space</Key>;
+const ARM = <Key pad={["LT", "L2"]}>R</Key>;
+/** What has to be in his arm for a shot out of the palm, and for the cannon. */
+const [SHOT, CANNON] = [0.28, 0.9];
 
 /** Who stands there, what is left of its armour and of him, and what to do now. */
 export function Duel({
@@ -14,7 +17,15 @@ export function Duel({
   state: DuelState;
   onKey: (key: string) => void;
 }) {
-  const { phase, cue, wins = 0, armour = 0, of = 0, lives = 0 } = state;
+  const {
+    phase,
+    cue,
+    wins = 0,
+    armour = 0,
+    of = 0,
+    lives = 0,
+    arm = 0,
+  } = state;
   const over = phase === "won" || phase === "lost";
   const film = !["fight", "open"].includes(phase);
   const count = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -49,6 +60,14 @@ export function Duel({
           ))}
         </ul>
       )}
+      {phase === "fight" || phase === "open" ? (
+        <span
+          className={css.power}
+          data-on={arm < SHOT ? undefined : arm < CANNON ? "shot" : "cannon"}
+          style={{ "--share": arm } as CSSProperties}
+          aria-hidden
+        />
+      ) : null}
       {phase === "stand" ? (
         <div className={css.lines} role="status" key={`stand-${cue}`}>
           {cue === "hold" ? (
@@ -65,8 +84,11 @@ export function Duel({
       ) : phase === "fight" && wins < 2 ? (
         <div className={`${css.lines} ${css.duelKeys}`}>
           <p data-on={cue === "stop" ? "" : undefined}>{SPACE} stop the blow</p>
-          <p data-on={cue === "dodge" ? "" : undefined}>
+          <p data-on={cue === "dodge" ? "red" : undefined}>
             <Key>S</Key> away, when it shines red
+          </p>
+          <p className={css.armKey} data-off={arm < SHOT ? "" : undefined}>
+            {ARM} {arm < CANNON ? "blast" : "hold it for the cannon"}
           </p>
         </div>
       ) : phase === "open" && cue === "cut" ? (

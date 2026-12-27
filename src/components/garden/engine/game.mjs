@@ -12,7 +12,7 @@ import { CUES, PIER, SHOTS } from "./ending.mjs";
 import { Errand } from "./errand.mjs";
 import { Lanterns, loadEvening } from "./evening.mjs";
 import { FENCE, Follow, within } from "./follow.mjs";
-import { Gleam, Slash } from "./games/flair.mjs";
+import { Gleam, HOT, Slash } from "./games/flair.mjs";
 import { Ground } from "./ground.mjs";
 import { Light, SUN, SUN_COLOR, WEAR, loadHim } from "./him.mjs";
 import { Lift } from "./lift.mjs";
@@ -25,7 +25,9 @@ import { Props } from "./props.mjs";
 import { Sound } from "./sound.mjs";
 import { DAB, DOWN, Stamping } from "./stamping.mjs";
 import { loadSite } from "./site.mjs";
+import { Targets } from "./targets.mjs";
 import { Rack, Shelf, things } from "./things.mjs";
+import { ARMS, Weapon } from "./weapon.mjs";
 import { Wishes } from "./wishes.mjs";
 import { World } from "./world.mjs";
 
@@ -68,6 +70,8 @@ const BEYOND = {
   lake: () => import("./lake.mjs"),
   street: () => import("./street.mjs"),
 };
+/** What his metal arm does that is worth telling: see `arm` in game.d.mts. */
+const ARM = ["shot", "ray", "blade"];
 /** Where the ways there begin in the garden: x, y, and which way he goes. */
 const WAYS = {
   dojo: [-8.72, 12.2, 0],
@@ -197,6 +201,7 @@ export async function startGame(canvas, o) {
 
   let mover;
   let wishes;
+  let weapon = null;
   const him = await loadHim(data.hero, rig, {
     world,
     light,
@@ -211,6 +216,7 @@ export async function startGame(canvas, o) {
       else if (what === "draw") sound.draw();
       else if (what === "sheathe") sound.sheathe();
       else if (what === "click") sound.guard();
+      else if (what === "fire" || what === "stab") weapon?.fire(d);
       if (state.where === "garden") {
         if (what === "leave") wishes?.hear("jump");
         else if (what === "swing") wishes?.hear("cut");
@@ -257,7 +263,9 @@ export async function startGame(canvas, o) {
         sound.chop();
         follow.shake = 0.35;
         soon("smirk", 1.7, 0.45);
-      } else if (what === "knock") sound.knock(d.hard);
+      } else if (what === "burst") targets.splinters(d);
+      else if (what === "fresh") sound.rustle();
+      else if (what === "knock") sound.knock(d.hard);
       else if (what === "gleam") {
         const way = d.way.multiplyScalar(0.34);
         gleam.flash(d.at.clone().sub(way), d.at.clone().add(way));
@@ -267,6 +275,62 @@ export async function startGame(canvas, o) {
     },
   );
   const film = new Picture(R, world, meta, numbers, { samples: weak ? 2 : 4 });
+
+  // his metal arm as a weapon, and what it can hit here. How he moves with it
+  // comes a little later; until then the arm is an arm
+  const shake = (k) => (follow.shake = Math.max(follow.shake, k));
+  weapon = new Weapon({
+    him,
+    mover,
+    scene: world.scene,
+    light,
+    ground,
+    camera,
+    sound,
+    u: world.u,
+    // a game may have its own: a machine to fight with
+    things: () =>
+      state.game?.targets ??
+      (state.where === "garden" ? [targets] : (here()?.targets ?? [])),
+    sea: (x, z) => {
+      const place = here();
+      const top = place ? (place.look?.water ?? -99) : -0.1;
+      return ground.height(x, z) < top ? top : null;
+    },
+    wet: (at, k) => {
+      if (state.where === "garden") targets.splash(at, k);
+      else here()?.splash?.(at, k);
+    },
+    shake,
+    tell: (what) => ARM.includes(what) && tell("arm", what),
+    lens: (view) => (follow.over = view),
+    sees: () => state.mode !== "photo" && (!state.game || !!state.game.roam),
+    // among people he only shoots into the sky
+    sky: () => {
+      const place = here();
+      return place?.salute ? (...how) => place.salute(...how) : null;
+    },
+  });
+  const targets = new Targets({
+    world,
+    light,
+    ground,
+    cutting,
+    props,
+    sound,
+    chips: weapon.chips,
+    bell: at(...meta.places.bell),
+    tell: (what, d) => what === "by" && tell("range", d),
+  });
+  const armed = read(
+    `${o.base ?? "/garden/"}moves/arm.bin`,
+    undefined,
+    o.signal,
+  )
+    .then((moves) => him.learn(moves, ARMS))
+    .then(() => sound.bring("arm"))
+    .then(() => targets.ready())
+    .catch(() => {});
 
   const late = {
     t: 0,
@@ -719,6 +783,7 @@ export async function startGame(canvas, o) {
     steers(roams, mode);
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
     if (was === "photo") {
+      weapon.hold(walker.bladed ? "blade" : "hand");
       walker.pose(null);
       face.held = null;
       cutTo(0.7);
@@ -743,6 +808,8 @@ export async function startGame(canvas, o) {
     if (errand.on || prayer.on) return false;
     const id = state.near;
     if (!id) return false;
+    // for that he needs a hand
+    if (walker.bladed) weapon.blade();
     if (id === "bell") {
       errand.start(...prayer.stand, () => prayer.start());
       return true;
@@ -922,13 +989,15 @@ export async function startGame(canvas, o) {
     follow,
     camera,
     veil,
+    /** His metal arm: see weapon.mjs. */
+    weapon,
     /** The keys and the mouse steer now, or the letters are only letters. */
     roams: (on) => {
       steers(on);
       if (on) void controls.catch();
     },
     tell: (news) => tell("game", news),
-    shake: (k) => (follow.shake = Math.max(follow.shake, k)),
+    shake,
   };
   async function fetchGame(id) {
     const { default: Game, moves, once } = await GAMES[id]();
@@ -1169,6 +1238,8 @@ export async function startGame(canvas, o) {
     him.lamp.dir.copy(place?.sun ?? SUN);
     light.first = true;
     if (place) {
+      const { glows } = place.light;
+      if (!glows.includes(weapon.glow)) glows.push(weapon.glow);
       place.light.first = true;
       light.gain.value = place.beam.gain;
       wishes.hush();
@@ -1215,7 +1286,7 @@ export async function startGame(canvas, o) {
           else if (lift.ride) under.hall.wake((i) => sound.lamps(i));
           else under.hall.bright();
         },
-        shake: (k) => (follow.shake = Math.max(follow.shake, k)),
+        shake,
         done: finish,
       }),
     stop: () => {
@@ -1341,6 +1412,7 @@ export async function startGame(canvas, o) {
       enter("garden");
       walker.pose(null);
       if (walker.out) walker.sword(false);
+      if (walker.bladed) weapon.blade();
       const [x, y] = free(...PIER.at);
       mover.place(x, -y, heading(PIER.face));
       walker.first = light.first = true;
@@ -1425,7 +1497,15 @@ export async function startGame(canvas, o) {
     }
     if (mode === "play") {
       // with the rope in his hands he lets go of it first
-      const hands = ["jump", "sword", "cut", "dodge", "cloak"].includes(name);
+      const hands = [
+        "jump",
+        "sword",
+        "cut",
+        "dodge",
+        "cloak",
+        "arm",
+        "blade",
+      ].includes(name);
       if (prayer.on && hands) return (prayer.leave(), true);
       if (errand.on && hands) return ((errand.on = false), true);
       if (name === "use") return act();
@@ -1433,6 +1513,8 @@ export async function startGame(canvas, o) {
       if (name === "sword") return (walker.sword(), true);
       if (name === "cut") return (strike(), true);
       if (name === "dodge") return (dodge(), true);
+      if (name === "arm") return (aimed(), true);
+      if (name === "blade") return (weapon.blade(), true);
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
       if (name === "mask") return masked();
@@ -1452,6 +1534,7 @@ export async function startGame(canvas, o) {
     }
     if (name === "cloak") return mode === "photo" && (wear(), true);
     if (name === "mask") return mode === "photo" && masked();
+    if (name === "arm" || name === "blade") return false;
     tell("key", name);
     return name !== "enter" && name !== "cut";
   }
@@ -1461,13 +1544,14 @@ export async function startGame(canvas, o) {
     mover.aim = null;
     sound.dodge();
   }
-  // a cut goes to the bamboo in reach, with a step
+  // a shot out of his palm, or, while the key stays down, out of the cannon
+  function aimed() {
+    if (state.trip || state.veil) return;
+    weapon.press();
+  }
+  // a cut goes to what is in reach, bamboo or straw, with a step
   function strike() {
-    const q =
-      state.where === "garden" &&
-      Math.hypot(mover.p.x - cutting.middle.x, mover.p.z - cutting.middle.z) < 5
-        ? cutting.aim(mover.p, mover.yaw)
-        : null;
+    const q = state.where === "garden" ? targets.aim(mover.p, mover.yaw) : null;
     const after = walker.cutting ? walker.act : null;
     walker.cut();
     face.show("angry", 0.8);
@@ -1484,7 +1568,7 @@ export async function startGame(canvas, o) {
       if (under.hall) under.hall.machines.by = by;
       tell("by", by);
     },
-    () => walker.loose(),
+    (name) => (name === "arm" ? weapon.loose() : walker.loose()),
   );
   const off = new AbortController();
   // a finger has no way there: where it comes down is where it is
@@ -1538,8 +1622,15 @@ export async function startGame(canvas, o) {
   size();
 
   // ---- one step
+  // the edge of his sword, and that of his arm
   const blade = [new V(), new V()];
+  const ridge = [new V(), new V()];
   const slash = new Slash(world.scene);
+  const streak = new Slash(world.scene, {
+    tone: HOT,
+    cool: [8, 0.45],
+    keep: 0.3,
+  });
   const gleam = new Gleam(world.scene);
   const ahead = new V();
   let anchor = null;
@@ -1604,10 +1695,17 @@ export async function startGame(canvas, o) {
     place?.toLamp?.(mover.p, him.lamp.dir);
     him.lamp.cast = game?.cast ?? null;
     him.follow();
-    if (walker.biting) walker.blade(blade[0], blade[1]);
-    slash.update(dt, walker.biting, blade[0], blade[1]);
-    if (state.where === "garden")
-      cutting.update(dt, walker.biting ? blade : null, walker.quiet);
+    const { sword, arm: forearm } = walker.edges;
+    if (sword) walker.blade(...blade);
+    if (forearm) weapon.edge(...ridge);
+    slash.update(dt, sword, ...blade);
+    streak.update(dt, forearm, ...ridge);
+    if (state.where === "garden") {
+      const edges = [sword ? blade : null, forearm ? ridge : null];
+      cutting.update(dt, edges, walker.quiet, mover.p);
+      targets.update(t, dt, edges, mover.p);
+    }
+    weapon.update(dt);
     gleam.update(dt);
     game?.update(dt, real);
     if (place) {
@@ -1838,7 +1936,15 @@ export async function startGame(canvas, o) {
       const p = state.where === "hall" ? lift.shop.place(0, 0, 1.3) : mover.p;
       return { x: p.x, y: -p.z, deg };
     },
-    pose: (name) => walker.pose(name),
+    pose(name) {
+      if (weapon.still) weapon.hold();
+      walker.pose(name);
+    },
+    /** What his metal arm is in a photo; without a word: what it is now. */
+    arm(shape) {
+      if (shape) weapon.hold(shape);
+      return weapon.still ? "cannon" : walker.bladed ? "blade" : "hand";
+    },
     faces: FACES,
     /** A new program for the garden, [[when, then], ...]; and to see it happen. */
     wishes: (lines) => games.code?.write(lines),
@@ -1883,6 +1989,9 @@ export async function startGame(canvas, o) {
       light,
       ground,
       cutting,
+      targets,
+      weapon,
+      armed,
       props,
       camera,
       ways,
@@ -1915,6 +2024,8 @@ export async function startGame(canvas, o) {
       under.hall?.dispose();
       for (const b of Object.values(beyond)) b.site?.dispose();
       cutting.dispose();
+      targets.dispose();
+      weapon.dispose();
       mask.dispose();
       rack.dispose();
       shelf.dispose();

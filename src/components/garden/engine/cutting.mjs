@@ -5,30 +5,55 @@ import { between } from "./games/flair.mjs";
 import * as S from "./shaders.mjs";
 import { Shapes } from "./shapes.mjs";
 import { SUN, SUN_COLOR } from "./him.mjs";
+import { upright } from "./upright.mjs";
 
 const { Vector3: V } = THREE;
 const R = 0.04;
 const TALL = 1.42;
 const FOOT = 0.09; // the pole stands on a peg this high
 const SIDES = 12;
+/** So long cut bamboo stays as it is, in seconds. */
+const AGAIN = 16;
 const GREEN = [0.085, 0.15, 0.03];
 const RING = [0.27, 0.3, 0.13];
 const INSIDE = [0.46, 0.42, 0.22];
+const BURNT = [0.022, 0.016, 0.01];
+const BROWN = [0.09, 0.085, 0.028];
 
-/** A length of bamboo between two slanted cuts, standing at its own foot. */
+/** The end of a pole that was shot through: long splinters. seed: any number. */
+function torn(seed, t) {
+  const k = Math.round((t / (Math.PI * 2)) * SIDES) % SIDES;
+  const x = Math.sin(k * 127.1 + seed * 311.7) * 43758.5;
+  return (x - Math.floor(x) - 0.4) * 0.15;
+}
+
+/**
+ * A length of bamboo, standing at its own foot. low, high: how it ends there:
+ * null for straight, the direction of a slanted cut, or { torn: a number }.
+ */
 export function pole(from, to, low, high, nodes) {
   const s = new Shapes();
-  const tilt = (cut, t) =>
-    cut
-      ? (-(cut.x * Math.cos(t) + cut.z * Math.sin(t)) /
-          Math.max(0.35, Math.abs(cut.y))) *
-        Math.sign(cut.y || 1) *
-        R
-      : 0;
-  const rings = [[R, 0]];
+  const tilt = (cut, t) => {
+    if (!cut) return 0;
+    if (cut.torn) return torn(cut.torn, t);
+    return (
+      (-(cut.x * Math.cos(t) + cut.z * Math.sin(t)) /
+        Math.max(0.35, Math.abs(cut.y))) *
+      Math.sign(cut.y || 1) *
+      R
+    );
+  };
+  // a shot leaves the end black, and brown a little way on
+  const rings = low?.torn
+    ? [
+        [R, 0, BURNT],
+        [R, 0.075, BROWN],
+      ]
+    : [[R, 0]];
   for (const n of nodes) {
     const y = n - from;
-    if (y < 0.05 || y > to - from - 0.05) continue;
+    if (y < (low?.torn ? 0.1 : 0.05)) continue;
+    if (y > to - from - (high?.torn ? 0.1 : 0.05)) continue;
     rings.push(
       [R, y - 0.016],
       [R * 1.13, y - 0.004, RING],
@@ -36,7 +61,9 @@ export function pole(from, to, low, high, nodes) {
       [R * 0.985, y + 0.014, [0.13, 0.19, 0.06]],
     );
   }
-  rings.push([R, to - from]);
+  if (high?.torn)
+    rings.push([R, to - from - 0.075, BROWN], [R, to - from, BURNT]);
+  else rings.push([R, to - from]);
   const height = (j, t, y) =>
     j === 0 ? y + tilt(low, t) : j === rings.length - 1 ? y + tilt(high, t) : y;
   s.turn(rings, SIDES, GREEN, { height });
@@ -68,11 +95,29 @@ export function pole(from, to, low, high, nodes) {
     s.put(
       points,
       [0, up, 0],
-      points.map((_, i) => (i % 3 === 2 ? [0.05, 0.045, 0.02] : INSIDE)),
+      points.map((_, i) =>
+        i % 3 === 2 ? [0.05, 0.045, 0.02] : cut?.torn ? BROWN : INSIDE,
+      ),
       faces,
     );
   }
   return s.done();
+}
+
+/**
+ * Calls pass(from, to) for every edge that cut a moment ago and still does.
+ * last: { at, on } for each; edges: [root, tip] for each, or null.
+ */
+export function sweep(last, edges, pass) {
+  last.forEach((l, i) => {
+    const e = edges[i];
+    if (e) {
+      if (l.on) pass(l.at, e);
+      l.at[0].copy(e[0]);
+      l.at[1].copy(e[1]);
+    }
+    l.on = !!e;
+  });
 }
 
 /** Lays a pole's shadow on the ground, away from the sun. */
@@ -138,8 +183,8 @@ export class Cutting {
     });
     this.pieces = [];
     this.due = [];
-    this.last = [new V(), new V()];
-    this.held = false;
+    // where each edge was a moment ago: the sword's, and that of his arm
+    this.last = [0, 1].map(() => ({ at: [new V(), new V()], on: false }));
     this.first = true;
   }
 
@@ -202,8 +247,7 @@ export class Cutting {
   /** Fresh poles on every stand. */
   renew() {
     for (const p of this.poles) {
-      p.top = TALL;
-      p.high = null;
+      Object.assign(p, { top: TALL, high: null, down: 0, grown: undefined });
       p.post.on = true;
       this.stand(p);
     }
@@ -234,19 +278,46 @@ export class Cutting {
     return best;
   }
 
+  /** Where one may aim at it. */
+  near() {
+    if (!this.group.visible) return [];
+    return this.poles
+      .filter((p) => p.top > 0.6)
+      .map((p) => ({
+        at: new V(p.at.x, p.at.y + FOOT + p.top * 0.68, p.at.z),
+        r: 0.1,
+      }));
+  }
+
+  /** Does a line meet a pole? wide: how thick the line is. */
+  meet(p, from, way, far, wide) {
+    if (!this.group.visible || p.top < 0.3) return null;
+    const m = upright(p.at, R, from, way, far, wide);
+    if (!m) return null;
+    const { y } = m;
+    const h = y - p.at.y - FOOT;
+    if (h < 0.05 || h > p.top + wide) return null;
+    return {
+      key: p,
+      far: m.far,
+      at: new V(p.at.x, y, p.at.z),
+      n: way.clone().negate(),
+      what: "bamboo",
+      hit: (w, k) => this.burst(p, y, w, k),
+    };
+  }
+
   clear() {
-    for (const q of this.pieces) {
-      this.group.remove(q.mesh);
-      q.mesh.geometry.dispose();
-    }
+    for (const q of this.pieces) this.scrap(q);
     this.pieces = [];
   }
 
   /**
-   * @param blade  from guard to tip in the world while the edge cuts, or null
+   * @param edges  what cuts, each from root to tip in the world, or null
    * @param later  what is cut stays as it is until the sword is home: drop()
+   * @param him    where he is
    */
-  update(dt, blade, later = false) {
+  update(dt, edges, later = false, him = null) {
     if (!this.group.visible) return;
     this.later = later;
     if (!later && this.due.length) this.drop();
@@ -258,13 +329,11 @@ export class Cutting {
         p.shadow.material.uniforms.k.value =
           Math.min(1, p.sun * 1.4) * (1 - eve);
     }
-    if (blade) {
-      if (this.held) this.pass(this.last, blade);
-      this.last[0].copy(blade[0]);
-      this.last[1].copy(blade[1]);
-    } else for (const p of this.poles) p.hit = false;
-    this.held = !!blade;
+    if (!edges.some(Boolean)) for (const p of this.poles) p.hit = false;
+    sweep(this.last, edges, (from, to) => this.pass(from, to));
     this.fall(dt);
+    this.regrow(dt, him);
+    this.grow(dt);
   }
 
   // did the edge go through a pole on its way from the last frame to this one?
@@ -323,33 +392,114 @@ export class Cutting {
     p.high = local;
     this.stand(p);
     p.post.on = h > 0.5;
-    const mesh = this.mesh(g);
-    const foot = new V(p.at.x, p.at.y + FOOT + h, p.at.z);
     // it slides down along the cut, pushed a little by the blade
-    const slide = new V(normal.x, 0, normal.z).multiplyScalar(0.9);
-    const v = slide
+    const v = new V(normal.x, 0, normal.z)
+      .multiplyScalar(0.9)
       .addScaledVector(new V(moved.x, 0, moved.z), 0.5)
       .add(new V(0, 0.15, 0));
-    const a = foot.clone();
-    const b = foot.clone().add(new V(0, top - h, 0));
+    this.piece(p, g, h, top, v, v.clone().multiplyScalar(0.35));
+    this.tell("cut", { x: p.at.x, y: p.at.y + FOOT + h, z: p.at.z });
+  }
+
+  // what was a pole from one height to another comes off. v, w: how fast its
+  // lower and its upper end go
+  piece(p, g, from, to, v, w) {
+    const a = new V(p.at.x, p.at.y + FOOT + from, p.at.z);
+    const b = a.clone().add(new V(0, to - from, 0));
     this.pieces.push({
-      mesh,
-      l: top - h,
+      mesh: this.mesh(g),
+      l: to - from,
       turn: p.turn,
       a,
       b,
       a0: a.clone().addScaledVector(v, -1 / 120),
-      b0: b.clone().addScaledVector(v, -0.35 / 120),
+      b0: b.clone().addScaledVector(w, -1 / 120),
       age: 0,
       still: 0,
       knocks: 0,
     });
-    if (this.pieces.length > 24) {
-      const old = this.pieces.shift();
-      this.group.remove(old.mesh);
-      old.mesh.geometry.dispose();
+    if (this.pieces.length > 24) this.scrap(this.pieces.shift());
+  }
+
+  scrap(q) {
+    this.group.remove(q.mesh);
+    q.mesh.geometry.dispose();
+  }
+
+  /**
+   * Shot through: its ends are torn, and what was above flies off; hit hard,
+   * in several pieces.
+   * @param y    how high, in the garden's axes
+   * @param way  which way the shot goes
+   * @param k    how hard: 1 out of the palm, 2 and more out of the cannon
+   */
+  burst(p, y, way, k) {
+    const { top, high } = p;
+    const h = Math.max(0.2, Math.min(top - 0.16, y - p.at.y - FOOT));
+    const seed = () => ({ torn: 1 + Math.random() * 9 });
+    p.hit = true;
+    p.top = h - 0.03;
+    p.high = seed();
+    this.stand(p);
+    p.post.on = p.top > 0.5;
+    const from = [h + 0.03];
+    if (k > 1.4)
+      for (let x = h + 0.3; x < top - 0.2; x += 0.24 + Math.random() * 0.2)
+        from.push(x);
+    const wild = (x) => (Math.random() * 2 - 1) * x;
+    from.forEach((low, i) => {
+      const last = i === from.length - 1;
+      const to = last ? top : from[i + 1] - 0.02;
+      if (to - low < 0.1) return;
+      const ends = [seed(), last ? high : seed()];
+      const v = way.clone().multiplyScalar(last ? 2.6 * k : 3.1 * k);
+      v.add(new V(wild(0.5 * k), 0.5 * k + wild(0.4), wild(0.5 * k)));
+      // hit from below the upper end stays behind, and it turns over
+      const w = v.clone().multiplyScalar(k > 1.4 ? 0.5 + wild(0.3) : 0.12);
+      this.piece(p, pole(low, to, ...ends, p.nodes), low, to, v, w);
+    });
+    this.tell("burst", { x: p.at.x, y, z: p.at.z, way, k });
+  }
+
+  // Bamboo that was cut stands there again after a while, unless he is close by
+  // or still at it; what lies about goes with it.
+  regrow(dt, him) {
+    const cut = this.poles.filter((p) => p.top < TALL - 0.02);
+    for (const p of cut) {
+      const near = him && Math.hypot(him.x - p.at.x, him.z - p.at.z) < 1.1;
+      p.down = near || p.hit ? 0 : (p.down ?? 0) + dt;
     }
-    this.tell("cut", { x: p.at.x, y: foot.y, z: p.at.z });
+    if (!cut.length || cut.some((p) => p.down < AGAIN)) return;
+    for (const p of cut) {
+      Object.assign(p, { top: TALL, high: null, down: 0, grown: 0 });
+      this.stand(p);
+      p.mesh.scale.y = 0.01;
+    }
+    for (const q of this.pieces) q.gone = 0;
+    this.tell("fresh");
+  }
+
+  // it comes up out of its stand a little too far, and settles
+  grow(dt) {
+    for (const p of this.poles) {
+      if (p.grown === undefined) continue;
+      p.grown += dt;
+      const x = p.grown / 0.55;
+      p.mesh.scale.y =
+        x < 1 ? Math.max(0.01, 1 - Math.cos(x * 4.2) * (1 - x) ** 2) : 1;
+      if (x < 1) continue;
+      p.grown = undefined;
+      p.post.on = true;
+    }
+    if (!this.pieces.some((q) => q.gone !== undefined)) return;
+    this.pieces = this.pieces.filter((q) => {
+      if (q.gone === undefined) return true;
+      q.gone += dt;
+      q.mesh.scale.setScalar(Math.max(0.01, 1 - q.gone / 0.4));
+      if (q.gone < 0.4) return true;
+      this.scrap(q);
+      return false;
+    });
   }
 
   // a falling piece is two weighted ends held apart

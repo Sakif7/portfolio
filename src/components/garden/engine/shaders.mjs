@@ -126,6 +126,18 @@ export const NOISE = /* glsl */ `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
 
+// The light of a shot out of his arm: a line, from where it leaves to where it
+// ends. o: how the surface looks without it, c: its own colour. Against the sun
+// red light alone turns grass orange; so it also swallows what isn't red.
+export const SHOT = /* glsl */ `
+uniform vec4 shot; uniform vec3 shotTo;
+vec3 flare(vec3 o, vec3 c, vec3 w, vec3 n) {
+  if (shot.w < .002) return o;
+  vec3 u = shotTo - shot.xyz; float t = clamp(dot(w - shot.xyz, u) / max(dot(u, u), 1e-4), 0., 1.);
+  vec3 d = shot.xyz + u * t - w; float r = length(d) + .02, l = min(shot.w * (.25 + .75 * max(dot(n, d) / r, 0.)) / (.12 + r * r * (.72 + r * .34)), 3.);
+  float g = dot(c, vec3(.3, .55, .15)); return o * mix(vec3(1.), vec3(.98, .05, .10), l / (l + .36)) + l * vec3(1., .008, .05) * mix(vec3(.09), clamp(c / mix(g, .12, .6), 0., 2.6) * .17, .62);
+}`;
+
 const EUL = /* glsl */ `
 mat3 eul(vec3 e) { vec3 s = sin(e), c = cos(e); return mat3(c.z * c.y, s.z * c.y, -s.y, c.z * s.y * s.x - s.z * c.x, s.z * s.y * s.x + c.z * c.x, c.y * s.x, c.z * s.y * c.x + s.z * s.x, s.z * s.y * c.x - c.z * s.x, c.y * c.x); }`;
 
@@ -227,7 +239,7 @@ vec3 hot(float t) {
 export const bakedV = `${SOLID_V} centroid varying vec2 vUv; void main() { vUv = uv; ${SOLID_MAIN} }`;
 export const bakedF = /* glsl */ `
 uniform sampler2D map, eveMap; uniform float M, eveM, clip, low, ember; centroid varying vec2 vUv;
-${SHADE} ${TOUCH} ${SURFACE} ${LENS}
+${SHADE} ${TOUCH} ${SURFACE} ${LENS} ${SHOT}
 #ifdef FIRES
 uniform vec4 fires[FIRES];
 vec3 blaze(vec3 c) {
@@ -290,14 +302,14 @@ void main() {
 #ifdef FIRES
   o += blaze(c);
 #endif
-  gl_FragColor = vec4(o, 1.);
+  gl_FragColor = vec4(flare(o, c, vW, normalize(vN)), 1.);
 }`;
 
 /** Thin things, with light and colour on their corners. */
 export const cornerV = `${SOLID_V} attribute vec4 color, color2; uniform float eve; centroid varying vec3 vC;
 void main() { vC = mix(pow(color.rgb, vec3(2.6)), pow(color2.rgb, vec3(2.6)), eve) * 5.; ${SOLID_MAIN} }`;
 export const cornerF = /* glsl */ `
-uniform float clip, low; centroid varying vec3 vC; ${SHADE} ${SURFACE} ${LENS}
+uniform float clip, low; centroid varying vec3 vC; ${SHADE} ${SURFACE} ${LENS} ${SHOT}
 #ifdef FESTIVAL
 uniform vec3 flash; uniform float beat;
 #endif
@@ -310,7 +322,7 @@ void main() { if (clip > .5) { if (vW.y < low) discard; } else {
 #ifdef FESTIVAL
   c = c * beat + flash * .060 * (.2 + .8 * max(dot(normalize(vN), vec3(0., .616, .788)), 0.));
 #endif
-  gl_FragColor = vec4(inShade(clip > .5 ? c : surface(c)), 1.); }`;
+  gl_FragColor = vec4(flare(inShade(clip > .5 ? c : surface(c)), c, vW, normalize(vN)), 1.); }`;
 
 /** Things that move: lit from the light measured where they are. */
 export const LIVE_LIGHT = /* glsl */ `
@@ -323,7 +335,7 @@ export const liveV = /* glsl */ `
 attribute vec4 color; uniform mat4 shMat; centroid varying vec3 vC, vN; varying vec3 vW; varying vec4 vSh; varying float vEnd;
 void main() { vC = color.rgb; vEnd = color.a; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vSh = shMat * w; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const liveF = /* glsl */ `
-uniform float clip, low, gain, glow, shine, envK; uniform sampler2D envm; centroid varying vec3 vC, vN; varying float vEnd; ${SHADE} ${LIVE_LIGHT} ${LENS}
+uniform float clip, low, gain, glow, shine, envK; uniform sampler2D envm; centroid varying vec3 vC, vN; varying float vEnd; ${SHADE} ${LIVE_LIGHT} ${LENS} ${SHOT}
 void main() {
   if (clip > .5) { if (vW.y < low) discard; } else lens(.7, 1.7);
   vec3 n = normalize(vN), E = normalize(cameraPosition - vW); if (dot(n, E) < 0.) n = -n;
@@ -333,7 +345,7 @@ void main() {
     float f = pow(1. - max(dot(n, E), 0.), 5.); vec3 s = textureLod(envm, q, 3.).rgb * envK * shine;
     c = c * (1. - .8 * vEnd) + s * mix(vec3(.05 + .95 * f), vC * 1.5, vEnd);
   }
-  gl_FragColor = vec4(inShade(c) + vC * glow, 1.);
+  gl_FragColor = vec4(flare(inShade(c) + vC * glow, vC, vW, n), 1.);
 }`;
 
 /** Plants, one copy for every record. kind 0 grass and reeds, 1 petals, 2 blossom, 3 bush, 4 iris leaves. */
@@ -359,7 +371,7 @@ void main() {
   vL = mix(iC, iD, eve); vR = fract(iB.w); vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vSh = shMat * w; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const plantF = /* glsl */ `
-uniform vec3 lo, hi; uniform float gain, kind, snow; varying vec3 vL; varying float vR; centroid varying float vH; ${SHADE}
+uniform vec3 lo, hi; uniform float gain, kind, snow; varying vec3 vL; varying float vR; centroid varying float vH; ${SHADE} ${SHOT}
 #ifdef FESTIVAL
 uniform vec3 flash;
 #else
@@ -372,7 +384,7 @@ void main() {
   else if (kind > 2.5) c *= mix(.35, 1.2, vH * vH);
   float sp = (kind < .5 || kind > 3.5) ? .030 * vH : kind > 2.5 ? .012 : 0.;
   if (snow > .002) c = mix(c, vec3(.62, .68, .76), smoothstep(.25, .95, snow * 1.2 - fract(vR * 3.7) * .25) * (kind > .5 && kind < 2.5 ? .8 : smoothstep(.25, .85, vH)));
-  gl_FragColor = vec4(inShade((c * gain + sp) * (vL + flash * .35)), 1.);
+  gl_FragColor = vec4(flare(inShade((c * gain + sp) * (vL + flash * .35)), c * gain, vW, vec3(0., 1., 0.)), 1.);
 }`;
 
 /** Petals in the air: they fall, drift and start again around the camera. */

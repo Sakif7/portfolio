@@ -6,13 +6,19 @@ const { Vector3: V } = THREE;
 
 const SLASH_V = `attribute vec3 at; varying vec3 v; void main() { v = at; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 // v: how old it is, from its root to its edge, and how far it has begun
-const SLASH_F = `uniform vec3 body, rim, hot; uniform float k; varying vec3 v; float h(float x) { return fract(sin(x * 91.7) * 4375.5); } float n(float x) { float i = floor(x); return mix(h(i), h(i + 1.), smoothstep(0., 1., fract(x))); } void main() { float a = clamp(v.x, 0., 1.), u = clamp(v.y, 0., 1.), thin = a * .8; float b = smoothstep(thin, min(1., thin + .45), u) * pow(1. - a, 1.35) * v.z, r = smoothstep(.88, .985, u) * smoothstep(1.02, .99, u) * pow(1. - a, .9) * v.z, w = pow(1. - clamp(a * 3.6, 0., 1.), 2.) * smoothstep(.1, .8, u); vec3 c = body * b * (.55 + .45 * n(u * 13. + 3.)) + rim * r + hot * w; float o = clamp(b * .74 + r * .75 + w * .85, 0., 1.) * k; if (o < .004) discard; gl_FragColor = vec4(c * k, o); }`;
+const SLASH_F = `uniform vec3 body, rim, hot; uniform vec2 cool; uniform float k; varying vec3 v; float h(float x) { return fract(sin(x * 91.7) * 4375.5); } float n(float x) { float i = floor(x); return mix(h(i), h(i + 1.), smoothstep(0., 1., fract(x))); } void main() { float a = clamp(v.x, 0., 1.), u = clamp(v.y, 0., 1.), thin = a * .8; float b = smoothstep(thin, min(1., thin + .45), u) * pow(1. - a, 1.35) * v.z, r = smoothstep(.88, .985, u) * smoothstep(1.02, .99, u) * pow(1. - a, .9) * v.z, w = pow(1. - clamp(a * cool.x, 0., 1.), 2.) * smoothstep(cool.y, mix(.8, 1., cool.y), u); vec3 c = body * b * (.55 + .45 * n(u * 13. + 3.)) + rim * r + hot * w; float o = clamp(b * .74 + r * .75 + w * .85, 0., 1.) * k; if (o < .004) discard; gl_FragColor = vec4(c * k, o); }`;
 
 /** What his slash looks like: the sheet itself, its edge, and where the blade is just now. */
 const RED = {
   body: [1.05, 0.012, 0.03],
   rim: [1.7, 0.42, 0.28],
   hot: [2, 1.35, 1.1],
+};
+/** That of his metal arm: crimson, and white hot only at the edge itself. */
+export const HOT = {
+  body: [1.5, 0.008, 0.03],
+  rim: [3.6, 1.7, 1.5],
+  hot: [4.4, 3.3, 3.1],
 };
 /** That of a machine: steel, with something of the light it burns with. */
 export const steel = (glow) => {
@@ -153,16 +159,27 @@ class Ribbon {
 export class Slash {
   /**
    * @param tone  its colours: body, rim, hot
+   * @param cool  how fast it cools, and from where on the blade it is hot
    * @param keep  how long it stays, in seconds
    * @param root  where on the blade it begins, 0 at its guard
    * @param k     how strong it is
    */
   constructor(
     scene,
-    { tone = RED, keep = 0.24, root = 0.12, k = 1, many = 96 } = {},
+    {
+      tone = RED,
+      cool = [3.6, 0.1],
+      keep = 0.24,
+      root = 0.12,
+      k = 1,
+      many = 96,
+    } = {},
   ) {
     Object.assign(this, { keep, root });
-    this.u = { k: { value: k } };
+    this.u = {
+      k: { value: k },
+      cool: { value: new THREE.Vector2(...cool) },
+    };
     for (const n in tone) this.u[n] = { value: new V(...tone[n]) };
     this.list = [0, 1, 2].map(() => new Ribbon(scene, many, this.u));
     this.on = false;
@@ -210,7 +227,8 @@ const STAR_F = `uniform vec3 tone; uniform float k, turn; varying vec2 vP; void 
 
 /** A star of light that flashes up on steel. */
 export class Glint {
-  constructor(scene) {
+  /** @param behind  what stands before it hides it */
+  constructor(scene, behind = false) {
     this.u = {
       at: { value: new V() },
       size: { value: 0.5 },
@@ -225,7 +243,7 @@ export class Glint {
         fragmentShader: STAR_F,
         uniforms: this.u,
         transparent: true,
-        depthTest: false,
+        depthTest: behind,
         depthWrite: false,
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,

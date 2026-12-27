@@ -17,7 +17,11 @@ const PRESS = {
   KeyX: "dodge",
   KeyH: "cloak",
   KeyG: "mask",
+  KeyR: "arm",
+  KeyV: "blade",
 };
+/** What goes on for as long as its key is down. */
+const HELD = ["cut", "arm"];
 const GO = {
   KeyW: [0, 1],
   ArrowUp: [0, 1],
@@ -46,11 +50,12 @@ const PAD = {
   2: "cut",
   3: "use",
   4: "sword",
+  6: "arm",
   8: "map",
   9: "menu",
   12: "wind",
   13: "cloak",
-  14: "none",
+  14: "blade",
   15: "mask",
 };
 
@@ -61,7 +66,8 @@ export class Controls {
    *                it meant something, so that the page does not scroll
    * @param letter  asked first, with "w" or "3": a game may want the key itself
    * @param told    told what he is steered with now: "keys", "pad" or "ps"
-   * @param loose   called when the key for his sword is let go
+   * @param loose   called when the key for his sword or his arm is let go:
+   *                with "cut" or "arm"
    */
   constructor(
     canvas,
@@ -100,7 +106,7 @@ export class Controls {
       (e) => {
         this.keys.delete(e.code);
         if (e.code === "Space") this.squeeze(false);
-        if (PRESS[e.code] === "cut") this.loose();
+        if (HELD.includes(PRESS[e.code])) this.loose(PRESS[e.code]);
       },
       o,
     );
@@ -109,7 +115,7 @@ export class Controls {
       () => {
         this.keys.clear();
         this.squeeze(false);
-        this.loose();
+        for (const name of HELD) this.loose(name);
       },
       o,
     );
@@ -279,6 +285,7 @@ export class Controls {
     if (!this.on) return;
     if (this.caught) {
       if (e.button === 0) this.press("cut");
+      else if (e.button === 1) this.press("arm");
       else if (e.button === 2) this.press("dodge");
       return;
     }
@@ -330,7 +337,7 @@ export class Controls {
 
   lift(e) {
     this.squeeze(false);
-    this.loose();
+    this.loose(e.button === 1 ? "arm" : "cut");
     if (this.stick?.id === e.pointerId) this.stick = null;
     const drag = this.drag?.id === e.pointerId ? this.drag : null;
     if (drag) this.drag = null;
@@ -338,7 +345,7 @@ export class Controls {
     this.fingers.delete(e.pointerId);
     if (f && f.far < 10 && performance.now() - f.t < 260) {
       this.press("cut");
-      this.loose();
+      this.loose("cut");
     }
   }
 
@@ -401,7 +408,7 @@ export class Controls {
       if (on) this.pads.add(i);
       else this.pads.delete(i);
       if (on === was) continue;
-      if (!on && name === "cut") this.loose();
+      if (!on && HELD.includes(name)) this.loose(name);
       if (this.playing && i === "0") this.squeeze(on);
       else if (on) this.button(i, name);
     }

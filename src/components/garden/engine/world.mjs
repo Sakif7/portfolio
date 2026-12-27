@@ -90,6 +90,9 @@ export class World extends Land {
       /** The forge's embers: where, and how hard they are blown at, 0 to 1. */
       hearth: { value: new THREE.Vector4(0, -99, 0, 0) },
       hearthTo: { value: new THREE.Vector2(1, 0) },
+      /** A shot out of his arm: from where, how bright; and where it ends. */
+      shot: { value: new THREE.Vector4(0, -99, 0, 0) },
+      shotTo: { value: new THREE.Vector3(0, -99, 0) },
       /** How wet it is, how much snow lies, how hard it rains on the water. */
       wet: { value: 0 },
       snow: { value: 0 },

@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { wrap } from "./mover.mjs";
 
+/** So far to his right the lens is, in metres. */
+const SIDE = 0.42;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (dt, k) => 1 - Math.exp(-dt * k);
 
@@ -42,7 +44,14 @@ export class Follow {
     this.pitch = -0.13; // below zero looks down
     this.far = 3.9;
     this.now = 3.9;
-    this.side = 0.42;
+    this.side = SIDE; // to his right; below zero to his left
+    this.near = 1; // how much of the way back it goes
+    /**
+     * Something may ask for another side of him, and closer: { side, near, to };
+     * to: what stays in the middle of the picture on the way there and back.
+     */
+    this.over = null;
+    this.depth = 8; // how far off that is
     this.at = new THREE.Vector3();
     this.idle = 9; // seconds since somebody moved the camera
     this.fov = 44;
@@ -61,6 +70,8 @@ export class Follow {
     this.pitch = pitch;
     this.at.copy(mover.p);
     this.idle = 9;
+    this.side = SIDE;
+    this.near = 1;
     this.look(9, mover); // nine seconds pass at once: it has found its room
   }
 
@@ -87,6 +98,16 @@ export class Follow {
       );
       this.pitch += (-0.13 - this.pitch) * ease(dt, 0.7 * k);
     }
+    const over = this.calm ? null : this.over;
+    if (over?.to)
+      this.depth = Math.max(
+        3,
+        Math.hypot(over.to.x - mover.p.x, over.to.z - mover.p.z),
+      );
+    const aside = ((over?.side ?? SIDE) - this.side) * ease(dt, over ? 8 : 3.5);
+    this.side += aside;
+    this.yaw = wrap(this.yaw + aside / this.depth);
+    this.near += ((over?.near ?? 1) - this.near) * ease(dt, over ? 6 : 3);
     const { at } = this;
     const flat = ease(dt, 13);
     at.x += (mover.p.x - at.x) * flat;
@@ -111,20 +132,17 @@ export class Follow {
     const cp = Math.cos(this.pitch);
     const sp = Math.sin(this.pitch);
     const fast = clamp((mover.speed - 4.4) / 2.2, 0, 1);
-    const far = this.far + 0.45 * fast;
-    // over his right shoulder; the pivot sits a little higher when looking down
+    const far = this.far * this.near + 0.45 * fast;
+    // over his shoulder; the pivot sits a little higher when looking down
     const pivot = aim.set(at.x, at.y + 1.46 - 0.1 * sp, at.z);
     const right = new THREE.Vector3(-cos, 0, sin);
-    const side = Math.min(
-      this.side,
-      Math.max(
-        0,
-        ground.clear(
-          pivot,
-          pivot.clone().addScaledVector(right, this.side + 0.25),
-        ) - 0.25,
-      ),
+    const which = Math.sign(this.side) || 1;
+    const out = Math.abs(this.side);
+    const room = ground.clear(
+      pivot,
+      pivot.clone().addScaledVector(right, which * (out + 0.25)),
     );
+    const side = which * Math.min(out, Math.max(0, room - 0.25));
     pivot.addScaledVector(right, side);
     const back = new THREE.Vector3(-sin * cp, -sp, -cos * cp);
     const full = within(pivot, back, far + 0.2, ground.fence);

@@ -1073,6 +1073,38 @@
   translate: 0.4rem 1.4rem;
 }
 
+/* what is in his metal arm: every blow he stops goes into it */
+.power {
+  position: absolute;
+  bottom: calc(var(--bar) / 2 - 1.6rem);
+  left: 50%;
+  width: 7.5rem;
+  height: 3px;
+  translate: -50%;
+  background: var(--line);
+  z-index: 1;
+}
+
+.power::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: #8e1024;
+  scale: var(--share) 1;
+  transition:
+    scale 0.25s ease-out,
+    background 0.3s;
+}
+
+.power[data-on]::before {
+  background: #e4173a;
+}
+
+.power[data-on="cannon"]::before {
+  background: #ffe9e6;
+  box-shadow: 0 0 14px 2px #ff1f45;
+}
+
 .duelKeys {
   display: flex;
   justify-content: center;
@@ -1091,12 +1123,21 @@
   opacity: 1;
 }
 
+/* as wide as its longest words, so that nothing beside it moves */
+.duelKeys .armKey {
+  min-width: 14.5rem;
+}
+
+.duelKeys .armKey[data-off] {
+  opacity: 0.28;
+}
+
 .duelKeys p[data-on] .key {
   background: var(--cream);
   color: var(--night);
 }
 
-.duelKeys p[data-on]:last-child .key {
+.duelKeys p[data-on="red"] .key {
   background: var(--wrong);
   color: var(--cream);
 }
@@ -2051,7 +2092,7 @@
 .keys {
   display: grid;
   grid-template-columns: auto auto;
-  gap: 0.75rem 1.5rem;
+  gap: clamp(0.2rem, 1.6vh - 0.35rem, 0.75rem) 1.5rem;
   align-items: center;
   margin: 0;
   color: var(--soft);

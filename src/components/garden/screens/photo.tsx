@@ -1,4 +1,4 @@
-import type { Pose, Wear, Worn } from "../engine/game.mjs";
+import type { ArmShape, Pose, Wear, Worn } from "../engine/game.mjs";
 import css from "../garden.module.css";
 import { By, Key } from "./parts";
 
@@ -6,6 +6,11 @@ const CLOAK: { name: Wear; label: string }[] = [
   { name: "off", label: "Off" },
   { name: "cloak", label: "On" },
   { name: "hood", label: "Hood up" },
+];
+const ARM: { name: ArmShape; label: string }[] = [
+  { name: "hand", label: "A hand" },
+  { name: "cannon", label: "The cannon" },
+  { name: "blade", label: "The blade" },
 ];
 const MASK: { name: Worn["how"]; label: string }[] = [
   { name: "off", label: "Off" },
@@ -49,19 +54,21 @@ function Pick<Name extends string>({
 }
 
 /**
- * Photo mode: a pose, his face, the cloak, how soft the background is, and the
- * picture.
+ * Photo mode: a pose, his face, his metal arm, the cloak, how soft the
+ * background is, and the picture.
  */
 export function Photo({
   poses,
   pose,
   faces,
   face,
+  arm,
   wear,
   mask,
   blur,
   onPose,
   onFace,
+  onArm,
   onWear,
   onMask,
   onBlur,
@@ -72,12 +79,14 @@ export function Photo({
   pose: string | null;
   faces: Pose[];
   face: string;
+  arm: ArmShape;
   wear: Wear;
   /** Null: he has none yet. */
   mask: Worn | null;
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
+  onArm: (shape: ArmShape) => void;
   onWear: (what: Wear) => void;
   onMask: (how: Worn["how"]) => void;
   onBlur: (blur: number) => void;
@@ -94,6 +103,7 @@ export function Photo({
           onPick={(name) => onPose(name || null)}
         />
         <Pick title="Face" from={faces} now={face} onPick={onFace} />
+        <Pick title="Arm" from={ARM} now={arm} onPick={onArm} />
         <Pick title="Cloak" from={CLOAK} now={wear} onPick={onWear} />
         {mask ? (
           <Pick title="Mask" from={MASK} now={mask.how} onPick={onMask} />

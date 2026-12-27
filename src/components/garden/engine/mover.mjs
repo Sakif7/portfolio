@@ -172,8 +172,20 @@ export class Mover {
   strike(dt) {
     const a = this.aim;
     if (!a) return null;
-    const { act, cutting, once } = this.walker;
+    const { act, cutting, fires, once } = this.walker;
     if (a.after && act === a.after) return null;
+    // to shoot at it he only turns to it
+    if (fires) {
+      if (act.t > once[act.name].fire) {
+        this.aim = null;
+        return null;
+      }
+      const diff = wrap(Math.atan2(a.x - this.p.x, a.z - this.p.z) - this.yaw);
+      // with the cannon on his arm not as quickly
+      const [k, most] = a.heavy ? [10, 4.5] : [24, 22];
+      this.yaw += clamp(diff * (1 - Math.exp(-dt * k)), -most * dt, most * dt);
+      return null;
+    }
     // until the edge is through
     if (!act || (cutting && act.t > once[act.name].bite[0] + 0.06)) {
       this.aim = null;

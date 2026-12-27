@@ -32,6 +32,8 @@ export interface Memory {
   prizes: string[];
   /** The best scores in the arcade machines, and at the drum, by game. */
   arcade: Partial<Record<string, number>>;
+  /** What the visitor has done with his metal arm: "shot", "ray", "blade". */
+  arm: string[];
   /** What was written at the computer; null before the first time. */
   wishes: Wish[] | null;
   sound: boolean;
@@ -59,6 +61,7 @@ const NOTHING: Memory = {
   goldfish: [],
   prizes: [],
   arcade: {},
+  arm: [],
   wishes: null,
   sound: true,
   ended: false,

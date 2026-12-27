@@ -1,6 +1,6 @@
 import css from "../garden.module.css";
 import type { RoadStone } from "../types";
-import { Key, Walk } from "./parts";
+import { Key, type Pad, Walk } from "./parts";
 
 /** The first few seconds: how to walk. Then never again unless asked. */
 export function Hints() {
@@ -26,6 +26,29 @@ export function Hints() {
         <Key pad={["Menu", "Options"]}>Esc</Key>
         menu
       </span>
+    </p>
+  );
+}
+
+/** What his metal arm can do, by what the garden calls it when he does it. */
+const ARM: [what: string, key: string, says: string, pad: Pad][] = [
+  ["shot", "R", "blast", ["LT", "L2"]],
+  ["ray", "Hold R", "cannon", ["Hold LT", "Hold L2"]],
+  ["blade", "V", "blade", ["\u2190", "\u2190"]],
+];
+
+/** By the men of straw: what he hasn't tried yet on them. */
+export function ArmLines({ tried }: { tried: string[] }) {
+  return (
+    <p className={`${css.lines} ${css.hints}`}>
+      {ARM.filter(([what]) => !tried.includes(what)).map(
+        ([what, key, says, pad]) => (
+          <span key={what}>
+            <Key pad={pad}>{key}</Key>
+            {says}
+          </span>
+        ),
+      )}
     </p>
   );
 }

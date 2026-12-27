@@ -152,9 +152,12 @@ export class Light {
   /** Follows him; the change of light takes a moment, as eyes do. */
   update(dt, p) {
     this.now ??= this.u.amb.value.map((v) => v.clone());
-    // a place of its own, such as a tower, has its light by name
-    if (this.over) this.over.forEach((v, i) => this.now[i].copy(v));
-    else this.sides(p.x, p.z, this.now);
+    this.base ??= this.now.map((v) => v.clone());
+    // a place of its own, such as a tower, has its light by name; where the map
+    // knows none it stays what it was
+    if (this.over) this.over.forEach((v, i) => this.base[i].copy(v));
+    else this.sides(p.x, p.z, this.base);
+    this.base.forEach((v, i) => this.now[i].copy(v));
     for (const { at, tone, k } of this.glows) {
       const d = [at.x - p.x, at.y - p.y - 1.15, at.z - p.z];
       const far = Math.hypot(...d);
@@ -316,7 +319,8 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     close: world.u.close,
     eyes: { value: 0 },
   };
-  const ready = (m) => {
+  // more: what else its shader does, and key its name
+  const ready = (m, more = null, key = "") => {
     if (m.userData.ready) return m;
     m.userData.ready = true;
     m.side = THREE.FrontSide;
@@ -324,8 +328,12 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     m.flatShading = m.vertexColors = true;
     m.emissiveIntensity = 1.35;
     if (m.map && m.map.image.width > 200) m.map.anisotropy = aniso;
-    m.onBeforeCompile = lit(own);
-    m.customProgramCacheKey = () => "sakif";
+    const light = lit(own);
+    m.onBeforeCompile = (shader) => {
+      light(shader);
+      more?.(shader);
+    };
+    m.customProgramCacheKey = () => `sakif ${key}`;
     m.needsUpdate = true;
     return m;
   };
@@ -337,7 +345,9 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     else {
       part[o.name] = o;
       ready(o.material);
-      if (o.name === "body") limbs(o);
+      if (o.name === "body" || o.name.startsWith("arm_")) limbs(o);
+      // what his arm can turn into waits: see arm.mjs
+      o.visible = !/^arm_(cannon|blade|palm)$/.test(o.name);
     }
   });
   const poser = new Poser(hero, rig);
@@ -573,6 +583,12 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     poser.b[bone].add(mesh);
     return boneInverses[bones.indexOf(poser.b[bone])].clone();
   };
+  /** The same stuff once more, in the same light, with something of its own. */
+  const stuff = (material, more, key) => {
+    const m = material.clone();
+    m.userData = {};
+    return ready(m, more, key);
+  };
   /** With his own eyes: only his arms are to be seen. */
   const eyes = (on) => {
     own.eyes.value = on ? 1 : 0;
@@ -580,7 +596,9 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   return {
     eyes,
     hero,
+    part,
     poser,
+    stuff,
     life,
     walker,
     face,

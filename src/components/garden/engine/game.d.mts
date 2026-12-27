@@ -22,6 +22,9 @@ export interface Pose {
 /** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
 export type Wear = "off" | "cloak" | "hood";
 
+/** What his metal arm is. */
+export type ArmShape = "hand" | "cannon" | "blade";
+
 /** A mask from the festival: which one, and where he has it. */
 export interface Worn {
   kind: string;
@@ -177,6 +180,8 @@ export interface DuelState {
   seed?: number;
   /** When he was hit last. */
   hit?: number;
+  /** How much is in his metal arm, 0 to 1: enough for a shot from 0.28, for the cannon from 0.9. */
+  arm: number;
 }
 
 /** In the war machine, out on the lake. */
@@ -340,6 +345,10 @@ export interface Happenings {
   near: string | null;
   /** The milestone he stands by, counted from the gate. */
   stone: number | null;
+  /** He stands before the men of straw, or walks away from them. */
+  range: boolean;
+  /** What his metal arm just did: "shot", "ray", or became a "blade". */
+  arm: string;
   /** Up in the garden, in the hall under the workshop, or beyond the fence. */
   where: Where;
   /** On the way to another place. wait: it is still being fetched. */
@@ -391,6 +400,8 @@ export interface Game {
   /** His emotions, for photos. */
   faces: Pose[];
   face(name: string | null): void;
+  /** What his metal arm is in a photo; without a word: what it is now. */
+  arm(shape?: ArmShape): ArmShape;
   /** What stands on the paper lantern in his hands; done: it may swim. */
   write(text: string, done: boolean): void;
   /** The program at the computer: [[when, then], ...]. It holds from now on. */
