@@ -317,6 +317,18 @@ const PLATES = [
   "arm_palm",
 ];
 
+// The plates of every make are alike for their shader: it finds out by itself
+// which way each one faces, and what opens has two shapes to open into
+function alike(o) {
+  const g = o.geometry;
+  g.deleteAttribute("normal");
+  const shapes = g.morphAttributes.position;
+  if (shapes?.length !== 1) return;
+  const { count } = g.attributes.position;
+  shapes.push(new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  o.morphTargetInfluences.push(0);
+}
+
 /** Loads his model into the scene. */
 export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   const unpack = (file) =>
@@ -358,6 +370,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     else {
       part[o.name] = o;
       ready(o.material);
+      if (PLATES.includes(o.name)) alike(o);
       if (o.name === "body" || PLATES.includes(o.name)) limbs(o);
       // what his arm can turn into waits: see arm.mjs
       o.visible = !/^arm_(cannon|blade|palm)$/.test(o.name);
@@ -616,6 +629,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
         o.material.dispose();
         o.material = steel;
       }
+      alike(o);
       limbs(o);
       o.visible = false;
       o.layers.set(1);

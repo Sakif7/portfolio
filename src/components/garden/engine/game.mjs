@@ -324,6 +324,9 @@ export async function startGame(canvas, o) {
         undefined,
         o.signal,
       ),
+    shade: o.manual
+      ? null
+      : (mesh = world.scene) => R.compileAsync(mesh, camera, world.scene),
     // only a hand can change
     free: () => {
       // for a photo he may hold the cannon: then he does again afterwards
@@ -371,7 +374,7 @@ export async function startGame(canvas, o) {
     },
   });
   weapon.take(armours.now);
-  if (o.armour) void armours.wear(o.armour, { now: true });
+  const dressed = o.armour ? armours.wear(o.armour, { now: true }) : null;
   const targets = new Targets({
     world,
     light,
@@ -1922,14 +1925,40 @@ export async function startGame(canvas, o) {
     film.draw(camera, wet() && hero.visible ? hero : null);
   }
 
+  /**
+   * Makes the shaders of all that is there but not to be seen yet: his arm in
+   * its other shapes, and what comes out of it. Otherwise the picture would
+   * stand still for a moment at the first shot.
+   */
+  async function warm() {
+    await R.compileAsync(world.scene, camera);
+    o.signal?.throwIfAborted();
+    // one picture with his arm in every shape, for what their shadows need
+    const { arm_cannon, arm_blade, arm_palm } = him.part;
+    const shapes = [arm_cannon, arm_blade, arm_palm].filter((m) => !m.visible);
+    for (const m of shapes) m.visible = true;
+    draw();
+    for (const m of shapes) m.visible = false;
+  }
+
   if (o.evening) await evening(true, 0);
+  await dressed;
+  o.signal?.throwIfAborted();
   if (o.resume) mover.place(o.resume.x, -o.resume.y, heading(o.resume.deg));
   else mover.place(START.at[0], -START.at[1], heading(START.face));
   follow.snap(mover);
   // some seconds of standing, so that the coat hangs
   for (let i = 0; i < 40; i++)
     step(1 / 60, { x: 0, y: 0, pace: "run", turn: [0, 0], zoom: 1 });
+  if (!o.manual) await warm();
   draw();
+  // the other armours come while the title is on the screen; where there's
+  // little room each comes when he puts it on
+  const pause = () => new Promise((on) => setTimeout(on, 150));
+  if (!o.manual)
+    void armed
+      .then(() => armours.ahead(pause, weak ? [] : undefined))
+      .catch(() => {});
 
   // ---- the loop
   let last = 0;
@@ -2066,6 +2095,7 @@ export async function startGame(canvas, o) {
       targets,
       weapon,
       armours,
+      warm,
       armed,
       props,
       camera,

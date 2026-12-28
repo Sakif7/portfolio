@@ -798,7 +798,7 @@ export class Weapon {
     this.stream = { t: 0, until, owed: 0, spread: 0, black: 0, met: new Map() };
     this.tell?.("ray", { k: 1 });
     this.sound?.loading(null);
-    this.sound?.breath(true);
+    this.sound?.blaze(true);
     this.shake?.(0.7);
     this.arm.vents = 1;
     const at = this.muzzle(new V());
@@ -883,7 +883,7 @@ export class Weapon {
     if (s.t > s.until || (sky && s.t > 0.9 && s.until === Infinity)) {
       sky?.(end.at, way, 1.6);
       this.stream = null;
-      this.sound?.breath(false);
+      this.sound?.blaze(false);
       this.sound?.vent();
       const { smoke } = this.blast;
       smoke.puff(from, 5, way.clone().multiplyScalar(1.6), { size: 0.26 });
@@ -1007,7 +1007,7 @@ export class Weapon {
       if (m) this.burns(dt);
       else {
         this.stream = null;
-        this.sound?.breath(false);
+        this.sound?.blaze(false);
       }
     }
     if (this.ball) this.flies(dt);

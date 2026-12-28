@@ -560,7 +560,7 @@ export class Sound {
   }
 
   /** The dragon breathes fire: on, until it's told to stop. */
-  breath(on) {
+  blaze(on) {
     if (!this.ready) return;
     if (on) this.play("flare", { loud: -14, air: 1 });
     this.want("breath", on ? 1 : 0, -16, on ? 0.06 : 0.18);
@@ -1114,7 +1114,7 @@ export class Sound {
     if (!this.ready || this.c.state === "suspended") return;
     const t = this.c.currentTime;
     if (this.at === "hall") return this.drip(t);
-    if (this.at === "lake") return this.calls(t);
+    if (this.at === "lake") return this.owls(t);
     if (this.at !== "garden") return this.breeze(t, speed);
     if (inside !== (this.where === "shop"))
       this.enter(inside ? "shop" : "garden");
@@ -1212,7 +1212,7 @@ export class Sound {
 
   // an owl calls, on one side or the other; and when no machine drowns it, a
   // string is plucked now and then
-  calls(t) {
+  owls(t) {
     if (t > this.next.note)
       this.next.note = t + (this.loud ? 6 : this.phrase() + rnd(24, 11));
     if (t < this.next.owl) return;

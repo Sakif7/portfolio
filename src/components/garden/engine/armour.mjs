@@ -116,20 +116,18 @@ export class Suit {
         part[n].visible = false;
   }
 
-  /** His metal arm in this make: made when it is needed. */
+  /** His metal arm in this make: made when it is needed, and kept. */
   ready() {
     return (this.arm ??= new Arm(this.him, this.part, waves(this.wave)));
   }
 
-  /** Lets go of what can be made again. */
-  rest() {
-    this.arm?.dispose();
-    this.arm = null;
-    this.part.arm_hand.material = this.stuff[0];
+  /** Those of its plates that are seen to fly. */
+  get many() {
+    return (this.some ??= some(this, dice(7)));
   }
 
   dispose() {
-    this.rest();
+    this.arm?.dispose();
     for (const m of this.stuff) m.dispose();
   }
 }
@@ -172,12 +170,15 @@ export class Armours {
   /**
    * @param o  { him, light, get(name): its file, free(): his arm is a hand now,
    *           begin(sec): he makes a gesture; gives back when the plates should
-   *           let go, hold(suit): called when its arm is the one he has }
+   *           let go, hold(suit): called when its arm is the one he has,
+   *           shade(mesh): makes the shaders of a mesh ahead, or of all there
+   *           is; or null }
    */
   constructor(o) {
     Object.assign(this, o);
     const first = new Suit(o.him, ARMOURS[0], o.him.plates);
     this.suits = new Map([[first.name, first]]);
+    this.coming = new Map(); // those that are being fetched
     /** What he has on. */
     this.now = first;
     /** What was asked for last. */
@@ -193,13 +194,50 @@ export class Armours {
     return this.way ? clamp(this.way.t / SEC, 0, 1) : null;
   }
 
+  /** One of them, out of its file; only once. */
   async load(name) {
-    let suit = this.suits.get(name);
-    if (suit) return suit;
-    const { him } = this;
-    suit = new Suit(him, name, await him.fit(await this.get(name)));
-    this.suits.set(name, suit);
-    return suit;
+    const { him, suits, coming } = this;
+    if (suits.has(name)) return suits.get(name);
+    if (!coming.has(name))
+      coming.set(
+        name,
+        (async () => {
+          try {
+            const part = await him.fit(await this.get(name));
+            suits.set(name, new Suit(him, name, part));
+          } finally {
+            coming.delete(name); // if it failed, then once more next time
+          }
+        })(),
+      );
+    await coming.get(name);
+    return suits.get(name);
+  }
+
+  /**
+   * All of them, and what a change needs, while nobody waits for it.
+   * @param pause  gives a promise for the next moment with nothing to do
+   * @param names  which ones; the others come when they are asked for
+   */
+  async ahead(pause, names = ARMOURS) {
+    for (const name of names) {
+      await pause();
+      if (this.gone) return;
+      const suit = await this.load(name);
+      await pause();
+      if (this.gone) return;
+      suit.ready();
+      await pause();
+      if (this.gone) return;
+      void suit.many;
+    }
+    await this.shade?.();
+    if (this.gone) return;
+    // the plates in the air have a shader of their own: one of them is enough
+    const fly = this.swarm(this.now, this.now, 1);
+    await this.shade?.(fly);
+    fly.removeFromParent();
+    fly.geometry.dispose();
   }
 
   /**
@@ -231,7 +269,6 @@ export class Armours {
     this.now = suit;
     Object.assign(him.part, suit.part);
     this.hold(suit);
-    now.rest();
   }
 
   change(to) {
@@ -246,10 +283,10 @@ export class Armours {
   }
 
   // the plates that are seen to fly
-  swarm(from, to) {
-    const roll = dice(7);
-    const [a, b] = [some(from, roll), some(to, roll)];
-    const n = Math.min(a.length, b.length);
+  swarm(from, to, most = MANY) {
+    const roll = dice(11);
+    const [a, b] = [from.many, to.many];
+    const n = Math.min(a.length, b.length, most);
     // both files have numbers of their own: from those of the one to the other
     const mesh = from.part.arm_hand;
     const into = mesh.skeleton.boneInverses[0]
