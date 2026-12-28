@@ -21,9 +21,14 @@ export const WORN = ["face", "side", "off"];
 const PULL = [0.4, 0.8];
 /** Where the red of its cord is in the picture: the cheek of the red demon. */
 export const RED = [(2.5 + 0.497 * 0.62) / 4, 1 - (0.5 - 0.497 * 0.02) / 2];
-/** Above this are only ears and horns, in the numbers of his model. */
+/** The masks have numbers of their own; this is the way from there to the bone
+ * of his head, in metres. */
+const HEAD = new M4()
+  .makeTranslation(0.0006, -0.6451, -0.0292)
+  .scale(new V(1, 1, 1).multiplyScalar(0.92456));
+/** Above this are only ears and horns. */
 const BROW = 0.895;
-/** The middle of a mask on his face, in the numbers of his model. */
+/** The middle of a mask on his face. */
 export const MIDDLE = new V(0, 0.776, 0.16);
 const soft = (x) => {
   x = Math.max(0, Math.min(1, x));
@@ -86,6 +91,7 @@ export class Mask {
     /** Asked where it is while his hands have it: a matrix of the page, or null. */
     this.follow = null;
     this.middle = MIDDLE;
+    this.bind = HEAD;
     this.shapes = {};
   }
 
@@ -116,7 +122,7 @@ export class Mask {
       );
       this.mesh.matrixAutoUpdate = false;
       this.mesh.visible = false;
-      this.bind = this.him.give(this.mesh, "headx");
+      this.him.give(this.mesh, "headx");
     })());
   }
 

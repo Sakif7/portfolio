@@ -3,7 +3,6 @@
 // made of, blast.mjs what one sees of a shot.
 import * as THREE from "three";
 import { LEFT } from "../hero/walker.mjs";
-import { Arm } from "./arm.mjs";
 import { Blast, Chips, Mark } from "./blast.mjs";
 import { wrap } from "./mover.mjs";
 
@@ -49,6 +48,8 @@ export const ARMS = {
   },
   blade_out: { free: 0.42 },
   blade_in: { free: 0.42 },
+  // while another armour builds itself: see armour.mjs
+  armour_on: { free: 1.42 },
 };
 /** How he fights while the arm is a blade: see `bladed` in the walker. */
 const BLADED = { cut: "arm_cut_1", held: "arm_cut_3", guard: "blade_guard" };
@@ -57,6 +58,8 @@ const UPPER =
   /^(spine|neck|head|shoulderl|arm_\w+l$|forearm_\w+l$|handl$|(thumb|index|middle|ring|pinky)\w*l$)/;
 /** So long the key is down before it is more than a tap. */
 const LONG = 0.17;
+/** What doesn't burn on by itself. */
+const COLD = ["steel", "bell"];
 /** Here his hand is drawn back: so far it goes while nobody knows yet. */
 const DRAWN = 0.105;
 /**
@@ -67,7 +70,21 @@ const DRAWN = 0.105;
  */
 const RULES = { fill: 0.3, palm: 0.09, least: 0, big: 0.35, ray: [0.35, 0.95] };
 /** How far a shot carries, in metres. */
-const FAR = { palm: 26, cannon: 40 };
+const FAR = { palm: 26, cannon: 40, line: 60 };
+/**
+ * What comes out of the cannon, by armour. how: a method of Weapon; from: how
+ * far from his elbow it leaves, in metres; sec: how long until it's full.
+ */
+const KINDS = {
+  crimson: { how: "ray", from: 0.6, sec: 1.15 },
+  blades: { how: "line", from: 0.68, sec: 1 },
+  dragon: { how: "flame", from: 0.52, sec: 0.6 },
+  oni: { how: "shell", from: 0.6, sec: 1.3 },
+};
+/** The dragon's fire: how far it goes, how fast, and how long it lasts. */
+const FIRE = { far: 6.6, fast: 14.5, sec: 1.9 };
+/** The shell: how fast it flies, how fast it sinks, and how wide it bursts. */
+const SHELL = { fast: 27, sinks: 7, wide: 2.7 };
 
 const FORE = "forearm_stretchl";
 
@@ -155,10 +172,19 @@ export class Weapon {
   constructor(o) {
     Object.assign(this, o);
     this.walker = o.him.walker;
-    this.arm = new Arm(o.him);
     this.blast = new Blast(o.scene);
     this.chips = new Chips(o.scene, o.light);
     this.mark = new Mark(o.scene);
+    /** The metal arm of the armour he has on: see take(). */
+    this.arm = null;
+    this.kind = KINDS.crimson;
+    this.shut = 0; // seconds until it's a weapon again
+    this.gives = false; // it stays a hand: another armour is about to come
+    this.soon = []; // what happens a moment later: { t, act }
+    this.stream = null; // the fire, while it comes
+    this.ball = null; // the shell, on its way
+    this.burning = []; // what it has set on fire: { at, t, owed }
+    this.flare = null; // the light where something bursts: { at, k }
     this.down = false;
     this.held = 0;
     this.still = false; // he holds the cannon for a picture
@@ -180,7 +206,17 @@ export class Weapon {
     this.shotTo = new V();
     this.t = 0;
     this.walker.point = (dt) => this.lead(dt);
-    this.lines(o.him.part.arm_blade);
+  }
+
+  /** His arm is that of another armour now: it shoots in its own way. */
+  take(suit) {
+    const { walker } = this;
+    this.arm = suit.ready();
+    this.kind = KINDS[suit.name];
+    this.gives = false;
+    this.lines(suit.part.arm_blade);
+    // a blade stays a blade
+    if (walker.bladed) this.arm.become("blade", 0.2);
   }
 
   // where on his forearm the edge of the blade begins and ends
@@ -219,7 +255,12 @@ export class Weapon {
   }
 
   get busy() {
-    return !!this.move || this.arm.shape === null;
+    return !!this.move || !!this.stream || !!this.beam;
+  }
+
+  /** He changes his armour: for so long the arm is no weapon. */
+  changes(sec) {
+    this.shut = sec;
   }
 
   // ---- what he is asked to do
@@ -244,6 +285,10 @@ export class Weapon {
   press() {
     this.down = true;
     this.held = 0;
+    if (this.shut > 0) {
+      this.asked = this.t;
+      return;
+    }
     const m = this.move;
     if (m) {
       // one after the other
@@ -262,7 +307,7 @@ export class Weapon {
   /** His arm becomes a blade, or a hand again. */
   blade() {
     const { walker } = this;
-    if (this.move?.name.endsWith("cannon")) return;
+    if (this.move?.name.endsWith("cannon") || this.shut > 0) return;
     const on = !walker.bladed;
     walker.bladed = on ? BLADED : null;
     this.change(on ? "blade" : "hand");
@@ -436,7 +481,7 @@ export class Weapon {
   }
 
   /** The end of the cannon. */
-  muzzle(out, far = 0.6) {
+  muzzle(out, far = this.kind.from) {
     return this.arm.along(far, out);
   }
 
@@ -556,6 +601,295 @@ export class Weapon {
     this.tell?.("ray", { k });
   }
 
+  // what a big shot takes out of his arm, and what it does to him
+  spend(to, flash = 1.2) {
+    const [least, most] = this.rules.ray;
+    this.power = Math.max(0, this.power - least - (most - least) * this.load);
+    this.rest = 0;
+    this.flash = flash;
+    this.shotTo.copy(to);
+    this.arm.vents = 1;
+    this.load = 0;
+    this.shake?.(1.1);
+    this.sound?.loading(null);
+  }
+
+  /**
+   * The cannon of the blades: a line as thin as an edge that goes through
+   * everything. What it went through comes apart a moment later, one after the
+   * other.
+   */
+  line() {
+    const k = 0.45 + 0.55 * this.load;
+    this.see(FAR.line, this.sees());
+    const from = this.muzzle(new V());
+    const way = this.way(from, FAR.line);
+    const end = this.end(from, way, FAR.line, 1 + k);
+    for (const t of this.things()) t.through?.(from, way, end.far, 1 + k);
+    this.blast.line((v) => this.muzzle(v), end.at, this.load);
+    const back = way.clone().negate();
+    const met = this.things()
+      .flatMap((t) => t.all?.(from, way, end.far, 0.24) ?? [])
+      .sort((a, b) => a.far - b.far);
+    met.forEach((m, i) => {
+      this.soon.push({
+        t: 0.2 + i * 0.085,
+        act: () => {
+          m.hit(way, 1.7 + k);
+          this.blast.hit(m.at, back, 1.35);
+          this.shake?.(0.6);
+          this.sound?.struck(1.4, m.at.distanceTo(this.mover.p));
+        },
+      });
+    });
+    this.soon.push({
+      t: 0.06,
+      act: () => this.land({ end, hit: null, way, k: 1.4 + k }),
+    });
+    this.sound?.line(k);
+    this.spend(end.at, 1.35);
+    this.tell?.("ray", { k });
+  }
+
+  /**
+   * The cannon of the oni: something heavy that burns, flies in a bow and
+   * bursts where it comes down.
+   */
+  shell() {
+    const k = 0.45 + 0.55 * this.load;
+    this.see(FAR.cannon, this.sees());
+    const at = this.muzzle(new V());
+    const way = this.way(at, FAR.cannon);
+    const sky = !!this.sky?.();
+    const far = sky ? 22 : Math.min(FAR.cannon, this.goal.distanceTo(at));
+    const v = way.clone().multiplyScalar(SHELL.fast);
+    v.y += (SHELL.sinks * far) / SHELL.fast / 2;
+    const u = v.clone().normalize();
+    this.blast.ring(at, u, 0.1, 1.15, { sec: 0.32 });
+    this.blast.ring(at.clone().addScaledVector(u, 0.5), u, 0.1, 0.8, {
+      sec: 0.3,
+      wait: 0.03,
+      n: 5,
+    });
+    this.blast.stars[0].flash((p) => p.copy(at), {
+      tone: [1, 0.2, 0.16],
+      size: 1.25,
+      sec: 0.26,
+    });
+    this.blast.smoke.puff(at, 7, u.clone().multiplyScalar(2.6), {
+      r: 0.1,
+      size: 0.34,
+      life: 1.3,
+      wild: 1.1,
+    });
+    const lance = this.blast.comet(at.clone(), u, 9);
+    this.ball = { at, v, u, k, sky, t: 0, owed: 0, far, lance };
+    lance.from = (p) => p.copy(at).addScaledVector(u, -1.4);
+    lance.to = (p) => p.copy(at).addScaledVector(u, 0.24);
+    this.sound?.mortar(k);
+    this.spend(at, 1.5);
+    this.shake?.(1.4);
+    this.tell?.("ray", { k });
+  }
+
+  // the shell on its way
+  flies(dt) {
+    const b = this.ball;
+    const { at, v, u, k } = b;
+    b.t += dt;
+    v.y -= SHELL.sinks * dt;
+    const l = v.length();
+    u.copy(v).divideScalar(l);
+    const step = l * dt;
+    let hit = null;
+    for (const t of this.things()) {
+      const m = t.meet(at, u, step + 0.12, 0.16);
+      if (m && m.far < (hit?.far ?? Infinity)) hit = m;
+    }
+    const end = b.sky
+      ? { what: null, far: step }
+      : cast(this.ground, at, u, hit ? hit.far : step, this.sea);
+    at.addScaledVector(u, end.what || !hit ? end.far : hit.far);
+    b.owed += dt * 90;
+    while (b.owed > 1) {
+      b.owed--;
+      const p = at.clone().addScaledVector(u, -Math.random() * step - 0.2);
+      this.blast.fire.puff(p, 1, u.clone().multiplyScalar(-1.5), {
+        r: 0.05,
+        size: 0.25,
+        life: 0.4,
+        wild: 0.7,
+      });
+      if (Math.random() < 0.3)
+        this.blast.smoke.puff(p, 1, UP, { size: 0.2, life: 1, wild: 0.3 });
+    }
+    const up = b.sky && b.t * SHELL.fast > b.far;
+    if (!end.what && !hit && !up && b.t < 3) return;
+    b.lance.sec = 0;
+    b.lance.mesh.visible = false;
+    this.ball = null;
+    if (up) {
+      this.sky?.()?.(at, u, 1 + k);
+      return;
+    }
+    this.burst(at, end.what && !hit ? end.n : u.clone().negate(), {
+      k,
+      hit,
+      what: hit ? hit.what : end.what,
+      way: u,
+    });
+  }
+
+  // it bursts: whatever is near flies away from it
+  burst(at, n, { k, hit, what, way }) {
+    const big = 0.8 + 0.35 * k;
+    hit?.hit(way, 2.4);
+    for (const t of this.things()) {
+      for (const m of t.round?.(at, SHELL.wide * big) ?? []) {
+        if (m.key === hit?.key) continue;
+        const near = 1 - m.far / (SHELL.wide * big + 0.4);
+        this.soon.push({
+          t: 0.02 + m.far * 0.03,
+          act: () => m.hit(m.way, 1.5 + 1.2 * near),
+        });
+      }
+      t.felt?.(at, 2.4);
+    }
+    if (what === "water") this.wet?.(at, 2.3);
+    const { ground } = this;
+    const floor = ground.height(at.x, at.z);
+    const low = what === "ground" || (what !== "water" && at.y - floor < 1.3);
+    this.blast.bang(at, n, big, what === "ground");
+    if (low)
+      this.chips.throw(
+        new V(at.x, floor + 0.05, at.z),
+        34,
+        new V(0, 4.2, 0).addScaledVector(n, 1.2),
+        {
+          tones: [
+            [0.07, 0.055, 0.035],
+            [0.14, 0.12, 0.09],
+            [0.03, 0.028, 0.025],
+          ],
+          size: [0.02, 0.09],
+          thin: 0.7,
+          wild: 4.4,
+          r: 0.4,
+        },
+      );
+    const d = at.distanceTo(this.mover.p);
+    this.flare = { at: at.clone().addScaledVector(n, 0.5), k: 1.6 };
+    this.shake?.(clamp(2 - d / 9, 0.35, 1.7));
+    this.sound?.bang(k, d);
+    this.tell?.("hit", { at, k: 2.4, what });
+  }
+
+  /**
+   * The cannon of the dragon: a stream of fire, as long as the key is down and
+   * there is something left. When it's let go what is on its way still comes.
+   */
+  flame() {
+    const s = this.stream;
+    if (s) s.until = s.t + 0.14;
+    else this.breathe(0.5);
+  }
+
+  breathe(until = Infinity) {
+    this.stream = { t: 0, until, owed: 0, spread: 0, black: 0, met: new Map() };
+    this.tell?.("ray", { k: 1 });
+    this.sound?.loading(null);
+    this.sound?.breath(true);
+    this.shake?.(0.7);
+    this.arm.vents = 1;
+    const at = this.muzzle(new V());
+    const u = this.muzzle(new V(), 1.4).sub(at).normalize();
+    this.blast.ring(at, u, 0.08, 0.75, { sec: 0.28 });
+  }
+
+  burns(dt) {
+    const s = this.stream;
+    s.t += dt;
+    const { fire } = this.blast;
+    const from = this.muzzle(new V());
+    // it goes where the mouth points, and it is never quite still
+    const way = this.muzzle(new V(), 1.4).sub(from).normalize();
+    const sway = 0.035;
+    way.x += Math.sin(s.t * 17) * sway;
+    way.y += Math.sin(s.t * 23 + 1) * sway * 0.7;
+    way.normalize();
+    s.owed += dt * 175;
+    while (s.owed > 1) {
+      s.owed--;
+      fire.puff(from, 1, way.clone().multiplyScalar(FIRE.fast), {
+        r: 0.045,
+        size: 0.5,
+        life: 0.66,
+        wild: 0.85,
+        slow: 2.1,
+        even: 0.82,
+      });
+    }
+    const reach = FIRE.far * Math.min(1, 0.25 + s.t * 2.6);
+    const sky = this.sky?.();
+    const end = sky
+      ? { at: from.clone().addScaledVector(way, reach), far: reach, what: null }
+      : cast(this.ground, from, way, reach, this.sea);
+    // where it meets something it runs along it
+    if (end.what && end.what !== "water") {
+      s.spread += dt * 46;
+      while (s.spread > 1) {
+        s.spread--;
+        const a = Math.random() * Math.PI * 2;
+        const d = new V(Math.cos(a), Math.sin(a * 1.7) * 0.4, Math.sin(a));
+        d.addScaledVector(end.n, -d.dot(end.n)).addScaledVector(end.n, 0.35);
+        fire.puff(end.at, 1, d.addScaledVector(way, 0.8).multiplyScalar(3), {
+          r: 0.12,
+          size: 0.4,
+          life: 0.6,
+          wild: 0.5,
+          slow: 3,
+        });
+      }
+      s.black += dt;
+      if (s.black > 0.3 && end.what === "ground") {
+        s.black = 0;
+        this.blast.scorch(end.at, end.n, 0.62);
+      }
+    } else if (end.what === "water" && Math.random() < dt * 9)
+      this.wet?.(end.at, 0.6);
+    // what it goes over burns: first it's scorched, then it falls apart
+    for (const t of this.things())
+      for (const m of t.all?.(from, way, end.far, 0.36) ?? []) {
+        let c = s.met.get(m.key);
+        if (!c) {
+          s.met.set(m.key, (c = { t: 0, done: 0 }));
+          m.hit(way, 0.8);
+          if (!COLD.includes(m.what))
+            this.burning.push({ at: m.at.clone(), t: 2.4, owed: 0 });
+        }
+        c.t += dt;
+        if (c.t < 0.42 || c.done) continue;
+        c.done = 1;
+        m.hit(way, 1.7);
+        this.blast.hit(m.at, way.clone().negate(), 1.1);
+      }
+    for (const t of this.things())
+      if (Math.random() < dt * 5) t.through?.(from, way, end.far, 0.7);
+    this.power = Math.max(0, this.power - (dt * this.rules.ray[1]) / FIRE.sec);
+    this.rest = 0;
+    this.flash = 0.75 + 0.35 * Math.random();
+    this.shotTo.copy(from).addScaledVector(way, Math.min(end.far, 3.2));
+    this.shake?.(0.24);
+    if (s.t > s.until || (sky && s.t > 0.9 && s.until === Infinity)) {
+      sky?.(end.at, way, 1.6);
+      this.stream = null;
+      this.sound?.breath(false);
+      this.sound?.vent();
+      const { smoke } = this.blast;
+      smoke.puff(from, 5, way.clone().multiplyScalar(1.6), { size: 0.26 });
+    }
+  }
+
   // what a shot does where it ends
   land({ end, hit, way, k, more = false }) {
     if (!end.what && !hit) return;
@@ -586,6 +920,7 @@ export class Weapon {
     const idle = !m || (!m.name.endsWith("palm") && m.t > ARMS[m.name].free);
     if (
       idle &&
+      !this.shut &&
       this.t - this.asked < 0.5 &&
       !walker.biting &&
       !walker.dodging
@@ -607,6 +942,7 @@ export class Weapon {
   /** Once a frame, after he has moved. */
   update(dt) {
     this.t += dt;
+    this.shut = Math.max(0, this.shut - dt);
     const { arm } = this;
     if (this.down) this.held += dt;
     this.rest += dt;
@@ -615,7 +951,7 @@ export class Weapon {
 
     if (this.due) {
       if (this.due.endsWith("palm")) this.shot();
-      else if (this.due.endsWith("cannon")) this.ray();
+      else if (this.due.endsWith("cannon")) this[this.kind.how]();
       else this.pierce();
       this.due = null;
     }
@@ -653,7 +989,8 @@ export class Weapon {
 
     arm.palmTo = palm && m.t > 0.045 && m.t < o.free - 0.08 ? 1 : 0;
     this.cannon(dt, m, palm, o);
-    if (arm.goal !== "cannon" && arm.goal !== this.own) this.change(this.own);
+    if (arm.goal !== "cannon" && arm.goal !== this.own && !this.shut)
+      this.change(this.own);
     arm.update(dt);
 
     if (this.late && (this.late.t -= dt) <= 0) {
@@ -661,6 +998,20 @@ export class Weapon {
       this.late = null;
       this.land(l);
     }
+    this.soon = this.soon.filter((q) => {
+      if ((q.t -= dt) > 0) return true;
+      q.act();
+      return false;
+    });
+    if (this.stream) {
+      if (m) this.burns(dt);
+      else {
+        this.stream = null;
+        this.sound?.breath(false);
+      }
+    }
+    if (this.ball) this.flies(dt);
+    this.smoulder(dt);
     // he does something else already: then it breaks off
     if (this.beam && !m) {
       const { lance } = this.beam;
@@ -676,7 +1027,12 @@ export class Weapon {
     this.glow.at.copy(from);
     const own = palm ? arm.palm * 0.16 : this.load * 0.55;
     this.glow.k = this.flash * 1.7 + own;
-    if (this.u?.shot) {
+    if (this.flare && (this.flare.k -= dt * 4.2) <= 0) this.flare = null;
+    if (this.u?.shot && this.flare) {
+      const { at, k } = this.flare;
+      this.u.shot.value.set(at.x, at.y, at.z, k);
+      this.u.shotTo.value.copy(at);
+    } else if (this.u?.shot) {
       this.u.shot.value.set(
         from.x,
         from.y,
@@ -696,6 +1052,25 @@ export class Weapon {
     this.blast.update(dt, this.t);
     this.mark.update(dt, this.t);
     this.chips.update(dt, (x, z) => this.ground.height(x, z));
+  }
+
+  // what was set on fire goes on for a while
+  smoulder(dt) {
+    this.burning = this.burning.filter((q) => {
+      q.t -= dt;
+      q.owed += dt * 16 * Math.min(1, q.t);
+      while (q.owed > 1) {
+        q.owed--;
+        this.blast.fire.puff(q.at, 1, new V(0, 1.1, 0), {
+          r: 0.16,
+          size: 0.24,
+          life: 0.6,
+          wild: 0.35,
+          slow: 1.5,
+        });
+      }
+      return q.t > 0;
+    });
   }
 
   // held: it becomes the cannon
@@ -732,21 +1107,35 @@ export class Weapon {
     if (m.t < o.fire) {
       if (arm.shape === "cannon") {
         arm.clawsTo = 0.45 + 0.4 * this.load;
-        this.load = Math.min(this.still ? 0.6 : 1, this.load + dt / 1.15);
-        this.sound?.loading(this.still ? null : this.load);
+        this.load = Math.min(
+          this.still ? 0.6 : 1,
+          this.load + dt / this.kind.sec,
+        );
+        this.sound?.loading(this.still || this.stream ? null : this.load);
         this.owed = (this.owed ?? 0) + dt * (5 + 7 * this.load);
-        if (this.owed > 1) {
+        if (this.owed > 1 && !this.stream) {
           this.owed = 0;
           // light is drawn into it
-          const at = this.muzzle(new V(), 0.52);
+          const at = this.muzzle(new V(), this.kind.from - 0.08);
           const u = this.muzzle(new V(), 0.9).sub(at).normalize();
           this.blast.ring(at, u, 0.34, 0.05, { sec: 0.3, n: 3 });
         }
       }
+      // the dragon doesn't wait until it's let go
+      const { stream } = this;
+      if (
+        this.kind.how === "flame" &&
+        !stream &&
+        !this.still &&
+        this.down &&
+        this.load > 0.55
+      )
+        this.breathe();
+      if (stream && (this.power <= 0.01 || stream.t > 4)) m.wait = undefined;
       if (!this.down && !this.still) m.wait = undefined;
       return;
     }
-    arm.clawsTo = this.beam ? 1 : 0.1;
+    arm.clawsTo = this.beam || this.stream ? 1 : 0.1;
     if (m.t > o.fire + 0.5 && arm.goal === "cannon") {
       this.change(this.own);
       this.sound?.vent();
@@ -757,7 +1146,7 @@ export class Weapon {
   // away he needs the hand for a moment
   get own() {
     const { bladed, scabbard } = this.walker;
-    return bladed && !scabbard ? "blade" : "hand";
+    return bladed && !scabbard && !this.gives ? "blade" : "hand";
   }
 
   // into another shape
@@ -797,7 +1186,6 @@ export class Weapon {
   }
 
   dispose() {
-    this.arm.dispose();
     this.blast.dispose();
     this.chips.dispose();
     this.mark.dispose();

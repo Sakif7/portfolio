@@ -1,6 +1,6 @@
-import type { ArmShape, Pose, Wear, Worn } from "../engine/game.mjs";
+import type { Armour, ArmShape, Pose, Wear, Worn } from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { By, Key } from "./parts";
+import { ARMOURS, By, Key, Pick } from "./parts";
 
 const CLOAK: { name: Wear; label: string }[] = [
   { name: "off", label: "Off" },
@@ -18,56 +18,23 @@ const MASK: { name: Worn["how"]; label: string }[] = [
   { name: "side", label: "At the side" },
 ];
 
-/** One row to pick from, with its name in front. */
-function Pick<Name extends string>({
-  title,
-  from,
-  now,
-  onPick,
-}: {
-  title: string;
-  from: { name: Name; label: string }[];
-  now: Name;
-  onPick: (name: Name) => void;
-}) {
-  const id = `photo-${title.toLowerCase()}`;
-  return (
-    <>
-      <span id={id} className={css.pick}>
-        {title}
-      </span>
-      <ul className={css.poses} aria-labelledby={id}>
-        {from.map((p) => (
-          <li key={p.name}>
-            <button
-              type="button"
-              aria-pressed={now === p.name}
-              onClick={() => onPick(p.name)}
-            >
-              {p.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
 /**
- * Photo mode: a pose, his face, his metal arm, the cloak, how soft the
- * background is, and the picture.
+ * Photo mode: a pose, his face, his armour and what its arm is, the cloak, how
+ * soft the background is, and the picture.
  */
 export function Photo({
   poses,
   pose,
   faces,
   face,
+  armour,
   arm,
   wear,
   mask,
   blur,
   onPose,
   onFace,
+  onArmour,
   onArm,
   onWear,
   onMask,
@@ -79,6 +46,7 @@ export function Photo({
   pose: string | null;
   faces: Pose[];
   face: string;
+  armour: Armour;
   arm: ArmShape;
   wear: Wear;
   /** Null: he has none yet. */
@@ -86,6 +54,7 @@ export function Photo({
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
+  onArmour: (name: Armour) => void;
   onArm: (shape: ArmShape) => void;
   onWear: (what: Wear) => void;
   onMask: (how: Worn["how"]) => void;
@@ -103,6 +72,7 @@ export function Photo({
           onPick={(name) => onPose(name || null)}
         />
         <Pick title="Face" from={faces} now={face} onPick={onFace} />
+        <Pick title="Armour" from={ARMOURS} now={armour} onPick={onArmour} />
         <Pick title="Arm" from={ARM} now={arm} onPick={onArm} />
         <Pick title="Cloak" from={CLOAK} now={wear} onPick={onWear} />
         {mask ? (

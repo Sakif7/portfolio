@@ -203,6 +203,27 @@ export class Targets {
     return all.length ? all.reduce((a, b) => (b.far < a.far ? b : a)) : null;
   }
 
+  /** What stands round a place, and which way it would fly from there. */
+  round(at, wide) {
+    const { cutting, dolls } = this;
+    const from = new V();
+    const out = [];
+    const near = (q, x, z, meet) => {
+      const way = new V(x - at.x, 0, z - at.z);
+      const far = way.length();
+      if (far > wide) return;
+      way.normalize();
+      from.set(at.x, this.ground.height(x, z) + 0.95, at.z);
+      const m = meet(q, from.addScaledVector(way, far - 0.6), way, 1.2, 0.2);
+      if (m) out.push({ ...m, far, way });
+    };
+    for (const p of cutting.poles)
+      near(p, p.at.x, p.at.z, (...o) => cutting.meet(...o));
+    for (const d of dolls.list)
+      near(d, d.at.x, d.at.z, (...o) => dolls.meet(...o));
+    return out;
+  }
+
   // the shrine's bell
   brass(from, way, far, wide) {
     const d = this.bell.clone().sub(from);

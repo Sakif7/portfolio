@@ -165,6 +165,7 @@ export function Garden({
     sound,
     ended,
     evening,
+    armour,
     wear,
     mask,
     arm,
@@ -330,6 +331,13 @@ export function Garden({
         return setFilm(detail);
       case "evening":
         return remember({ evening: detail });
+      case "armour": {
+        const { arm: tried } = recall();
+        return remember({
+          armour: detail,
+          arm: tried.includes("armour") ? tried : [...tried, "armour"],
+        });
+      }
       case "wear":
         return remember({ wear: detail });
       case "mask":
@@ -430,6 +438,7 @@ export function Garden({
         stamps: recall().stamps,
         resume: takeSpot(),
         evening: recall().evening,
+        armour: recall().armour,
         wear: recall().wear,
         mask: recall().mask,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -681,7 +690,7 @@ export function Garden({
           <Line key={line}>{line}</Line>
         ) : hints ? (
           <Hints />
-        ) : range && where === "garden" && arm.length < 3 ? (
+        ) : range && where === "garden" ? (
           <ArmLines tried={arm} />
         ) : null
       ) : null}
@@ -745,6 +754,7 @@ export function Garden({
         <Menu
           sound={sound}
           found={stamps.length}
+          armour={armour}
           evening={ended ? evening : null}
           onResume={() => show("play")}
           onBook={() => {
@@ -753,6 +763,11 @@ export function Garden({
           }}
           onMap={() => show("map")}
           onPhoto={() => show("photo")}
+          onArmour={(next) => {
+            // back in the garden he changes: it's worth seeing
+            show("play");
+            game.current?.armour(next);
+          }}
           onSound={() => {
             remember({ sound: !sound });
             game.current?.sound.mute(sound);
@@ -770,6 +785,7 @@ export function Garden({
           pose={pose}
           faces={lists.faces}
           face={face}
+          armour={armour}
           arm={shape}
           wear={wear}
           mask={mask}
@@ -783,6 +799,7 @@ export function Garden({
             setFace(next);
             game.current?.face(next);
           }}
+          onArmour={(next) => game.current?.armour(next)}
           onArm={(next) => {
             setShape(next);
             if (next === "cannon") setPose(null);

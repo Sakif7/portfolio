@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 
+import type { Armour } from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { type Pad, Key, Walk } from "./parts";
+import { ARMOURS, type Pad, Key, Pick, Walk } from "./parts";
 
 /** What the keys do on a walk, and which button of a gamepad does the same; null: none. */
 const KEYS: [key: string, what: string, pad?: Pad | null][] = [
@@ -18,6 +19,7 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
     "his metal arm becomes a blade, and a hand again",
     ["\u2190", "\u2190"],
   ],
+  ["T", "another of his armours", ["RS", "R3"]],
   ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
   ["G", "his mask from the festival: to the side, off, on again"],
   ["Q", "the wind shows the way", ["\u2191", "\u2191"]],
@@ -29,11 +31,13 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
 export function Menu({
   sound,
   found,
+  armour,
   evening,
   onResume,
   onBook,
   onMap,
   onPhoto,
+  onArmour,
   onSound,
   onEvening,
   onLeave,
@@ -41,12 +45,15 @@ export function Menu({
   sound: boolean;
   /** Stamps found so far. */
   found: number;
+  /** What he has on. */
+  armour: Armour;
   /** Which light there is; null as long as the book isn't full. */
   evening: boolean | null;
   onResume: () => void;
   onBook: () => void;
   onMap: () => void;
   onPhoto: () => void;
+  onArmour: (name: Armour) => void;
   onSound: () => void;
   onEvening: () => void;
   onLeave: () => void;
@@ -84,6 +91,14 @@ export function Menu({
             <button type="button" onClick={onPhoto}>
               Photo mode
             </button>
+          </li>
+          <li className={css.armour}>
+            <Pick
+              title="Armour"
+              from={ARMOURS}
+              now={armour}
+              onPick={onArmour}
+            />
           </li>
           <li>
             <button type="button" aria-pressed={sound} onClick={onSound}>

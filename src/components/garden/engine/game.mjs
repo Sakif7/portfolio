@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import rig from "../hero/rig.json";
 import { FACES } from "../hero/face.mjs";
-import { POSES } from "../hero/walker.mjs";
+import { LEFT, POSES } from "../hero/walker.mjs";
+import { ARMOURS, Armours } from "./armour.mjs";
 import { Prayer } from "./bell.mjs";
 import { Controls } from "./controls.mjs";
 import { Cutting } from "./cutting.mjs";
@@ -120,6 +121,7 @@ function picture(url) {
  * @param o.words     (lines) => { say, code }: a program in words, for the
  *                    screens in the hall
  * @param o.wear      "off", "cloak" or "hood": what he wears over his coat
+ * @param o.armour    which of his armours he has on: see ARMOURS
  * @param o.mask      { kind, how }: the mask he has, and where he wears it
  * @param o.calm      for visitors who asked for less motion: the camera cuts
  *                    instead of flying, and nothing sways or shakes
@@ -311,6 +313,65 @@ export async function startGame(canvas, o) {
       return place?.salute ? (...how) => place.salute(...how) : null;
     },
   });
+  // his armour, and the arm that belongs to it
+  let again = null;
+  const armours = new Armours({
+    him,
+    light,
+    get: (name) =>
+      (o.get ?? read)(
+        `${o.base ?? "/garden/"}armour/${name}.glb`,
+        undefined,
+        o.signal,
+      ),
+    // only a hand can change
+    free: () => {
+      // for a photo he may hold the cannon: then he does again afterwards
+      if (weapon.still) {
+        weapon.hold();
+        again = "cannon";
+      }
+      if (weapon.busy) return false;
+      weapon.gives = true;
+      if (weapon.arm.goal !== "hand") weapon.arm.become("hand", 0.16);
+      return weapon.arm.shape === "hand";
+    },
+    hold: (suit) => {
+      weapon.take(suit);
+      if (again) weapon.hold(again);
+      again = null;
+    },
+    begin: (sec) => {
+      sound.armour();
+      const still =
+        !walker.busy &&
+        !walker.airborne &&
+        !walker.out &&
+        !walker.bladed &&
+        mover.speed < 0.3 &&
+        state.mode === "play";
+      const name = walker.has("armour_on") ? "armour_on" : null;
+      // he looks at his fist and throws his arm out; on the way somewhere it's
+      // only the arm
+      if (name && still) {
+        walker.arms = null;
+        walker.begin(name, 0.12);
+      } else if (name && !walker.busy && !walker.arms)
+        walker.arms = {
+          name,
+          t: 0.2,
+          k: 0,
+          told: {},
+          only: LEFT,
+          quick: true,
+        };
+      const wait = name && still ? 0.36 : 0.12;
+      weapon.changes(sec + wait);
+      return wait;
+    },
+  });
+  weapon.take(armours.now);
+  if (o.armour) void armours.wear(o.armour, { now: true });
   const targets = new Targets({
     world,
     light,
@@ -387,6 +448,14 @@ export async function startGame(canvas, o) {
     // there is no room for a mask beside a hood
     if (next === "hood" && mask.how === "side") mask.turn("face");
     tell("wear", next);
+  }
+  /** Another of his armours: the next one, or what is asked for. */
+  function armour(what) {
+    const next = ARMOURS.includes(what)
+      ? what
+      : ARMOURS[(ARMOURS.indexOf(armours.goal) + 1) % ARMOURS.length];
+    void armours.wear(next).then((on) => on && tell("armour", next));
+    return true;
   }
   /** His mask on his face, at the side of his head, or put away. */
   function masked(how) {
@@ -1505,6 +1574,7 @@ export async function startGame(canvas, o) {
         "cloak",
         "arm",
         "blade",
+        "armour",
       ].includes(name);
       if (prayer.on && hands) return (prayer.leave(), true);
       if (errand.on && hands) return ((errand.on = false), true);
@@ -1518,6 +1588,7 @@ export async function startGame(canvas, o) {
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
       if (name === "mask") return masked();
+      if (name === "armour") return armour();
       if (name === "back" || name === "menu")
         return (tell("key", "menu"), true);
       if (name === "map" || name === "book" || name === "photo")
@@ -1534,6 +1605,7 @@ export async function startGame(canvas, o) {
     }
     if (name === "cloak") return mode === "photo" && (wear(), true);
     if (name === "mask") return mode === "photo" && masked();
+    if (name === "armour") return mode === "photo" && armour();
     if (name === "arm" || name === "blade") return false;
     tell("key", name);
     return name !== "enter" && name !== "cut";
@@ -1705,6 +1777,7 @@ export async function startGame(canvas, o) {
       cutting.update(dt, edges, walker.quiet, mover.p);
       targets.update(t, dt, edges, mover.p);
     }
+    armours.update(dt, mover.p);
     weapon.update(dt);
     gleam.update(dt);
     game?.update(dt, real);
@@ -1957,6 +2030,7 @@ export async function startGame(canvas, o) {
     /** An emotion for a photo; null: as he feels. */
     face: (name) => (face.held = name),
     wear,
+    armour,
     mask: masked,
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
@@ -1991,6 +2065,7 @@ export async function startGame(canvas, o) {
       cutting,
       targets,
       weapon,
+      armours,
       armed,
       props,
       camera,
@@ -2025,6 +2100,7 @@ export async function startGame(canvas, o) {
       for (const b of Object.values(beyond)) b.site?.dispose();
       cutting.dispose();
       targets.dispose();
+      armours.dispose();
       weapon.dispose();
       mask.dispose();
       rack.dispose();

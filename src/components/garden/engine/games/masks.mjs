@@ -192,7 +192,7 @@ export default class Masks {
     const q = new Q().setFromRotationMatrix(
       new M4().makeBasis(x, y, new V().crossVectors(x, y)),
     );
-    // where it goes: his head, in the numbers of his model
+    // where it goes: his head, in the numbers of the mask
     const seat = b.headx.matrixWorld
       .clone()
       .multiply(this.k.mask.bind)

@@ -25,7 +25,7 @@ function dice(seed) {
 
 // every plate of a mesh on its own: its corners as they are in the file, its
 // colour, the shade on it, and the bones it hangs on
-function plates({ geometry: { attributes: a, index } }) {
+export function plates({ geometry: { attributes: a, index } }) {
   const n = index.count;
   const take = (x, size) => {
     const out = new Float32Array(n * size);
@@ -111,6 +111,7 @@ function round(f, { o, u, e, f: s }) {
 function pairs(from, to, stays, roll) {
   const [n, m] = [from.length, to.length];
   const free = new Uint8Array(n).fill(1);
+  let left = n;
   const out = [];
   to.forEach((b, i) => {
     const mid = Math.floor((i * n) / m);
@@ -123,8 +124,13 @@ function pairs(from, to, stays, roll) {
         d = Math.min(d, Math.PI * 2 - d) + roll() * 0.5;
         if (d < least) [least, best] = [d, k];
       }
-    if (!stays) free[best] = 0;
     out.push([from[best], b, i / m, true]);
+    if (stays) return;
+    free[best] = 0;
+    // more places than plates: then some of them come in two
+    if (--left > 0) return;
+    free.fill(1);
+    left = n;
   });
   if (!stays)
     from.forEach((a, k) => {
@@ -160,9 +166,13 @@ const FLY_WHERE = /* glsl */ `
 }`;
 
 export class Arm {
-  /** @param him  what loadHim gives back */
-  constructor(him) {
-    const { part, poser } = him;
+  /**
+   * @param him   what loadHim gives back
+   * @param part  the pieces of the armour it belongs to
+   * @param wave  what else its plates do: see armour.mjs
+   */
+  constructor(him, part, wave) {
+    const { poser } = him;
     Object.assign(this, { him, part, P: poser });
     /** How strongly its lines burn, 0 to 1 and over. */
     this.charge = { value: 1 };
@@ -193,6 +203,7 @@ export class Arm {
       burns: { value: new THREE.Vector2(...lights) },
     };
     const flows = (s) => {
+      wave(s);
       s.uniforms.charge = this.charge;
       s.fragmentShader = s.fragmentShader
         .replace(
@@ -414,7 +425,9 @@ export class Arm {
     this.vents = to(this.vents, 0, 6);
     const { arm_palm: palm, arm_cannon: cannon } = this.part;
     const set = (mesh, name, x) => {
-      mesh.morphTargetInfluences[mesh.morphTargetDictionary[name]] = x;
+      // not every cannon has something that opens behind the elbow
+      const i = mesh.morphTargetDictionary?.[name];
+      if (i !== undefined) mesh.morphTargetInfluences[i] = x;
     };
     set(palm, "in", 1 - soft(this.palm * 2));
     set(palm, "open", soft(this.palm * 2 - 1));

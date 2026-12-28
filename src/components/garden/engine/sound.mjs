@@ -554,6 +554,38 @@ export class Sound {
     );
   }
 
+  /** The line of the blades. */
+  line(k) {
+    this.play("line", { loud: -12 + 3 * k, air: 1.6, rate: 1.07 - 0.1 * k });
+  }
+
+  /** The dragon breathes fire: on, until it's told to stop. */
+  breath(on) {
+    if (!this.ready) return;
+    if (on) this.play("flare", { loud: -14, air: 1 });
+    this.want("breath", on ? 1 : 0, -16, on ? 0.06 : 0.18);
+  }
+
+  /** The shell of the oni leaves. */
+  mortar(k) {
+    this.play("shell", { loud: -12 + 3 * k, air: 1.3, rate: 1.06 - 0.1 * k });
+  }
+
+  /** And it bursts, so many metres away. */
+  bang(k, far = 5) {
+    this.play("bang", {
+      loud: -9 + 3 * k - 10 * Math.log10(1 + far / 14),
+      at: far / 340,
+      rate: 1.05 - 0.09 * k,
+      air: 1.7,
+    });
+  }
+
+  /** Another armour: its plates let go, whirl round him and lock again. */
+  armour() {
+    this.play("suit", { loud: -16, air: 0.8, free: 1 });
+  }
+
   /** What it hits. k: 1 out of the palm, far: how far off, in metres. */
   struck(k = 1, far = 5) {
     this.play("struck", {

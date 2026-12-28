@@ -219,10 +219,30 @@ void main() {
   float up = smoothstep(-.34, .34, vP.y * .6 + (v - .5) * .9), a = smoothstep(0., .22, body) * mix(.62, .30, vT) * vK, glow = pow(1. - vT, 5.) * mix(.95, .35, up);
   gl_FragColor = vec4(mix(mix(dark, light, up), rim, glow) * a, a); }`;
 
+// ---- fire: tongues that are eaten up from their edge, white hot where they
+// are thick, crimson at the rim, and soot in the end
+const FIRE_V = `attribute vec4 iP, iV, iC; uniform float now; varying vec2 vP; varying float vT, vS, vK;
+void main() { float t = now - iP.w, s = t / iV.w; vT = s; vS = iC.y; vK = iC.z; vP = position.xy; if (t < 0. || s >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  vec3 p = iP.xyz + iV.xyz * (1. - exp(-iC.w * t)) / iC.w + vec3(0., .55, 0.) * t * t; vec4 q = viewMatrix * vec4(p, 1.);
+  // drawn out along the way it flies
+  vec2 w = (viewMatrix * vec4(iV.xyz, 0.)).xy; float l = length(w); w = l > .01 ? w / l : vec2(0., 1.); float grow = iC.x * (.22 + 1.05 * (1. - exp(-4.2 * s))), out_ = 1. + min(l * .055, .8) * (1. - s);
+  float a = (iC.y - .5) * 1.4 + t * (iC.y - .5) * 5.; vec2 o = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; q.xy += (w * o.y * out_ + vec2(w.y, -w.x) * o.x) * grow; gl_Position = projectionMatrix * q; }`;
+const FIRE_F = /* glsl */ `
+uniform vec3 hot, mid, rim, soot; varying vec2 vP; varying float vT, vS, vK;
+float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float r = length(vP), v = n(vP * vec2(2.3, 1.7) + vec2(vS * 37., vS * 19. - vT * 2.6)) * .6 + n(vP * vec2(5.1, 3.9) + vec2(-vS * 23., vS * 51. - vT * 5.)) * .4, body = 1. - r - (v - .28) * .74 - vT * vT * .85; if (body < 0.) discard;
+  float heat = body * 1.25 + (1. - vT) * .72 - .58, cold = smoothstep(.50, .86, vT + (v - .5) * .6);
+  vec3 c = mix(rim, mid, smoothstep(.06, .16, heat)); c = mix(c, hot, smoothstep(.40, .52, heat)); c = mix(c * vK, soot, cold);
+  // each tongue covers what is behind it: so they keep their shapes
+  float a = smoothstep(0., .07, body) * mix(1., .62 * (1. - vT), cold); gl_FragColor = vec4(c * a, a * .96); }`;
+
 /** Smoke where it hits, and out of the arm when it was fired. */
 export class Smoke {
-  constructor(scene, many = 90) {
-    Object.assign(this, { many, next: 0, clock: 0, fresh: false });
+  /** @param burns  it's fire, not smoke */
+  constructor(scene, many = 90, burns = false) {
+    Object.assign(this, { many, burns, next: 0, clock: 0, fresh: false });
     const g = new THREE.InstancedBufferGeometry();
     const quad = new THREE.PlaneGeometry(2, 2);
     g.index = quad.index;
@@ -247,11 +267,18 @@ export class Smoke {
       dark: { value: v3([0.03, 0.028, 0.034]) },
       rim: { value: v3([0.62, 0.004, 0.014]) },
     };
+    if (burns)
+      Object.assign(this.u, {
+        hot: { value: v3([3.8, 2.3, 1.75]) },
+        mid: { value: v3([1.2, 0.028, 0.02]) },
+        rim: { value: v3([0.5, 0.002, 0.008]) },
+        soot: { value: v3([0.022, 0.014, 0.018]) },
+      });
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        vertexShader: SMOKE_V,
-        fragmentShader: SMOKE_F,
+        vertexShader: burns ? FIRE_V : SMOKE_V,
+        fragmentShader: burns ? FIRE_F : SMOKE_F,
         uniforms: this.u,
         ...blend,
       }),
@@ -268,19 +295,29 @@ export class Smoke {
    * @param at    from where, r: how far round it
    * @param way   where it goes, in metres a second
    * @param size  how large each puff gets
+   * @param slow  how soon the air stops it; only for fire
+   * @param even  0 to 1: how much they all fly at one speed
    */
   puff(
     at,
     n,
     way,
-    { r = 0.06, size = 0.3, life = 1.2, wild = 0.7, k = 1 } = {},
+    {
+      r = 0.06,
+      size = 0.3,
+      life = 1.2,
+      wild = 0.7,
+      k = 1,
+      slow = 2.2,
+      even = 0,
+    } = {},
   ) {
     const rnd = (x) => (Math.random() * 2 - 1) * x;
     for (let j = 0; j < n; j++) {
       const i = this.next;
       this.next = (i + 1) % this.many;
       const l = life * (0.6 + Math.random() * 0.6);
-      const s = 0.3 + Math.random() * 0.9;
+      const s = even + (1 - even) * (0.3 + Math.random() * 0.9);
       this.p.setXYZW(
         i,
         at.x + rnd(r),
@@ -300,7 +337,7 @@ export class Smoke {
         size * (0.6 + Math.random() * 0.7),
         Math.random(),
         k,
-        0,
+        slow,
       );
       this.until = Math.max(this.until, this.clock + l + 0.1);
     }
@@ -410,7 +447,7 @@ export class Blast {
       hot: { value: v3(HEAT.hot) },
       rim: { value: v3(HEAT.rim) },
     });
-    this.lances = [0, 1, 2].map(() => {
+    this.lances = [0, 1, 2, 3].map(() => {
       const u = {
         ...color(),
         a: { value: new V() },
@@ -426,7 +463,7 @@ export class Blast {
       return { u, mesh: add(tube, LANCE_V, LANCE_F, u), t: 0, sec: 0 };
     });
     const flat = new THREE.PlaneGeometry(2, 2);
-    this.rings = Array.from({ length: 14 }, () => {
+    this.rings = Array.from({ length: 20 }, () => {
       const u = {
         ...color(),
         at: { value: new V() },
@@ -443,7 +480,7 @@ export class Blast {
         sec: 0,
       };
     });
-    this.burns = [0, 1, 2, 3].map(() => {
+    this.burns = [0, 1, 2, 3, 4, 5].map(() => {
       const u = {
         rim: { value: v3(HEAT.late) },
         x: { value: 1 },
@@ -461,12 +498,15 @@ export class Blast {
     this.sparks = new Sparks(scene, 0, 160, true);
     this.sparks.paint([1, 0.02, 0.05], [1, 0.1, 0.12], [1, 0.82, 0.78]);
     this.smoke = new Smoke(scene);
+    this.fire = new Smoke(scene, 300, true);
+    this.fire.mesh.renderOrder = 9;
   }
 
+  // the one that was used longest ago
   next(list) {
     const l = list.pop();
     list.unshift(l);
-    l.t = 0;
+    Object.assign(l, { t: 0, thin: 0, hair: false });
     return l;
   }
 
@@ -518,6 +558,107 @@ export class Blast {
     return { far, time };
   }
 
+  /**
+   * A line as thin as an edge. It's there at once, and hangs in the air for a
+   * moment after.
+   */
+  line(from, to, k = 1) {
+    const a = from(new V());
+    const u = to.clone().sub(a);
+    const far = u.length();
+    u.normalize();
+    const fix = a.clone();
+    const l = this.next(this.lances);
+    Object.assign(l, { from, sec: 0.2, thin: 0.105 + 0.06 * k, big: false });
+    l.u.b.value.copy(to);
+    l.u.core.value = 0.7;
+    l.u.wild.value = 0.4;
+    // what stays: as thin as a hair, where it went
+    const h = this.next(this.lances);
+    Object.assign(h, {
+      from: (v) => v.copy(fix),
+      sec: 0.85,
+      hair: true,
+      big: false,
+    });
+    h.u.b.value.copy(to);
+    h.u.core.value = 0.34;
+    h.u.wild.value = 0.15;
+    this.stars[0].flash((p) => from(p), {
+      tone: [1, 0.16, 0.18],
+      size: 1.1,
+      sec: 0.3,
+    });
+    // the air closes behind it
+    for (let i = 0; i < 9; i++) {
+      const s = 0.25 + i * (0.55 + i * 0.14);
+      if (s > far) break;
+      this.ring(a.clone().addScaledVector(u, s), u, 0.05, 0.62 - i * 0.035, {
+        wait: 0.012 * i,
+        sec: 0.3,
+      });
+    }
+    return { far };
+  }
+
+  /** Something heavy that burns, on its way: at: where it is, u: which way. */
+  comet(at, u, sec) {
+    const l = this.next(this.lances);
+    const [a, b] = [new V(), new V()];
+    Object.assign(l, {
+      from: (v) => v.copy(a.copy(at).addScaledVector(u, -1.5)),
+      to: (v) => v.copy(b.copy(at).addScaledVector(u, 0.24)),
+      sec,
+      big: true,
+      wide: 0.2,
+      owed: -99,
+    });
+    l.u.core.value = 0.5;
+    l.u.wild.value = 1.2;
+    return l;
+  }
+
+  /** It bursts: a ball of fire, a wave over the ground, and smoke. */
+  bang(at, n, k = 1, burn = true) {
+    const up = new V(0, 1, 0);
+    const p = at.clone().addScaledVector(n, 0.25);
+    for (const [i, size] of [1.5, 1].entries())
+      this.stars[i].flash((v) => v.copy(p), {
+        tone: [1, 0.24, 0.16],
+        size: size * k,
+        sec: 0.34 + 0.12 * i,
+      });
+    this.ring(p, up, 0.3, 3.5 * k, { sec: 0.5, n: 5 });
+    this.ring(p, up, 0.2, 2.2 * k, { sec: 0.42, wait: 0.06, n: 3 });
+    this.ring(p, n, 0.2, 1.7 * k, { sec: 0.34 });
+    const { fire, smoke } = this;
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const h = Math.random() ** 0.8;
+      const d = new V(Math.cos(a), 0, Math.sin(a))
+        .multiplyScalar(Math.sqrt(1 - h * h * 0.8))
+        .add(new V(0, h * 0.95, 0))
+        .addScaledVector(n, 0.3);
+      fire.puff(p, 1, d.multiplyScalar(6.4 * k), {
+        r: 0.14,
+        size: 0.62 * k,
+        life: 0.72,
+        wild: 0.8,
+        slow: 5,
+        even: 0.4,
+      });
+    }
+    smoke.puff(p, 12, up.multiplyScalar(1.5), {
+      r: 0.45 * k,
+      size: 0.72 * k,
+      life: 2.1,
+      wild: 1.7,
+    });
+    this.sparks.floor = at.y - (n.y > 0.5 ? 0 : 1.2);
+    this.sparks.throw(at, 90, 7.4, n);
+    if (burn) this.scorch(at, n, 1.35 * k, 9);
+  }
+
   /** The big one: it burns for sec seconds. from and to are asked all along. */
   ray(from, to, sec, r = 0.16) {
     const l = this.next(this.lances);
@@ -558,14 +699,18 @@ export class Blast {
       life: 0.9 + 0.35 * k,
       wild: 0.55 + 0.3 * k,
     });
-    if (!burn) return;
+    if (burn) this.scorch(at, n, 0.42 * (0.7 + 0.5 * k), 5 + 2 * k);
+  }
+
+  /** A burnt place on the ground. */
+  scorch(at, n, size, sec = 6) {
     const l = this.next(this.burns);
-    l.sec = 5 + 2 * k;
+    l.sec = sec;
     l.u.seed.value = Math.random() * 20;
-    l.mesh.position.copy(at).addScaledVector(n, 0.012);
+    l.mesh.position.copy(at).addScaledVector(n, 0.012 + Math.random() * 0.004);
     l.mesh.quaternion.setFromUnitVectors(new V(0, 0, 1), n);
     l.mesh.rotateZ(Math.random() * 6);
-    l.mesh.scale.setScalar(0.42 * (0.7 + 0.5 * k));
+    l.mesh.scale.setScalar(size);
   }
 
   update(dt, time) {
@@ -608,6 +753,17 @@ export class Blast {
             { sec: 0.24 },
           );
         }
+      } else if (l.hair) {
+        // it goes out from both ends of the glow, never all at once
+        u.head.value = 1;
+        u.tail.value = 0.001;
+        u.r.value = 0.032 * (1 - x) ** 0.7;
+        u.k.value = (1 - soft((x - 0.35) / 0.65)) * (0.55 + 0.45 * (1 - x));
+      } else if (l.thin) {
+        u.head.value = soft(l.t / 0.025) * 0.999 + 0.001;
+        u.tail.value = soft((x - 0.45) / 0.55) * 0.6;
+        u.r.value = l.thin * (1 - 0.85 * soft((x - 0.1) / 0.9));
+        u.k.value = 1;
       } else {
         u.head.value = soft(l.t / 0.05) * 0.999 + 0.001;
         u.tail.value = soft((l.t - 0.075) / 0.17) * 0.97;
@@ -635,6 +791,7 @@ export class Blast {
     for (const s of this.stars) s.update(dt);
     this.sparks.update(dt);
     this.smoke.update(dt);
+    this.fire.update(dt);
   }
 
   dispose() {
@@ -646,5 +803,6 @@ export class Blast {
     for (const s of this.stars) s.dispose();
     this.sparks.dispose();
     this.smoke.dispose();
+    this.fire.dispose();
   }
 }

@@ -22,6 +22,9 @@ export interface Pose {
 /** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
 export type Wear = "off" | "cloak" | "hood";
 
+/** The makes of his armour; each has a cannon and a blade of its own. */
+export type Armour = "crimson" | "blades" | "dragon" | "oni";
+
 /** What his metal arm is. */
 export type ArmShape = "hand" | "cannon" | "blade";
 
@@ -365,6 +368,8 @@ export interface Happenings {
   film: number;
   /** Evening comes, or goes. */
   evening: boolean;
+  /** He changes into another armour. */
+  armour: Armour;
   wear: Wear;
   mask: Worn;
   /** A key that belongs to a panel: enter, back, menu, map, book, photo; or which way an arrow of the gamepad points. */
@@ -410,6 +415,8 @@ export interface Game {
   run(): void;
   /** Without a word: the cloak on, then its hood up, then both off. */
   wear(what?: Wear): void;
+  /** Another armour; without a word: the next one. */
+  armour(what?: Armour): boolean;
   /** Without a word: his mask to the side of his head, off, on his face again. */
   mask(how?: Worn["how"]): boolean;
   lens(blur: number): void;
@@ -443,6 +450,7 @@ export interface GameOptions {
   resume?: { x: number; y: number; deg: number } | null;
   /** Opens in the evening. */
   evening?: boolean;
+  armour?: Armour;
   wear?: Wear;
   mask?: Worn | null;
   /** For visitors who asked for less motion: cuts instead of flights. */

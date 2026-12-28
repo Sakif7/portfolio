@@ -304,6 +304,19 @@ const LINING = [0.125, 0.007, 0.0095];
 /** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
 export const WEAR = ["off", "cloak", "hood"];
 
+/**
+ * What one make of his armour is in the file: what lies under the plates, the
+ * plates, and his metal hand in all its shapes.
+ */
+const PLATES = [
+  "armour_in",
+  "armour",
+  "arm_hand",
+  "arm_cannon",
+  "arm_blade",
+  "arm_palm",
+];
+
 /** Loads his model into the scene. */
 export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   const unpack = (file) =>
@@ -345,7 +358,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     else {
       part[o.name] = o;
       ready(o.material);
-      if (o.name === "body" || o.name.startsWith("arm_")) limbs(o);
+      if (o.name === "body" || PLATES.includes(o.name)) limbs(o);
       // what his arm can turn into waits: see arm.mjs
       o.visible = !/^arm_(cannon|blade|palm)$/.test(o.name);
     }
@@ -569,11 +582,9 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
   /**
    * Something more for him to wear, on one of his bones, in the light that is
    * on him.
-   * @returns the way from the numbers of his model to that bone
    */
   const give = (mesh, bone) => {
     const m = mesh.material;
-    const { bones, boneInverses } = part.body.skeleton;
     ready(m);
     m.flatShading = false;
     m.side = THREE.DoubleSide;
@@ -581,7 +592,38 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     poser.b[bone].add(mesh);
-    return boneInverses[bones.indexOf(poser.b[bone])].clone();
+  };
+  /** The pieces of another armour, out of a file of its own, on his bones. */
+  const fit = async (file) => {
+    const { scene } = await unpack(file);
+    const list = {};
+    scene.traverse((o) => {
+      if (o.isSkinnedMesh) list[o.name] = o;
+    });
+    const steel = part.body.material;
+    let bones = null;
+    for (const name of PLATES) {
+      const o = list[name];
+      bones ??= new THREE.Skeleton(
+        o.skeleton.bones.map((b) => poser.b[b.name]),
+        o.skeleton.boneInverses,
+      );
+      o.bind(bones, o.bindMatrix);
+      // all of them have the same few colours
+      if (o.material !== steel) {
+        for (const t of Object.values(o.material))
+          if (t?.isTexture) t.dispose();
+        o.material.dispose();
+        o.material = steel;
+      }
+      limbs(o);
+      o.visible = false;
+      o.layers.set(1);
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false;
+      hero.add(o);
+    }
+    return list;
   };
   /** The same stuff once more, in the same light, with something of its own. */
   const stuff = (material, more, key) => {
@@ -597,6 +639,9 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     eyes,
     hero,
     part,
+    /** The pieces of the armour he comes in. */
+    plates: Object.fromEntries(PLATES.map((n) => [n, part[n]])),
+    fit,
     poser,
     stuff,
     life,

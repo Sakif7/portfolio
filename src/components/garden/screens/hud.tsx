@@ -30,25 +30,26 @@ export function Hints() {
   );
 }
 
-/** What his metal arm can do, by what the garden calls it when he does it. */
+/** What his metal arm and his armour can do, by what the garden calls it. */
 const ARM: [what: string, key: string, says: string, pad: Pad][] = [
   ["shot", "R", "blast", ["LT", "L2"]],
   ["ray", "Hold R", "cannon", ["Hold LT", "Hold L2"]],
   ["blade", "V", "blade", ["\u2190", "\u2190"]],
+  ["armour", "T", "armour", ["RS", "R3"]],
 ];
 
-/** By the men of straw: what he hasn't tried yet on them. */
+/** By the men of straw: what he hasn't tried yet. */
 export function ArmLines({ tried }: { tried: string[] }) {
+  const left = ARM.filter(([what]) => !tried.includes(what));
+  if (!left.length) return null;
   return (
     <p className={`${css.lines} ${css.hints}`}>
-      {ARM.filter(([what]) => !tried.includes(what)).map(
-        ([what, key, says, pad]) => (
-          <span key={what}>
-            <Key pad={pad}>{key}</Key>
-            {says}
-          </span>
-        ),
-      )}
+      {left.map(([what, key, says, pad]) => (
+        <span key={what}>
+          <Key pad={pad}>{key}</Key>
+          {says}
+        </span>
+      ))}
     </p>
   );
 }

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { Float, Pot, Wear, Worn } from "./engine/game.mjs";
+import type { Armour, Float, Pot, Wear, Worn } from "./engine/game.mjs";
 import type { PlaceId } from "./types";
 import type { Wish } from "./wishes";
 
@@ -32,7 +32,8 @@ export interface Memory {
   prizes: string[];
   /** The best scores in the arcade machines, and at the drum, by game. */
   arcade: Partial<Record<string, number>>;
-  /** What the visitor has done with his metal arm: "shot", "ray", "blade". */
+  /** What the visitor has tried: "shot", "ray", "blade" with his metal arm, and
+   * another "armour". */
   arm: string[];
   /** What was written at the computer; null before the first time. */
   wishes: Wish[] | null;
@@ -41,6 +42,8 @@ export interface Memory {
   ended: boolean;
   /** The garden lies in the evening light. */
   evening: boolean;
+  /** Which of his armours he has on. */
+  armour: Armour;
   /** His cloak: off, on, or on with its hood up. */
   wear: Wear;
   /** His mask from the festival, and where he has it. */
@@ -66,6 +69,7 @@ const NOTHING: Memory = {
   sound: true,
   ended: false,
   evening: false,
+  armour: "crimson",
   wear: "off",
   mask: null,
 };

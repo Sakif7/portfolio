@@ -1,5 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 
+import type { Armour } from "../engine/game.mjs";
 import css from "../garden.module.css";
 
 /** The same thing on a gamepad: on most of them, and on a PlayStation's. */
@@ -114,5 +115,48 @@ export function Close({
       Back to the {to}
       <Key>Esc</Key>
     </button>
+  );
+}
+
+/** His armours, as they are called. */
+export const ARMOURS: { name: Armour; label: string }[] = [
+  { name: "crimson", label: "Crimson" },
+  { name: "blades", label: "Blades" },
+  { name: "dragon", label: "Dragon" },
+  { name: "oni", label: "Oni" },
+];
+
+/** One row to pick from, with its name in front. */
+export function Pick<Name extends string>({
+  title,
+  from,
+  now,
+  onPick,
+}: {
+  title: string;
+  from: { name: Name; label: string }[];
+  now: Name;
+  onPick: (name: Name) => void;
+}) {
+  const id = useId();
+  return (
+    <>
+      <span id={id} className={css.pick}>
+        {title}
+      </span>
+      <ul className={css.poses} aria-labelledby={id}>
+        {from.map((p) => (
+          <li key={p.name}>
+            <button
+              type="button"
+              aria-pressed={now === p.name}
+              onClick={() => onPick(p.name)}
+            >
+              {p.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

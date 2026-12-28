@@ -19,6 +19,7 @@ const PRESS = {
   KeyG: "mask",
   KeyR: "arm",
   KeyV: "blade",
+  KeyT: "armour",
 };
 /** What goes on for as long as its key is down. */
 const HELD = ["cut", "arm"];
@@ -53,6 +54,7 @@ const PAD = {
   6: "arm",
   8: "map",
   9: "menu",
+  11: "armour",
   12: "wind",
   13: "cloak",
   14: "blade",
