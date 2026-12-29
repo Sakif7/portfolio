@@ -1,7 +1,7 @@
 // The wall of the dojo: every machine he has beaten leaves its name there, on
 // a small wooden plate that hangs from a nail.
 import * as THREE from "three";
-import { chosen, NAMES } from "./games/mech.mjs";
+import { called, PLATES } from "./games/boxes.mjs";
 import * as S from "./shaders.mjs";
 
 const W = 0.166;
@@ -20,7 +20,7 @@ function board() {
 export class Plates {
   /**
    * @param site   the place
-   * @param map    the names, white on black, in two columns of eight
+   * @param map    the names, white on black, in two columns of twelve
    * @param board  where the first nail is, how far the others are, how many
    */
   constructor(site, map, { at: [x, y, z], dx, dz, n }) {
@@ -62,8 +62,7 @@ export class Plates {
 
   /** One more name. When the wall is full, the oldest makes room. */
   hang(seed) {
-    const { name } = chosen(seed);
-    this.names.push(NAMES.findIndex(([n]) => n === name));
+    this.names.push(PLATES.indexOf(called(seed).plate));
     const all = this.names.slice(-this.many);
     all.forEach((k, i) => {
       const p = this.spot(i);

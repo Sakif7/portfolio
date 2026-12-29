@@ -25,6 +25,8 @@ export function Duel({
     of = 0,
     lives = 0,
     arm = 0,
+    shoots = false,
+    fresh = false,
   } = state;
   const over = phase === "won" || phase === "lost";
   const film = !["fight", "open"].includes(phase);
@@ -81,15 +83,25 @@ export function Duel({
             <p className={css.first}>Wait</p>
           ) : null}
         </div>
-      ) : phase === "fight" && wins < 2 ? (
+      ) : phase === "fight" && cue === "guard" ? (
+        <div className={css.lines} role="status" key="guard">
+          <p className={css.first}>Hold {SPACE} while it fires</p>
+        </div>
+      ) : phase === "fight" && (wins < 2 || (shoots && fresh)) ? (
         <div className={`${css.lines} ${css.duelKeys}`}>
-          <p data-on={cue === "stop" ? "" : undefined}>{SPACE} stop the blow</p>
-          <p data-on={cue === "dodge" ? "red" : undefined}>
-            <Key>S</Key> away, when it shines red
+          <p data-on={cue === "stop" ? "" : undefined}>
+            {SPACE} {shoots ? "cut its shot away" : "stop the blow"}
           </p>
-          <p className={css.armKey} data-off={arm < SHOT ? "" : undefined}>
-            {ARM} {arm < CANNON ? "blast" : "hold it for the cannon"}
-          </p>
+          {wins < 2 ? (
+            <>
+              <p data-on={cue === "dodge" ? "red" : undefined}>
+                <Key>S</Key> away, when it shines red
+              </p>
+              <p className={css.armKey} data-off={arm < SHOT ? "" : undefined}>
+                {ARM} {arm < CANNON ? "blast" : "hold it for the cannon"}
+              </p>
+            </>
+          ) : null}
         </div>
       ) : phase === "open" && cue === "cut" ? (
         <div className={css.lines} role="status" key="open">

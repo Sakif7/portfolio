@@ -111,7 +111,7 @@ export class Puppet {
     }
     const tool = kit.parts.find((p) => p.id === "tool");
     /** From its fist to the tip of its blade, in metres. */
-    this.length = (tool.box[4] / U) * size;
+    this.length = ((tool?.box[4] ?? 0) / U) * size;
     this.handle = this.m.handle ?? HANDLE[kit.pick.tool];
     /** With a shield or claws its left hand has something else to do. */
     this.single = kit.pick.extra !== "none";

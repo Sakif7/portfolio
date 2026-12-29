@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { Shapes } from "./shapes.mjs";
 import { live } from "./things.mjs";
 
-const { Vector3: V, Matrix4: M4, Euler } = THREE;
+const { Vector3: V, Matrix4: M4, Quaternion, Euler } = THREE;
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -56,6 +56,58 @@ function flat(s, points, z, color) {
     color,
     points.slice(2).map((_, i) => [0, i + 1, i + 2]),
   );
+}
+/** A piece of pressed tin: from one rectangle, wide and deep, to another one higher up. */
+function wedge(s, [x, y, z], [w, d], [x2, y2, z2], [w2, d2], color) {
+  const round = [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [0.5, 0.5],
+    [-0.5, 0.5],
+  ];
+  const low = round.map(([a, b]) => new V(x + a * w, y, z + b * d));
+  const high = round.map(([a, b]) => new V(x2 + a * w2, y2, z2 + b * d2));
+  const mid = new V((x + x2) / 2, (y + y2) / 2, (z + z2) / 2);
+  const sides = round.map((_, i) => {
+    const j = (i + 1) % 4;
+    return [low[i], low[j], high[j], high[i]];
+  });
+  for (const q of [low, high, ...sides]) {
+    const [a, b, c, e] = q;
+    const n = c.clone().sub(a).cross(e.clone().sub(b));
+    if (n.lengthSq() < 1e-16) continue;
+    // whichever way round it was told, it looks away from the middle
+    if (n.dot(a.clone().add(c).add(b).add(e).divideScalar(4).sub(mid)) < 0) {
+      q.reverse();
+      n.negate();
+    }
+    s.put(
+      q.map((v) => v.toArray()),
+      n.normalize().toArray(),
+      color,
+      [
+        [0, 1, 2],
+        [0, 2, 3],
+      ],
+    );
+  }
+}
+/** The same along any line, square, from so wide to so wide. */
+function rod(s, from, to, w, w2, color) {
+  const [a, b] = [new V(...from), new V(...to)];
+  const way = b.clone().sub(a);
+  s.at(
+    new M4().compose(
+      a,
+      new Quaternion().setFromUnitVectors(
+        new V(0, 1, 0),
+        way.clone().normalize(),
+      ),
+      new V(1, 1, 1),
+    ),
+  );
+  wedge(s, [0, 0, 0], [w, w], [0, way.length(), 0], [w2, w2], color);
+  s.at(new M4());
 }
 const disc = (x, y, r, n = 14) =>
   Array.from({ length: n }, (_, k) => [
@@ -434,38 +486,381 @@ const KINDS = {
     },
   },
   robot: {
-    name: "A war machine of tin",
+    name: "A Kuro-Oni of tin",
     size: [0.2, 0.12, 0.3],
     heavy: 1.8,
     shine: 0.55,
+    // the big machine from the hall, stamped out of tin, with a key to wind it up
     make(s) {
-      const dark = [0.03, 0.03, 0.035, 0.5];
-      const red = [0.44, 0.014, 0.012, 0.4];
-      const eye = [0.9, 0.5, 0.12];
+      const dark = [0.022, 0.023, 0.028, 0.45];
+      const ice = [0.4, 0.415, 0.49, 0.35];
+      const red = [0.42, 0.006, 0.01, 0.35];
+      const eye = [1, 0.09, 0.05];
+      const none = [0, 0];
       for (const k of [-1, 1]) {
-        s.box([k * 0.04, 0.012, 0.012], [0.05, 0.024, 0.09], dark);
-        s.box([k * 0.04, 0.062, 0], [0.036, 0.078, 0.042], STEEL);
-        s.box([k * 0.04, 0.058, 0.024], [0.042, 0.05, 0.012], red);
-        s.box([k * 0.033, 0.122, 0], [0.03, 0.05, 0.034], dark);
-        s.box([k * 0.09, 0.216, 0], [0.056, 0.044, 0.066], red);
-        s.box([k * 0.096, 0.246, 0], [0.04, 0.018, 0.05], STEEL);
-        s.box([k * 0.09, 0.168, 0], [0.026, 0.056, 0.03], dark);
-        s.box([k * 0.092, 0.122, 0.006], [0.036, 0.052, 0.044], STEEL);
-        s.box([k * 0.05, 0.222, -0.05], [0.026, 0.09, 0.034], dark);
+        // a foot with claws, a shin with a blade for a knee, a thigh
+        wedge(
+          s,
+          [k * 0.047, 0, 0.006],
+          [0.036, 0.078],
+          [k * 0.045, 0.026, -0.004],
+          [0.022, 0.034],
+          dark,
+        );
+        for (const o of [-1, 1])
+          wedge(
+            s,
+            [k * 0.047 + o * 0.01, 0, 0.046],
+            [0.012, 0.012],
+            [k * 0.047 + o * 0.013, 0.003, 0.066],
+            none,
+            red,
+          );
+        wedge(
+          s,
+          [k * 0.047, 0.006, -0.03],
+          [0.012, 0.014],
+          [k * 0.047, 0.026, -0.05],
+          none,
+          red,
+        );
+        wedge(
+          s,
+          [k * 0.045, 0.022, -0.002],
+          [0.02, 0.024],
+          [k * 0.041, 0.1, 0.002],
+          [0.034, 0.038],
+          ice,
+        );
+        wedge(
+          s,
+          [k * 0.045, 0.026, 0.012],
+          [0.013, 0.008],
+          [k * 0.042, 0.106, 0.023],
+          [0.022, 0.01],
+          dark,
+        );
+        wedge(
+          s,
+          [k * 0.045, 0.036, 0.0185],
+          [0.004, 0.003],
+          [k * 0.0425, 0.088, 0.0265],
+          [0.004, 0.003],
+          red,
+        );
+        wedge(
+          s,
+          [k * 0.041, 0.095, 0.018],
+          [0.026, 0.02],
+          [k * 0.041, 0.13, 0.028],
+          [0.002, 0.004],
+          red,
+        );
+        wedge(
+          s,
+          [k * 0.039, 0.096, -0.002],
+          [0.024, 0.028],
+          [k * 0.03, 0.152, 0],
+          [0.028, 0.032],
+          dark,
+        );
+        wedge(
+          s,
+          [k * 0.048, 0.106, 0],
+          [0.01, 0.026],
+          [k * 0.043, 0.15, 0],
+          [0.016, 0.034],
+          ice,
+        );
+        // plates round its hips
+        wedge(
+          s,
+          [k * 0.019, 0.116, 0.024],
+          [0.004, 0.003],
+          [k * 0.016, 0.162, 0.019],
+          [0.022, 0.007],
+          red,
+        );
+        wedge(
+          s,
+          [k * 0.066, 0.108, -0.004],
+          [0.003, 0.012],
+          [k * 0.043, 0.164, -0.002],
+          [0.012, 0.034],
+          ice,
+        );
+        // its chest, its shoulders with their blades, its arms
+        wedge(
+          s,
+          [k * 0.027, 0.209, 0.026],
+          [0.028, 0.009],
+          [k * 0.033, 0.236, 0.012],
+          [0.032, 0.018],
+          ice,
+        );
+        wedge(
+          s,
+          [k * 0.07, 0.204, 0],
+          [0.022, 0.034],
+          [k * 0.068, 0.24, -0.002],
+          [0.04, 0.05],
+          ice,
+        );
+        wedge(
+          s,
+          [k * 0.079, 0.214, -0.006],
+          [0.018, 0.044],
+          [k * 0.099, 0.272, -0.016],
+          none,
+          red,
+        );
+        wedge(
+          s,
+          [k * 0.08, 0.166, 0],
+          [0.015, 0.017],
+          [k * 0.074, 0.206, 0],
+          [0.019, 0.021],
+          dark,
+        );
+        wedge(
+          s,
+          [k * 0.086, 0.158, -0.01],
+          [0.012, 0.014],
+          [k * 0.094, 0.192, -0.034],
+          none,
+          red,
+        );
+        // two barrels over its back
+        rod(
+          s,
+          [k * 0.024, 0.2, -0.032],
+          [k * 0.032, 0.262, -0.03],
+          0.013,
+          0.01,
+          dark,
+        );
+        rod(
+          s,
+          [k * 0.032, 0.262, -0.03],
+          [k * 0.033, 0.272, -0.0297],
+          0.013,
+          0.013,
+          ice,
+        );
+        // its head: cheeks, eyes, a brow like wings, and horns
+        wedge(
+          s,
+          [k * 0.0115, 0.243, 0.0145],
+          [0.006, 0.006],
+          [k * 0.0165, 0.2555, 0.012],
+          [0.008, 0.013],
+          ice,
+        );
+        wedge(
+          s,
+          [k * 0.0075, 0.2545, 0.0213],
+          [0.01, 0.002],
+          [k * 0.0095, 0.2588, 0.0208],
+          [0.013, 0.002],
+          eye,
+        );
+        wedge(
+          s,
+          [k * 0.009, 0.2585, 0.0205],
+          [0.016, 0.006],
+          [k * 0.021, 0.27, 0.011],
+          [0.01, 0.014],
+          dark,
+        );
+        wedge(
+          s,
+          [k * 0.018, 0.264, 0.001],
+          [0.009, 0.011],
+          [k * 0.037, 0.303, -0.01],
+          none,
+          red,
+        );
       }
-      s.box([0, 0.152, 0], [0.062, 0.03, 0.044], dark);
-      s.box([0, 0.196, 0], [0.104, 0.068, 0.062], red);
-      s.box([0, 0.2, 0.032], [0.05, 0.04, 0.016], STEEL);
-      s.box([0, 0.248, 0.002], [0.04, 0.036, 0.042], STEEL);
-      s.box([0, 0.25, 0.0235], [0.03, 0.008, 0.004], eye);
-      s.box([0, 0.27, 0.0], [0.03, 0.012, 0.046], red);
-      // a crest along the middle, and the key to wind it up
-      s.box([0, 0.284, -0.004], [0.007, 0.022, 0.05], STEEL);
-      s.box([0, 0.19, -0.056], [0.01, 0.01, 0.05], GOLD);
-      s.box([0, 0.19, -0.082], [0.046, 0.024, 0.006], GOLD);
-      // and the blade it leans on
-      s.box([-0.092, 0.075, 0.05], [0.006, 0.15, 0.014], STEEL);
-      s.box([-0.092, 0.152, 0.05], [0.026, 0.006, 0.02], GOLD);
+      wedge(
+        s,
+        [0, 0.14, 0],
+        [0.024, 0.03],
+        [0, 0.166, 0],
+        [0.056, 0.034],
+        dark,
+      );
+      wedge(
+        s,
+        [0, 0.162, 0],
+        [0.024, 0.024],
+        [0, 0.188, 0],
+        [0.03, 0.028],
+        dark,
+      );
+      wedge(
+        s,
+        [0, 0.182, 0.002],
+        [0.044, 0.036],
+        [0, 0.226, 0],
+        [0.084, 0.052],
+        dark,
+      );
+      wedge(
+        s,
+        [0, 0.226, 0],
+        [0.084, 0.052],
+        [0, 0.238, -0.004],
+        [0.046, 0.034],
+        dark,
+      );
+      // the mouth in its chest
+      wedge(
+        s,
+        [0, 0.185, 0.0205],
+        [0.034, 0.004],
+        [0, 0.209, 0.0265],
+        [0.056, 0.004],
+        red,
+      );
+      for (let i = -2; i <= 2; i++) {
+        wedge(
+          s,
+          [i * 0.0108, 0.1965, 0.0265],
+          none,
+          [i * 0.0112, 0.209, 0.0285],
+          [0.0095, 0.003],
+          ice,
+        );
+        if (i < 2)
+          wedge(
+            s,
+            [i * 0.0095 + 0.0048, 0.1845, 0.0225],
+            [0.0085, 0.003],
+            [i * 0.0095 + 0.0048, 0.1955, 0.0262],
+            none,
+            ice,
+          );
+      }
+      wedge(
+        s,
+        [0, 0.232, 0],
+        [0.016, 0.016],
+        [0, 0.248, 0],
+        [0.016, 0.016],
+        dark,
+      );
+      wedge(
+        s,
+        [0, 0.238, 0.0125],
+        [0.004, 0.008],
+        [0, 0.263, 0.002],
+        [0.034, 0.036],
+        dark,
+      );
+      wedge(
+        s,
+        [0, 0.262, 0.001],
+        [0.034, 0.038],
+        [0, 0.2765, -0.005],
+        [0.014, 0.02],
+        ice,
+      );
+      wedge(
+        s,
+        [0, 0.27, 0.004],
+        [0.004, 0.014],
+        [0, 0.297, -0.006],
+        none,
+        dark,
+      );
+      // its left hand is a claw, the right one holds its sword
+      wedge(
+        s,
+        [0.088, 0.114, 0.008],
+        [0.015, 0.018],
+        [0.083, 0.17, 0],
+        [0.024, 0.026],
+        ice,
+      );
+      wedge(
+        s,
+        [0.088, 0.1, 0.01],
+        [0.012, 0.016],
+        [0.088, 0.116, 0.008],
+        [0.016, 0.02],
+        dark,
+      );
+      for (const o of [-1, 0, 1])
+        wedge(
+          s,
+          [0.087 + o * 0.007, 0.08, 0.018],
+          none,
+          [0.088 + o * 0.005, 0.102, 0.012],
+          [0.005, 0.006],
+          red,
+        );
+      rod(s, [-0.084, 0.17, -0.006], [-0.089, 0.158, 0.034], 0.024, 0.015, ice);
+      s.box([-0.09, 0.157, 0.042], [0.016, 0.018, 0.016], dark);
+      // a blade as wide as its leg, the point on the ground
+      wedge(
+        s,
+        [-0.09, 0, 0.05],
+        [0.004, 0.003],
+        [-0.09, 0.026, 0.049],
+        [0.034, 0.006],
+        dark,
+      );
+      wedge(
+        s,
+        [-0.09, 0.026, 0.049],
+        [0.034, 0.006],
+        [-0.09, 0.126, 0.044],
+        [0.03, 0.008],
+        dark,
+      );
+      wedge(
+        s,
+        [-0.09, 0.02, 0.0525],
+        [0.004, 0.002],
+        [-0.09, 0.12, 0.0483],
+        [0.006, 0.002],
+        red,
+      );
+      wedge(
+        s,
+        [-0.09, 0.126, 0.044],
+        [0.044, 0.012],
+        [-0.09, 0.135, 0.0435],
+        [0.036, 0.012],
+        ice,
+      );
+      wedge(
+        s,
+        [-0.09, 0.135, 0.0435],
+        [0.008, 0.008],
+        [-0.09, 0.186, 0.041],
+        [0.008, 0.008],
+        dark,
+      );
+      s.box([-0.09, 0.189, 0.041], [0.012, 0.007, 0.012], red);
+      // its tail comes round to the side
+      const tail = [
+        [0, 0.15, -0.014],
+        [0.004, 0.128, -0.04],
+        [0.012, 0.094, -0.055],
+        [0.026, 0.058, -0.056],
+        [0.046, 0.034, -0.05],
+        [0.066, 0.03, -0.044],
+      ];
+      tail.slice(1).forEach((to, i) => {
+        const w = 0.017 - 0.0022 * i;
+        rod(s, tail[i], to, w, w - 0.003, i % 2 ? ice : dark);
+      });
+      rod(s, tail.at(-1), [0.096, 0.044, -0.034], 0.013, 0, red);
+      // and the key
+      rod(s, [0, 0.206, -0.024], [0, 0.206, -0.05], 0.007, 0.007, GOLD);
+      for (const k of [-1, 1])
+        s.box([k * 0.0115, 0.206, -0.053], [0.017, 0.024, 0.005], GOLD);
     },
   },
   kit: {
@@ -497,57 +892,203 @@ const KINDS = {
         z + 0.0004,
         RED,
       );
-      // a machine's head in the half dark: a low helmet with a blade for a
-      // crest, plates for a jaw, and a slit with light behind it
+      // the head of Kuro-Oni in the half dark: told from the point of its chin
+      // up, in a third of what it measures
       const h = z + 0.0009;
-      const mirror = (points, out, color) => {
-        flat(s, points, out, color);
-        flat(s, points.map(([x, y]) => [-x, y]).reverse(), out, color);
+      const show = (points, color, layer = 0, k = 0.5e-3) => {
+        const own = points.map(([x, y]) => [x * k, 0.014 + y * k]);
+        const out = h + 0.0002 * layer;
+        flat(s, own, out, color);
+        flat(s, own.map(([x, y]) => [-x, y]).reverse(), out, color);
       };
-      mirror(
+      const [night, edge] = [
+        [0.02, 0.021, 0.026],
+        [0.085, 0.09, 0.105],
+      ];
+      const [ice, shade] = [
+        [0.5, 0.52, 0.6],
+        [0.2, 0.21, 0.25],
+      ];
+      const [blood, light] = [
+        [0.42, 0.006, 0.01],
+        [1, 0.12, 0.06],
+      ];
+      // what lies behind everything
+      show(
         [
-          [0, 0.05],
-          [0.052, 0.062],
-          [0.07, 0.1],
-          [0.05, 0.142],
-          [0, 0.152],
+          [0, 2],
+          [20, 42],
+          [66, 80],
+          [96, 150],
+          [92, 200],
+          [66, 255],
+          [30, 284],
+          [0, 288],
         ],
-        h,
-        [0.11, 0.115, 0.13],
+        night,
       );
-      mirror(
+      show(
         [
-          [0.006, 0.02],
-          [0.026, 0.024],
-          [0.058, 0.056],
-          [0.066, 0.086],
-          [0.02, 0.076],
-          [0.006, 0.06],
+          [86, 226],
+          [118, 188],
+          [132, 248],
+          [158, 343],
+          [98, 248],
         ],
-        h + 0.0004,
-        [0.24, 0.25, 0.28],
+        blood,
+        1,
       );
-      mirror(
+      show(
         [
-          [0, 0.086],
-          [0.06, 0.096],
-          [0.056, 0.106],
-          [0, 0.1],
+          [0, 236],
+          [6, 236],
+          [9, 285],
+          [0, 347],
         ],
-        h + 0.0008,
-        [0.5, 0.86, 0.98],
+        edge,
+        1,
       );
-      flat(
-        s,
+      // the plates over its brow
+      show(
         [
-          [-0.007, 0.112],
-          [0.007, 0.112],
-          [0.011, 0.166],
-          [0, 0.19],
-          [-0.011, 0.166],
+          [5, 270],
+          [36, 276],
+          [30, 240],
+          [8, 262],
         ],
-        h + 0.0012,
-        RED,
+        shade,
+        1,
+      );
+      show(
+        [
+          [40, 274],
+          [68, 250],
+          [72, 222],
+          [44, 206],
+          [34, 238],
+        ],
+        shade,
+        1,
+      );
+      show(
+        [
+          [0, 264],
+          [28, 236],
+          [31, 202],
+          [0, 150],
+        ],
+        ice,
+        2,
+      );
+      // the brow itself, like two wings
+      show(
+        [
+          [124, 238],
+          [104, 188],
+          [12, 142],
+          [0, 138],
+          [0, 150],
+          [17, 172],
+          [36, 201],
+        ],
+        edge,
+        2,
+      );
+      show(
+        [
+          [116, 228],
+          [102, 194],
+          [14, 149],
+          [4, 146],
+          [18, 166],
+          [38, 194],
+        ],
+        night,
+        3,
+      );
+      // eyes, cheeks, and the lights in them
+      show(
+        [
+          [13, 134],
+          [54, 153],
+          [50, 138],
+          [24, 128],
+        ],
+        light,
+        3,
+      );
+      show(
+        [
+          [82, 146],
+          [52, 136],
+          [37, 126],
+          [45, 96],
+          [68, 92],
+          [79, 112],
+        ],
+        ice,
+        3,
+      );
+      show(
+        [
+          [74, 130],
+          [46, 121],
+          [48, 112],
+          [75, 120],
+        ],
+        blood,
+        4,
+      );
+      show(
+        [
+          [58, 88],
+          [51, 91],
+          [41, 70],
+          [47, 67],
+        ],
+        blood,
+        3,
+      );
+      // the middle of its face, down to the chin
+      show(
+        [
+          [0, 140],
+          [20, 126],
+          [17, 62],
+          [0, 48],
+        ],
+        edge,
+        3,
+      );
+      show(
+        [
+          [0, 134],
+          [13, 124],
+          [11, 68],
+          [0, 60],
+        ],
+        night,
+        4,
+      );
+      show(
+        [
+          [0, 62],
+          [15, 70],
+          [14, 60],
+          [0, 48],
+        ],
+        ice,
+        5,
+      );
+      show(
+        [
+          [0, 46],
+          [15, 55],
+          [13, 34],
+          [0, 3],
+        ],
+        edge,
+        4,
       );
       // its name along the edge, and how hard it is
       flat(

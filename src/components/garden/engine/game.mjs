@@ -1006,6 +1006,8 @@ export async function startGame(canvas, o) {
     /** The lanterns that burn in the lake, and those of paper that swim there. */
     lit,
     floats: o.floats ?? [],
+    /** Where the garden's files are. */
+    base: o.base,
     /** What one writes on them with: fetched when somebody does. */
     brush: () =>
       (inkwell ??= pens(`${o.base ?? "/garden/"}pens/`, o.font ?? "serif")),

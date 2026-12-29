@@ -827,8 +827,9 @@ export const foeV = /* glsl */ `
 attribute vec4 color; uniform mat4 shMat, slide; centroid varying vec3 vC, vN; varying vec3 vW, vP; varying vec4 vSh; flat varying float vK;
 void main() { vC = pow(color.rgb, vec3(2.6)); vK = color.a; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; w = slide * w; vW = w.xyz; vSh = shMat * w; vN = mat3(slide) * mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const foeF = /* glsl */ `
-uniform float gain, power, envK, side, heat, hurt; uniform vec4 cut; uniform sampler2D envm; centroid varying vec3 vC, vN; varying vec3 vP; flat varying float vK; ${SHADE} ${LIVE_LIGHT} ${EMBER}
+uniform float gain, power, envK, side, heat, hurt, fade; uniform vec3 tone; uniform vec4 cut; uniform sampler2D envm; centroid varying vec3 vC, vN; varying vec3 vP; flat varying float vK; ${SHADE} ${LIVE_LIGHT} ${EMBER}
 void main() {
+  float gone = 1.; if (fade > .001) { vec3 q = floor(vP * 21.); gone = fract(sin(dot(q, vec3(12.99, 78.23, 37.72))) * 43758.55) - fade * 1.12 + .06; if (gone < 0.) discard; } // it comes and goes in small blocks
   float h = side == 0. ? 1. : (dot(vP, cut.xyz) - cut.w) * side; if (h < 0.) discard;
   if (side != 0. && !gl_FrontFacing) { gl_FragColor = vec4(hot(.18 + .9 * heat) + vec3(.012, .010, .010), 1.); return; } // what is inside, still hot
   vec3 n = normalize(vN), E = normalize(cameraPosition - vW); if (dot(n, E) < 0.) n = -n;
@@ -841,6 +842,7 @@ void main() {
   c += lit(vec3(0., 1., 0.)) * pow(1. - max(dot(n, E), 0.), 3.) * (.05 + .4 * vC); // its edges stand out from the dark
   c = inShade(c);
   if (side != 0.) c += hot(.2 + .8 * heat) * smoothstep(.035, .0, h);
+  c += tone * 2.6 * smoothstep(.20, .0, gone);
   gl_FragColor = vec4(c + vec3(1.2, .30, .06) * hurt * (.03 + .8 * f), 1.);
 }`;
 /** Name plates on the dojo's wall: pale wood, a name painted along it, a hole for the nail. */
@@ -857,7 +859,7 @@ void main() {
   vec3 c = mix(vec3(.40, .24, .115), vec3(.66, .46, .25), g * .7 + vB.y * .3);
   vec2 q = vec2((.018 - vP.y) / .268, vP.x / .170 + .5); // the name runs down, its top to the right
   float ink = 0.;
-  if (n.z > .5 && q.x > .10 && q.x < .985) { float k = floor(vB.x + .5); vec2 u = vec2((q.x - .10) / .885, q.y); ink = texture2D(map, vec2((mod(k, 2.) + clamp(u.x, .01, .99)) * .5, 1. - (floor(k * .5) + 1. - clamp(u.y, .02, .98)) / 8.)).r; ink *= .80 + .20 * smoothstep(.2, .5, g); }
+  if (n.z > .5 && q.x > .10 && q.x < .985) { float k = floor(vB.x + .5); vec2 u = vec2((q.x - .10) / .885, q.y); ink = texture2D(map, vec2((mod(k, 2.) + clamp(u.x, .01, .99)) * .5, 1. - (floor(k * .5) + 1. - clamp(u.y, .02, .98)) / 12.)).r; ink *= .80 + .20 * smoothstep(.2, .5, g); }
   c = mix(c, vec3(.010, .008, .008), ink * .96); c *= 1. - .85 * smoothstep(.0062, .0046, length(vP.xy));
   float e = max(abs(vP.x) / .083, abs(vP.y + .114) / .136); c *= 1. - .30 * smoothstep(.94, 1., e);
   gl_FragColor = vec4(inShade(c * lit(n) * gain), 1.);

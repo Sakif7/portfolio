@@ -15,6 +15,18 @@ export const HEAT = {
   hot: [5.6, 4.3, 4.0],
   rim: [1.5, 0.002, 0.022],
   late: [1.3, 0.006, 0.03],
+  star: [1, 0.16, 0.18],
+};
+/** The same in the light of a machine. */
+export const heat = (glow) => {
+  const most = Math.max(...glow);
+  const [r, g, b] = glow.map((v) => v / most);
+  return {
+    hot: [4 + 1.6 * r, 4 + 1.6 * g, 4 + 1.6 * b],
+    rim: [1.6 * r, 1.6 * g, 1.6 * b],
+    late: [1.3 * r, 1.3 * g, 1.3 * b],
+    star: [0.12 + 0.88 * r, 0.12 + 0.88 * g, 0.12 + 0.88 * b],
+  };
 };
 const v3 = (a) => new V(...a);
 
@@ -418,8 +430,10 @@ export class Mark {
 
 /** Everything one sees of a blast. */
 export class Blast {
-  constructor(scene) {
+  /** @param many  how many lances there may be at once */
+  constructor(scene, many = 4) {
     this.scene = scene;
+    this.star = HEAT.star;
     const add = (g, vertexShader, fragmentShader, uniforms, more = {}) => {
       const m = new THREE.Mesh(
         g,
@@ -447,7 +461,7 @@ export class Blast {
       hot: { value: v3(HEAT.hot) },
       rim: { value: v3(HEAT.rim) },
     });
-    this.lances = [0, 1, 2, 3].map(() => {
+    this.lances = Array.from({ length: many }, () => {
       const u = {
         ...color(),
         a: { value: new V() },
@@ -502,6 +516,21 @@ export class Blast {
     this.fire.mesh.renderOrder = 9;
   }
 
+  /** In other colours from now on: see heat(). */
+  paint({ hot, rim, late, star }) {
+    this.star = star;
+    for (const { u } of [...this.lances, ...this.rings]) {
+      u.hot.value.set(...hot);
+      u.rim.value.set(...rim);
+    }
+    for (const { u } of this.burns) u.rim.value.set(...late);
+    this.sparks.paint(
+      rim.map((v) => v * 0.6),
+      star,
+      hot.map((v) => v / 5.6),
+    );
+  }
+
   // the one that was used longest ago
   next(list) {
     const l = list.pop();
@@ -540,7 +569,7 @@ export class Blast {
     const time = Math.min(0.09, far / 160);
     if (bare) return { far, time };
     this.stars[0].flash((p) => from(p), {
-      tone: [1, 0.16, 0.18],
+      tone: this.star,
       size: 0.5,
       sec: 0.2,
     });
@@ -585,7 +614,7 @@ export class Blast {
     h.u.core.value = 0.34;
     h.u.wild.value = 0.15;
     this.stars[0].flash((p) => from(p), {
-      tone: [1, 0.16, 0.18],
+      tone: this.star,
       size: 1.1,
       sec: 0.3,
     });
@@ -602,15 +631,15 @@ export class Blast {
   }
 
   /** Something heavy that burns, on its way: at: where it is, u: which way. */
-  comet(at, u, sec) {
+  comet(at, u, sec, { long = 1.5, wide = 0.2 } = {}) {
     const l = this.next(this.lances);
     const [a, b] = [new V(), new V()];
     Object.assign(l, {
-      from: (v) => v.copy(a.copy(at).addScaledVector(u, -1.5)),
-      to: (v) => v.copy(b.copy(at).addScaledVector(u, 0.24)),
+      from: (v) => v.copy(a.copy(at).addScaledVector(u, -long)),
+      to: (v) => v.copy(b.copy(at).addScaledVector(u, long * 0.16)),
       sec,
       big: true,
-      wide: 0.2,
+      wide,
       owed: -99,
     });
     l.u.core.value = 0.5;
@@ -624,7 +653,7 @@ export class Blast {
     const p = at.clone().addScaledVector(n, 0.25);
     for (const [i, size] of [1.5, 1].entries())
       this.stars[i].flash((v) => v.copy(p), {
-        tone: [1, 0.24, 0.16],
+        tone: this.star,
         size: size * k,
         sec: 0.34 + 0.12 * i,
       });
@@ -666,7 +695,7 @@ export class Blast {
     l.u.core.value = 0.4;
     l.u.wild.value = 1.5;
     this.stars[0].flash((p) => from(p), {
-      tone: [1, 0.16, 0.18],
+      tone: this.star,
       size: r * 6,
       sec: 0.4,
     });
@@ -682,7 +711,7 @@ export class Blast {
    */
   hit(at, n, k = 1, burn = false, more = false) {
     this.stars[1].flash((p) => p.copy(at).addScaledVector(n, 0.06), {
-      tone: [1, 0.18, 0.2],
+      tone: this.star,
       size: 0.45 + 0.4 * k,
       sec: 0.22 + 0.05 * k,
     });

@@ -3,16 +3,40 @@
 import * as THREE from "three";
 import * as S from "../shaders.mjs";
 import { Tumble } from "../tumble.mjs";
-import { GUARD, KNEEL, beyond, fall, share } from "./blows.mjs";
+import { Armed, READY } from "./armed.mjs";
+import { beyond, fall, share } from "./blows.mjs";
 import { ease, track } from "./keys.mjs";
 import { Puppet, STAND } from "./puppet.mjs";
+import { styleOf } from "./styles.mjs";
 
 const { Matrix4: M4, Quaternion: Q, Vector3: V } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /** What isn't so unless a pose says it. */
-const REST = { lheel: 0, rheel: 0, lup: 0, rup: 0, overR: 0, overL: 0 };
-/** What flies off first. */
+const REST = {
+  lheel: 0,
+  rheel: 0,
+  lup: 0,
+  rup: 0,
+  overR: 0,
+  overL: 0,
+  whirl: 0,
+};
+/** What flies off first: of the old machines, and of those that were drawn. */
 const LOOSE = ["shoulderR", "extra", "shoulderL", "back", "skirt"];
+const PLATES = [
+  "shoulderR",
+  "sideL",
+  "shoulderL",
+  "wingR",
+  "sideR",
+  "flapL",
+  "wingL",
+  "rear",
+  "flapR",
+];
+/** What is in its hands stays in one piece. */
+const HELD = ["tool", "tool2", "extra"];
+const RAD = Math.PI / 180;
 
 export class Foe {
   /**
@@ -31,14 +55,23 @@ export class Foe {
       side: { value: 0 },
       heat: { value: 0 },
       hurt: { value: 0 },
-      gain: { value: 1.35 },
+      /** 0 to 1: how much of it is gone. */
+      fade: { value: 0 },
+      tone: { value: new V(...kit.glows) },
+      gain: { value: 1.9 },
       power: { value: 0 },
     };
     this.material = site.material(S.foeV, S.foeF, this.u);
-    this.body = new Puppet(kit, this.material, { size, tell });
+    /** How it fights: see styles.mjs. */
+    this.style = styleOf(kit);
+    this.drawn = this.style.drawn;
+    this.body = new (this.drawn ? Armed : Puppet)(kit, this.material, {
+      size,
+      tell,
+    });
     site.world.scene.add(this.body.group);
     this.body.group.userData.casts = true;
-    this.guard = { ...STAND, ...GUARD[kit.pick.tool] };
+    this.guard = { ...(this.drawn ? READY : STAND), ...this.style.guard };
     this.pose = { ...this.guard };
     this.move = null;
     this.t = 0;
@@ -47,8 +80,11 @@ export class Foe {
     this.way = null;
     this.jolt = { turn: 0, tip: 0, z: 0, vt: 0, vp: 0, vz: 0 };
     this.scraps = [];
-    this.loose = LOOSE.filter((id) => this.body.parts[id]);
+    this.loose = (this.drawn ? PLATES : LOOSE).filter(
+      (id) => this.body.parts[id],
+    );
     this.power = { now: 0, to: 0 };
+    this.ghost = { now: 0, to: 0, quick: 12 };
     this.calm = 1;
   }
 
@@ -89,11 +125,22 @@ export class Foe {
 
   /** The blade is at the top; the longer it stays there, the further back it goes. */
   wait(S, sec) {
-    this.go(beyond(S), Math.max(0.12, sec), (x) => 1 - (1 - x) ** 2);
+    // one that aims stays as it is
+    this.go(S.shot ? S.top : beyond(S), Math.max(0.12, sec), (x) => {
+      return 1 - (1 - x) ** 2;
+    });
+  }
+
+  /** It dissolves, or it is there again. */
+  vanish(on, quick = 14) {
+    this.ghost.to = on ? 1 : 0;
+    this.ghost.quick = quick;
   }
 
   /** A blow falls, through where it lands and on. */
   drop(S, sec) {
+    /** What it strikes with just now. */
+    this.S = S;
     this.play(fall(S, sec));
   }
 
@@ -118,7 +165,11 @@ export class Foe {
         pose[n] = (this.from[n] ?? this.to[n]) * (1 - k) + this.to[n] * k;
       }
     }
-    if (move && this.t >= move.sec) this.move = null;
+    if (move && this.t >= move.sec) {
+      this.move = null;
+      // once round is where it was
+      if (pose.whirl) pose.whirl %= 360;
+    }
     if (this.way) {
       const w = this.way;
       w.t = Math.min(w.sec, w.t + dt);
@@ -147,9 +198,18 @@ export class Foe {
       z: pose.z + j.z,
       py: pose.py + 0.008 * b - j.tip * 0.002,
       px: pose.px - j.turn * 0.003,
-      pz: pose.pz + j.z,
+      // the hands of a drawn one go along with its shoulders anyway
+      pz: pose.pz + (this.drawn ? 0 : j.z),
     };
-    const { u, body, lit } = this;
+    const { u, body, lit, ghost } = this;
+    body.yaw = (pose.whirl ?? 0) * RAD;
+    ghost.now += clamp(
+      ghost.to - ghost.now,
+      -dt * ghost.quick,
+      dt * ghost.quick,
+    );
+    u.fade.value = ghost.now;
+    body.group.userData.casts = ghost.now < 0.5;
     body.group.position.z = this.z;
     if (!this.halves) body.update(dt, now);
     else if (this.halves.kneels) {
@@ -274,22 +334,24 @@ export class Foe {
     const whole = site.material(S.foeV, S.foeF, { ...u, side: { value: 0 } });
     const group = new THREE.Group();
     body.group.updateMatrixWorld(true);
-    const { tool, hips } = body.parts;
+    const { hips } = body.parts;
     const above = [];
+    this.blades = [];
     body.whole = false;
-    for (const o of Object.values(body.parts)) {
+    for (const [id, o] of Object.entries(body.parts)) {
       if (o.userData.off || !o.visible) continue;
-      const m = new THREE.Mesh(o.geometry, o === tool ? whole : material);
+      const held = HELD.includes(id);
+      const m = new THREE.Mesh(o.geometry, held ? whole : material);
       m.matrixAutoUpdate = false;
       m.matrix.copy(o.matrixWorld);
       m.frustumCulled = false;
       m.layers.set(1);
       const [over, under] = sides(o, n, n.dot(at));
-      if (over || o === tool) group.add(m);
-      if (over && o !== tool) above.push(o);
+      if (over || held) group.add(m);
+      if (over && !held) above.push(o);
       // what stays has nothing of these any more
-      if (!under || o === tool) o.visible = false;
-      if (o === tool) this.blade = { m, from: m.matrix.clone() };
+      if (!under || held) o.visible = false;
+      if (held) this.blades.push({ m, from: m.matrix.clone() });
     }
     group.userData.casts = true;
     site.world.scene.add(group);
@@ -333,9 +395,10 @@ export class Foe {
         .makeTranslation(x + go.x, y + go.y, z + go.z)
         .multiply(new M4().makeRotationAxis(axis, h.tip))
         .multiply(new M4().makeTranslation(-x, -y, -z));
-      const { blade } = this;
-      blade.m.matrix.multiplyMatrices(slide.value, blade.from);
-      blade.m.matrixWorldNeedsUpdate = true;
+      for (const blade of this.blades) {
+        blade.m.matrix.multiplyMatrices(slide.value, blade.from);
+        blade.m.matrixWorldNeedsUpdate = true;
+      }
       if (h.s > 0.36) {
         const push = h.down.clone().multiplyScalar(h.v);
         const turn = axis.multiplyScalar(spin + 0.6);
@@ -346,28 +409,30 @@ export class Foe {
         );
         h.body.last = slide.value.clone();
         // its hands let go
-        const g = blade.m.geometry;
-        g.computeBoundingBox();
-        const { min, max } = g.boundingBox;
-        const ends = [];
-        for (let i = 0; i < 8; i++)
-          ends.push(
-            new V(
-              i & 1 ? max.x : min.x,
-              i & 2 ? max.y : min.y,
-              i & 4 ? max.z : min.z,
-            ).applyMatrix4(blade.m.matrix),
+        this.blades.forEach((blade, i) => {
+          const g = blade.m.geometry;
+          g.computeBoundingBox();
+          const { min, max } = g.boundingBox;
+          const ends = [];
+          for (let i = 0; i < 8; i++)
+            ends.push(
+              new V(
+                i & 1 ? max.x : min.x,
+                i & 2 ? max.y : min.y,
+                i & 4 ? max.z : min.z,
+              ).applyMatrix4(blade.m.matrix),
+            );
+          const o = i % 2 ? -1 : 1;
+          blade.body = this.loosen(
+            ends,
+            push.clone().add(new V(-0.5 * o, 0.1, 0.35)),
+            new V(1.1, -1.4 * o, 0.5 * o),
           );
-        blade.body = this.loosen(
-          ends,
-          push.clone().add(new V(-0.5, 0.1, 0.35)),
-          new V(1.1, -1.4, 0.5),
-        );
-        blade.from.copy(blade.m.matrix);
+          blade.from.copy(blade.m.matrix);
+        });
       }
       return false;
     }
-    const { blade } = this;
     const flat = () => 0;
     h.body.step(dt, flat, (hard) => {
       this.tell(h.fell ? "scrap" : "fall", {
@@ -377,17 +442,19 @@ export class Foe {
       h.fell ??= h.t;
     });
     slide.value.multiplyMatrices(moved(h.body), h.body.last);
-    blade.body.step(dt, flat, (hard) =>
-      this.tell("scrap", { at: blade.body.at.clone(), hard }),
-    );
-    blade.m.matrix.multiplyMatrices(moved(blade.body), blade.from);
-    blade.m.matrixWorldNeedsUpdate = true;
+    for (const blade of this.blades) {
+      blade.body.step(dt, flat, (hard) =>
+        this.tell("scrap", { at: blade.body.at.clone(), hard }),
+      );
+      blade.m.matrix.multiplyMatrices(moved(blade.body), blade.from);
+      blade.m.matrixWorldNeedsUpdate = true;
+    }
     // what is left of it goes down on its knee
     if (h.fell && !h.kneels && h.t > h.fell + 0.35) {
       h.kneels = true;
       this.calm = 0;
       this.go(
-        { ...KNEEL, y: 0.6, lean: 4 },
+        { ...this.style.kneel, y: this.drawn ? 0.48 : 0.6, lean: 4 },
         0.9,
         (x) => x * x * (2.2 - 1.2 * x),
       );

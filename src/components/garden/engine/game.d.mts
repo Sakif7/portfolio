@@ -176,8 +176,11 @@ export interface DuelState {
   of: number;
   /** How much of its balance it has lost, 0 to 1. */
   balance: number;
-  /** What to do now. */
-  cue: "hold" | "wait" | "now" | "stop" | "dodge" | "cut" | null;
+  /** What to do now; guard: hold the key as long as it keeps firing. */
+  cue: "hold" | "wait" | "now" | "stop" | "guard" | "dodge" | "cut" | null;
+  /** It fights from far away, and he hasn't beaten one that does what it does. */
+  shoots?: boolean;
+  fresh?: boolean;
   /** How many machines he has beaten. */
   wins: number;
   seed?: number;

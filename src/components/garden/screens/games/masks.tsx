@@ -10,7 +10,7 @@ const NAMES: Record<string, string> = {
   hannya: "Jealous one",
   crow: "Crow",
   noh: "Quiet face",
-  machine: "War machine",
+  machine: "Kuro-Oni",
 };
 
 /** At the stall with the masks: what this one is, and what he can do with it. */

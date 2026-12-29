@@ -2,10 +2,11 @@
 // last dozen. The first three were there before.
 import * as THREE from "three";
 import * as S from "../shaders.mjs";
-import { stand } from "./kit.mjs";
+import { numberOf } from "./boxes.mjs";
+import { FOOT, stand } from "./kit.mjs";
 import { SIZE, whole } from "./kits.mjs";
 
-const HOUSE = [812, 47, 3301];
+const HOUSE = ["ronin", "kite", "barrage"].map((w) => numberOf(w));
 /** Which place is filled first: the board at the height of his eyes. */
 const ORDER = [5, 6, 4, 7, 9, 10, 8, 11, 1, 2, 0, 3];
 const UP = 0.03;
@@ -55,12 +56,13 @@ export class Cabinet {
         (m) => m.isMesh && m.geometry !== this.foot && m.geometry.dispose(),
       );
       place.o.clear();
-      for (const [g, k] of [
-        [whole(kit), SIZE],
-        [this.foot, 1],
+      const wide = Math.max(1, (((kit.wide ?? 0) + 3) * SIZE) / FOOT);
+      for (const [g, ...k] of [
+        [whole(kit), SIZE, SIZE, SIZE],
+        [this.foot, wide, 1, wide],
       ]) {
         const m = new THREE.Mesh(g, place.material);
-        m.scale.setScalar(k);
+        m.scale.set(...k);
         m.layers.set(1);
         m.rotation.y = turn;
         place.o.add(m);

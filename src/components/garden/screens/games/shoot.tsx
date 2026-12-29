@@ -16,7 +16,7 @@ const NAMES: Record<string, string> = {
   top: "a spinning top",
   rattle: "a rattle drum",
   fox: "a fox to hug",
-  robot: "a war machine of tin",
+  robot: "a Kuro-Oni of tin",
   kit: "a model kit",
   sword: "a wooden sword",
 };

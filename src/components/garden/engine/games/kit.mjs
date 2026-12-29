@@ -3,6 +3,7 @@
 // and presses it on. Every time it's another machine.
 import * as THREE from "three";
 import * as S from "../shaders.mjs";
+import { deal } from "./boxes.mjs";
 import { Table } from "./cutters.mjs";
 import { Facets } from "./facets.mjs";
 import { shape, SIZE } from "./kits.mjs";
@@ -21,6 +22,8 @@ export const moves = "kit";
 const MODEL = [-0.1, 0.03, -0.12];
 const FRAME = [0.37, 0.045, -0.1];
 const HIM = [-0.1, -0.64];
+/** From the middle of its stand to a corner. */
+export const FOOT = 0.105;
 /** The frame is so many of a machine's hundredths wide and at most so high. */
 const WIDE = 142;
 /** Room beside the parts: his hand has to get round the last one. */
@@ -51,6 +54,7 @@ const COMES = {
   back: [0, 0.015, -0.07],
   head: [0, 0.06, -0.015],
   tool: [0.02, 0.01, -0.07],
+  tool2: [-0.02, 0.01, -0.07],
 };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
@@ -67,7 +71,9 @@ const dice = (seed) => {
 function pack(parts, seed) {
   const size = parts.map(({ box: b, id }) => {
     const [w, h] = [b[3] - b[0], b[4] - b[1]];
-    return id === "tool" ? { w: h, h: w, side: true } : { w, h, side: false };
+    return id.startsWith("tool")
+      ? { w: h, h: w, side: true }
+      : { w, h, side: false };
   });
   const roll = dice(seed);
   let best = null;
@@ -203,7 +209,7 @@ export default class Building {
 
   /** The next machine is on its way before he needs it. */
   order() {
-    this.next ??= this.k.kits.get(Math.floor(Math.random() * 1e6));
+    this.next ??= this.k.kits.get(deal(this.k.built));
     return this.next;
   }
   async ready() {
@@ -279,6 +285,9 @@ export default class Building {
       this.frame,
       this.rack,
     );
+    // the stand is as wide as it needs to be
+    const wide = Math.max(1, (((kit.wide ?? 0) + 3) * SIZE) / FOOT);
+    this.foot.scale.set(wide, 1, wide);
     const tone = kit.glows.map((v) => 0.1 + 0.62 * v);
     this.parts = kit.parts.map((part, i) => {
       const g = shape(part);
@@ -451,7 +460,7 @@ export default class Building {
     const inFrame = this.rack.matrix.clone().multiply(mesh.matrix);
     light.updateMatrix();
     // what it holds in its hand goes on last: for that it turns to him
-    const turn = part.id === "tool" ? this.towardHim(part) : 0;
+    const turn = part.id.startsWith("tool") ? this.towardHim(part) : 0;
     const done = new M4()
       .makeRotationY(turn)
       .setPosition(...MODEL)
@@ -829,7 +838,7 @@ function touch({ p }) {
 /** What they stand on: six sides, a line of light round it. */
 export function stand() {
   const f = new Facets();
-  const R = 0.105;
+  const R = FOOT;
   const up = MODEL[1];
   f.turn(
     [
