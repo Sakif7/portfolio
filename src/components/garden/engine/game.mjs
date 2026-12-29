@@ -18,6 +18,7 @@ import { Ground } from "./ground.mjs";
 import { Light, SUN, SUN_COLOR, WEAR, loadHim } from "./him.mjs";
 import { Lift } from "./lift.mjs";
 import { loadGarden, read, texture } from "./load.mjs";
+import { Fang } from "./fang.mjs";
 import { Mask } from "./masks.mjs";
 import { Mover, wrap } from "./mover.mjs";
 import { Picture } from "./picture.mjs";
@@ -233,6 +234,9 @@ export async function startGame(canvas, o) {
   // a mask from the festival, if he has one
   const mask = new Mask(him, o.base ?? "/garden/", o.signal);
   if (o.mask?.kind) mask.wear(o.mask.kind, o.mask.how).catch(() => {});
+  // and the one in his collar
+  const fang = new Fang(him, o.base ?? "/garden/", o.signal);
+  if (o.fang) fang.turn(true, true);
   mover = new Mover(ground, walker);
   const follow = new Follow(camera, ground);
   const calm = (follow.calm = !!o.calm);
@@ -469,6 +473,17 @@ export async function startGame(canvas, o) {
     mask.turn(next);
     if (mask.how !== was) sound.cloth(mask.how !== "off");
     tell("mask", { kind: mask.kind, how: mask.how });
+    return true;
+  }
+
+  /** The mask in his collar comes out, or goes back in. */
+  function fanged(on = !fang.on) {
+    if (on === fang.on) return false;
+    // one mask is enough
+    if (on && mask.how === "face") masked(him.worn === "hood" ? "off" : "side");
+    fang.turn(on);
+    sound.fang(on);
+    tell("fang", on);
     return true;
   }
 
@@ -1593,6 +1608,7 @@ export async function startGame(canvas, o) {
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
       if (name === "mask") return masked();
+      if (name === "fang") return fanged();
       if (name === "armour") return armour();
       if (name === "back" || name === "menu")
         return (tell("key", "menu"), true);
@@ -1610,6 +1626,7 @@ export async function startGame(canvas, o) {
     }
     if (name === "cloak") return mode === "photo" && (wear(), true);
     if (name === "mask") return mode === "photo" && masked();
+    if (name === "fang") return mode === "photo" && fanged();
     if (name === "armour") return mode === "photo" && armour();
     if (name === "arm" || name === "blade") return false;
     tell("key", name);
@@ -1770,6 +1787,9 @@ export async function startGame(canvas, o) {
       mode === "photo" || game?.meets ? camera.position : null,
     );
     mask.update(dt);
+    if (fang.update(dt) === "shut") sound.fang("shut");
+    fang.still(face);
+    if (fang.on && mask.how === "face" && mask.kind) fanged(false);
     turn(dt);
     const place = here();
     (place?.light ?? light).update(dt, mover.p);
@@ -2067,6 +2087,7 @@ export async function startGame(canvas, o) {
     wear,
     armour,
     mask: masked,
+    fang: fanged,
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
     /** The picture on screen as a file, without words and panels. */
@@ -2093,6 +2114,7 @@ export async function startGame(canvas, o) {
       walker,
       him,
       mask,
+      fang,
       world,
       film,
       light,
@@ -2139,6 +2161,7 @@ export async function startGame(canvas, o) {
       armours.dispose();
       weapon.dispose();
       mask.dispose();
+      fang.dispose();
       rack.dispose();
       shelf.dispose();
       home.gone = true;

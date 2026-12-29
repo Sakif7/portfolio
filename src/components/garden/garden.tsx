@@ -168,6 +168,7 @@ export function Garden({
     armour,
     wear,
     mask,
+    fang,
     arm,
     wishes,
     blades,
@@ -342,6 +343,13 @@ export function Garden({
         return remember({ wear: detail });
       case "mask":
         return remember({ mask: detail });
+      case "fang": {
+        const { arm: tried } = recall();
+        return remember({
+          fang: detail,
+          arm: tried.includes("fang") ? tried : [...tried, "fang"],
+        });
+      }
       case "near":
         return setNear(detail);
       case "stone":
@@ -441,6 +449,7 @@ export function Garden({
         armour: recall().armour,
         wear: recall().wear,
         mask: recall().mask,
+        fang: recall().fang,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
         duels: recall().duels,
@@ -755,6 +764,7 @@ export function Garden({
           sound={sound}
           found={stamps.length}
           armour={armour}
+          fang={fang}
           evening={ended ? evening : null}
           onResume={() => show("play")}
           onBook={() => {
@@ -767,6 +777,10 @@ export function Garden({
             // back in the garden he changes: it's worth seeing
             show("play");
             game.current?.armour(next);
+          }}
+          onFang={(next) => {
+            show("play");
+            game.current?.fang(next);
           }}
           onSound={() => {
             remember({ sound: !sound });
@@ -789,6 +803,7 @@ export function Garden({
           arm={shape}
           wear={wear}
           mask={mask}
+          fang={fang}
           blur={blur}
           onPose={(next) => {
             setPose(next);
@@ -807,6 +822,7 @@ export function Garden({
           }}
           onWear={(next) => game.current?.wear(next)}
           onMask={(next) => game.current?.mask(next)}
+          onFang={(next) => game.current?.fang(next)}
           onBlur={(next) => {
             setBlur(next);
             game.current?.lens(next);

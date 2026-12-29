@@ -17,6 +17,10 @@ const MASK: { name: Worn["how"]; label: string }[] = [
   { name: "face", label: "On his face" },
   { name: "side", label: "At the side" },
 ];
+const FANG: { name: "in" | "out"; label: string }[] = [
+  { name: "in", label: "In his collar" },
+  { name: "out", label: "On his face" },
+];
 
 /**
  * Photo mode: a pose, his face, his armour and what its arm is, the cloak, how
@@ -31,6 +35,7 @@ export function Photo({
   arm,
   wear,
   mask,
+  fang,
   blur,
   onPose,
   onFace,
@@ -38,6 +43,7 @@ export function Photo({
   onArm,
   onWear,
   onMask,
+  onFang,
   onBlur,
   onTake,
   onClose,
@@ -51,6 +57,8 @@ export function Photo({
   wear: Wear;
   /** Null: he has none yet. */
   mask: Worn | null;
+  /** Whether the mask is out of his collar. */
+  fang: boolean;
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
@@ -58,6 +66,7 @@ export function Photo({
   onArm: (shape: ArmShape) => void;
   onWear: (what: Wear) => void;
   onMask: (how: Worn["how"]) => void;
+  onFang: (on: boolean) => void;
   onBlur: (blur: number) => void;
   onTake: () => void;
   onClose: () => void;
@@ -75,8 +84,19 @@ export function Photo({
         <Pick title="Armour" from={ARMOURS} now={armour} onPick={onArmour} />
         <Pick title="Arm" from={ARM} now={arm} onPick={onArm} />
         <Pick title="Cloak" from={CLOAK} now={wear} onPick={onWear} />
+        <Pick
+          title="Mask"
+          from={FANG}
+          now={fang ? "out" : "in"}
+          onPick={(where) => onFang(where === "out")}
+        />
         {mask ? (
-          <Pick title="Mask" from={MASK} now={mask.how} onPick={onMask} />
+          <Pick
+            title="Festival mask"
+            from={MASK}
+            now={mask.how}
+            onPick={onMask}
+          />
         ) : null}
       </div>
       <div className={css.tools}>

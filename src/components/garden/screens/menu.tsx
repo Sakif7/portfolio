@@ -21,7 +21,8 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ],
   ["T", "another of his armours", ["RS", "R3"]],
   ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
-  ["G", "his mask from the festival: to the side, off, on again"],
+  ["N", "the mask out of his collar, and back in", ["\u2192", "\u2192"]],
+  ["G", "his mask from the festival: to the side, off, on again", null],
   ["Q", "the wind shows the way", ["\u2191", "\u2191"]],
   ["B", "stamp book", null],
   ["M", "map", ["View", "Create"]],
@@ -32,12 +33,14 @@ export function Menu({
   sound,
   found,
   armour,
+  fang,
   evening,
   onResume,
   onBook,
   onMap,
   onPhoto,
   onArmour,
+  onFang,
   onSound,
   onEvening,
   onLeave,
@@ -47,6 +50,8 @@ export function Menu({
   found: number;
   /** What he has on. */
   armour: Armour;
+  /** Whether the mask is out of his collar. */
+  fang: boolean;
   /** Which light there is; null as long as the book isn't full. */
   evening: boolean | null;
   onResume: () => void;
@@ -54,6 +59,7 @@ export function Menu({
   onMap: () => void;
   onPhoto: () => void;
   onArmour: (name: Armour) => void;
+  onFang: (on: boolean) => void;
   onSound: () => void;
   onEvening: () => void;
   onLeave: () => void;
@@ -99,6 +105,15 @@ export function Menu({
               now={armour}
               onPick={onArmour}
             />
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-pressed={fang}
+              onClick={() => onFang(!fang)}
+            >
+              Mask {fang ? "back into his collar" : "out of his collar"}
+            </button>
           </li>
           <li>
             <button type="button" aria-pressed={sound} onClick={onSound}>

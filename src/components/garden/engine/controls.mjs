@@ -17,6 +17,7 @@ const PRESS = {
   KeyX: "dodge",
   KeyH: "cloak",
   KeyG: "mask",
+  KeyN: "fang",
   KeyR: "arm",
   KeyV: "blade",
   KeyT: "armour",
@@ -58,7 +59,7 @@ const PAD = {
   12: "wind",
   13: "cloak",
   14: "blade",
-  15: "mask",
+  15: "fang",
 };
 
 export class Controls {

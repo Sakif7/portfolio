@@ -249,7 +249,7 @@ export function fetched(which, base) {
 }
 
 /** Its own words first, then the numbers they point into. */
-function open(buffer) {
+export function open(buffer) {
   const long = new DataView(buffer).getUint32(0, true);
   const head = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buffer, 4, long)),
@@ -258,7 +258,7 @@ function open(buffer) {
 }
 
 /** Numbers up to 65535 that were kept as the steps between them, low bytes first. */
-function steps(bytes, from, n) {
+export function steps(bytes, from, n) {
   const out = new Int32Array(n);
   let v = 0;
   for (let i = 0; i < n; i++) {

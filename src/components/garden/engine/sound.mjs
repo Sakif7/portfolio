@@ -586,6 +586,21 @@ export class Sound {
     this.play("suit", { loud: -16, air: 0.8, free: 1 });
   }
 
+  /**
+   * The mask out of his collar: many small plates on their way; and, with
+   * "shut", how the last ones lock.
+   */
+  fang(on) {
+    if (on === "shut") this.play("guard", { loud: -24, rate: 1.35, air: 0.4 });
+    else
+      this.play("suit", {
+        loud: -23,
+        rate: on ? 1.7 : 1.95,
+        air: 0.5,
+        free: 1,
+      });
+  }
+
   /** What it hits. k: 1 out of the palm, far: how far off, in metres. */
   struck(k = 1, far = 5) {
     this.play("struck", {

@@ -36,6 +36,7 @@ const ARM: [what: string, key: string, says: string, pad: Pad][] = [
   ["ray", "Hold R", "cannon", ["Hold LT", "Hold L2"]],
   ["blade", "V", "blade", ["\u2190", "\u2190"]],
   ["armour", "T", "armour", ["RS", "R3"]],
+  ["fang", "N", "mask", ["\u2192", "\u2192"]],
 ];
 
 /** By the men of straw: what he hasn't tried yet. */
