@@ -45,7 +45,7 @@ const BEND = [0, 0.06, 0.1, 0.14, 0.16, 0.16, 0.14, 0.12, 0.12];
 const CURL = [0, 0.03, 0.09, 0.16, 0.16, 0.15, 0.14, 0.14, 0.13];
 
 /** How far those plates turn: back, and outwards. */
-const ROOM = [-12, 34];
+const ROOM = [-6, 84];
 
 /** All of that at rest. */
 export const REST = {

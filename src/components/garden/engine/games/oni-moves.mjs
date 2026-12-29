@@ -53,9 +53,9 @@ const fitted = (S) =>
  * shoulders: so it stays there however the rest of it moves.
  */
 const SHOULDER = {
-  hand: [-0.187, -0.179, 0.702],
-  way: [-0.179, 0.585, -0.772],
-  axis: [0.961, 0, -0.275],
+  hand: [-0.3, 0.12, 0.46],
+  way: [-0.05, 0.26, -0.965],
+  axis: [1, 0, -0.05],
 };
 export function carry(p) {
   const m = frame(p);
