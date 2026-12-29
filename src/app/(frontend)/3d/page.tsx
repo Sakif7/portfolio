@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { Header } from "@/components/site/header";
 import { ModelsArticle } from "@/components/site/models-article";
-import { getModels, getProfile } from "@/lib/content";
+import { getModels, getProfile, getRenders } from "@/lib/content";
 
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getProfile();
@@ -20,11 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * slot).
  */
 export default async function ModelsPage() {
-  const models = await getModels();
+  const [models, renders] = await Promise.all([getModels(), getRenders()]);
   return (
     <>
       <Header />
-      <ModelsArticle models={models} level={1} />
+      <ModelsArticle models={models} renders={renders} level={1} />
     </>
   );
 }

@@ -88,6 +88,22 @@ export interface Project {
   caseStudy?: CaseStudy;
 }
 
+/** One picture among the garden's renders. */
+export interface RenderFrame extends ImageAsset {
+  /** What it's called, under it and beside it when it's opened. */
+  name: string;
+}
+
+/**
+ * Renders that belong together. A row of one goes across the whole page;
+ * more stand side by side.
+ */
+export interface RenderSet {
+  title: string;
+  line: string;
+  rows: RenderFrame[][];
+}
+
 export interface Capability {
   name: string;
   skills: string[];

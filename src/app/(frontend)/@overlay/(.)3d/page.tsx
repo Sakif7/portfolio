@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { PageOverlay } from "@/components/layout/page-overlay";
 import { ModelsArticle } from "@/components/site/models-article";
-import { getModels, getProfile } from "@/lib/content";
+import { getModels, getProfile, getRenders } from "@/lib/content";
 
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getProfile();
@@ -17,7 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * page, with the URL of their own page.
  */
 export default async function ModelsOverlayPage() {
-  const [profile, models] = await Promise.all([getProfile(), getModels()]);
+  const [profile, models, renders] = await Promise.all([
+    getProfile(),
+    getModels(),
+    getRenders(),
+  ]);
   return (
     <PageOverlay
       title="3D"
@@ -25,7 +29,7 @@ export default async function ModelsOverlayPage() {
       documentTitle={`3D | ${profile.name}`}
       href="/3d"
     >
-      <ModelsArticle models={models} level={2} />
+      <ModelsArticle models={models} renders={renders} level={2} />
     </PageOverlay>
   );
 }

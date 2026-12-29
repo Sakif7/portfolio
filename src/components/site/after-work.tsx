@@ -3,8 +3,8 @@ import type { CSSProperties } from "react";
 
 import type { Project } from "@/lib/content";
 
-import { RENDER_QUALITY } from "./models-article";
 import { ProjectRows } from "./project-rows";
+import { RENDER_QUALITY } from "./render-quality";
 import { SiteLink } from "./site-link";
 
 /**

@@ -96,6 +96,8 @@ export function PageOverlay({
       ref={dialog}
       aria-label={title}
       onCancel={(event) => {
+        // A dialog inside it, such as an opened picture, closes on its own.
+        if (event.target !== event.currentTarget) return;
         // Esc: sweep it away first, then go back.
         event.preventDefault();
         close();

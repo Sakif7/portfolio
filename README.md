@@ -57,6 +57,8 @@ backup/               His earlier models: old moves, and before he was refined
 
 Two sides and one red cut. The day side is ice grey and holds his work; the night side is obsidian and holds his games and 3D. Racing red is the cut and the line under an action, nothing else. `site/cut.ts` moves the cut, `site/cut-stage.tsx` holds a scene that has two sides.
 
+The 3D page shows the renders of what stands in the garden, set by set. To add one, put a `.webp` into `public/images/renders` (2560×1440 wide, 1200×1500 for a figure on `#060607`) and name it in `content/renders.ts`.
+
 ## The garden
 
 `/garden` is his home as a place to walk through. Seven places hold his work; each has a desk with a stamp for the stamp book. When the book is full, evening falls.

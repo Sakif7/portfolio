@@ -4,7 +4,13 @@ import { cache } from "react";
 
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
-import type { Profile, Project, ProjectCategory } from "@/content/types";
+import { renders } from "@/content/renders";
+import type {
+  Profile,
+  Project,
+  ProjectCategory,
+  RenderSet,
+} from "@/content/types";
 
 // The one way components read content. These return the typed seed data for
 // now and will query Payload later without changing their signatures.
@@ -27,6 +33,8 @@ export type {
   ProjectCategory,
   ProjectLink,
   ProjectStatus,
+  RenderFrame,
+  RenderSet,
   Service,
 } from "@/content/types";
 
@@ -68,6 +76,9 @@ export const getProjectSlugs = cache(async (): Promise<string[]> =>
 export const getModels = cache(async (): Promise<Project[]> =>
   projects.filter((p) => p.category === "3d" && p.cover),
 );
+
+/** The garden's places, figures and machines, in the second half of /3d. */
+export const getRenders = cache(async (): Promise<RenderSet[]> => renders);
 
 /** The projects with a full write-up; each has a page at /work/[slug]. */
 export const getCaseStudies = cache(async (): Promise<Project[]> =>
