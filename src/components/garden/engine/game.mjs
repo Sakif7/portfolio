@@ -30,6 +30,7 @@ import { loadSite } from "./site.mjs";
 import { Targets } from "./targets.mjs";
 import { Rack, Shelf, things } from "./things.mjs";
 import { ARMS, Weapon } from "./weapon.mjs";
+import { Wings } from "./wings.mjs";
 import { Wishes } from "./wishes.mjs";
 import { World } from "./world.mjs";
 
@@ -378,7 +379,37 @@ export async function startGame(canvas, o) {
     },
   });
   weapon.take(armours.now);
+  // the suit in his collar, and the sky
+  const wings = new Wings({
+    R,
+    him,
+    mover,
+    follow,
+    world,
+    light,
+    sound,
+    base: o.base ?? "/garden/",
+    signal: o.signal,
+    pause: o.manual ? null : () => new Promise((on) => setTimeout(on, 8)),
+    film,
+    here: () => here(),
+    where: () => state.where,
+    reach: (name) => reach(name),
+    enter: (name) => enter(name),
+    sea: (x, z) => {
+      const place = here();
+      const top = place ? (place.look?.water ?? -99) : -0.1;
+      return ground.height(x, z) < top ? top : null;
+    },
+    shake,
+    on: (what, d) => soars(what, d),
+  });
   const dressed = o.armour ? armours.wear(o.armour, { now: true }) : null;
+  if (o.suit) {
+    // the mask came with it, and goes with it
+    state.shut = fang.on;
+    wings.wear(true, true);
+  }
   const targets = new Targets({
     world,
     light,
@@ -450,6 +481,15 @@ export async function startGame(canvas, o) {
       ? what
       : WEAR[(WEAR.indexOf(him.worn) + 1) % WEAR.length];
     if (next === him.worn) return;
+    // a cloak doesn't go with engines: in the air it stays away, on the ground
+    // the suit goes back into his collar for it
+    if (next !== "off" && wings.suit.on) {
+      if (wings.flies) return;
+      state.cloak = next;
+      wings.wear(false);
+    } else cloak(next);
+  }
+  function cloak(next) {
     sound.cloth(him.worn !== "off" && next !== "off");
     him.wear(next);
     // there is no room for a mask beside a hood
@@ -474,6 +514,31 @@ export async function startGame(canvas, o) {
     if (mask.how !== was) sound.cloth(mask.how !== "off");
     tell("mask", { kind: mask.kind, how: mask.how });
     return true;
+  }
+
+  /** What the suit and the sky want of everybody else. */
+  function soars(what, d) {
+    if (what === "dress") {
+      if (d && him.worn !== "off") {
+        state.cloak = him.worn;
+        cloak("off");
+      } else if (!d && state.cloak) {
+        cloak(state.cloak);
+        state.cloak = null;
+      }
+      if (d && !fang.on) {
+        state.shut = true;
+        fanged(true);
+      } else if (!d && state.shut) {
+        state.shut = false;
+        fanged(false);
+      }
+    }
+    if (what === "off") tell("fly", "off");
+    else if (["land", "crash", "down"].includes(what)) tell("fly", "down");
+    else if (what === "arrive") tell("fly", "arrive");
+    // what he has on now, whichever way it came
+    if (what === "off" || what === "suit") tell("suit", wings.suit.on);
   }
 
   /** The mask in his collar comes out, or goes back in. */
@@ -589,7 +654,9 @@ export async function startGame(canvas, o) {
     let score = Infinity;
     const idle =
       !state.seq && !state.trip && !errand.on && !prayer.on && !walker.airborne;
-    if (state.mode === "play" && idle)
+    // from the air, or from a roof, there is nothing he could use
+    const up = wings.flies || !!ground.perch;
+    if (state.mode === "play" && idle && !up)
       for (const s of spots) {
         if ((s.where ?? "garden") !== state.where) continue;
         const d = Math.hypot(s.at.x - p.x, s.at.z - p.z);
@@ -605,7 +672,7 @@ export async function startGame(canvas, o) {
       tell("near", state.near);
     }
     let stone = null;
-    if (state.mode === "play" && state.where === "garden")
+    if (state.mode === "play" && state.where === "garden" && !up)
       stones.forEach((s, k) => {
         const d = Math.hypot(s.x - p.x, s.z - p.z);
         if (
@@ -724,7 +791,9 @@ export async function startGame(canvas, o) {
         -Math.sin(photo.pitch),
         -Math.cos(photo.yaw) * Math.cos(photo.pitch),
       );
-      const far = within(mid, back, photo.far + 0.2, ground.fence);
+      const far = wings.flies
+        ? photo.far + 0.2
+        : within(mid, back, photo.far + 0.2, ground.fence);
       const free =
         ground.clear(mid, mid.clone().addScaledVector(back, far)) - 0.2;
       const p = mid
@@ -767,14 +836,15 @@ export async function startGame(canvas, o) {
     // at the desk and in a photo nothing fades: there he turns the view himself;
     // and on the lift the lens has no room to stay away from him
     const { close } = world.u;
-    const narrow = Math.hypot(mover.p.x - cage.x, mover.p.z - cage.z) < 1.25;
+    const narrow =
+      !wings.flies && Math.hypot(mover.p.x - cage.x, mover.p.z - cage.z) < 1.25;
     const large = mode === "game" ? state.game?.chest : null;
     const whole =
       !large && (state.seq || mode === "photo" || mode === "game" || narrow);
     close.value = clamp(close.value + (whole ? dt : -dt) * 3, 0, 1);
     world.u.chest.value.set(mover.p.x, mover.p.y + 1.05, mover.p.z);
     if (large) world.u.chest.value.copy(large);
-    world.u.big.value = large ? state.game.big : 1;
+    world.u.big.value = large ? state.game.big : 1 + 0.9 * follow.high;
     // he steps aside when the lens is where his head is
     const head = new V(mover.p.x, mover.p.y + 1.45, mover.p.z);
     hero.visible =
@@ -957,6 +1027,7 @@ export async function startGame(canvas, o) {
     j.t += dt;
     if (!j.done && state.dim < 0.02) {
       j.done = true;
+      wings.stop();
       enter("garden");
       walker.pose(null);
       const [x, y] = free(j.p.arrive[0], j.p.arrive[1]);
@@ -1113,9 +1184,20 @@ export async function startGame(canvas, o) {
     if (state.mode !== "play") return;
     veil(() => {
       state.game = games[id];
+      wings.stop();
+      if (!state.game.suits) suits(false);
       setMode("game");
       state.game.start();
     });
+  }
+  /**
+   * Engines and a tail leave no room at a table: for most games the suit waits
+   * in his collar. true: he has it on again, if he had it before.
+   */
+  function suits(on) {
+    if (on ? !state.suit : !wings.suit.on) return;
+    state.suit = !on;
+    wings.wear(on, true);
   }
   /** Out of a game, back into the garden. */
   function leave() {
@@ -1127,6 +1209,7 @@ export async function startGame(canvas, o) {
       game.stop();
       state.game = null;
       face.held = null;
+      suits(true);
       setMode("play");
       void controls.catch();
       follow.snap(mover);
@@ -1289,6 +1372,7 @@ export async function startGame(canvas, o) {
     state.trip = null;
     state.dimTo = 1;
     if (!trip.failed) {
+      wings.stop();
       const back = here()?.back;
       enter(trip.to);
       const [x, y, deg] = here()?.arrive ?? back;
@@ -1498,6 +1582,8 @@ export async function startGame(canvas, o) {
     if (!f.on) {
       if (state.dim > 0.02) return; // first it goes dark
       f.on = true;
+      wings.stop();
+      suits(false);
       enter("garden");
       walker.pose(null);
       if (walker.out) walker.sword(false);
@@ -1599,7 +1685,8 @@ export async function startGame(canvas, o) {
       if (prayer.on && hands) return (prayer.leave(), true);
       if (errand.on && hands) return ((errand.on = false), true);
       if (name === "use") return act();
-      if (name === "jump") return walker.jump() || true;
+      if (name === "jump") return wings.jump() || walker.jump() || true;
+      if (name === "suit") return (wings.wear(), true);
       if (name === "sword") return (walker.sword(), true);
       if (name === "cut") return (strike(), true);
       if (name === "dodge") return (dodge(), true);
@@ -1628,12 +1715,18 @@ export async function startGame(canvas, o) {
     if (name === "mask") return mode === "photo" && masked();
     if (name === "fang") return mode === "photo" && fanged();
     if (name === "armour") return mode === "photo" && armour();
+    if (name === "suit") return mode === "photo" && wings.wear();
     if (name === "arm" || name === "blade") return false;
     tell("key", name);
     return name !== "enter" && name !== "cut";
   }
   // out of the way, where he is steered to
   function dodge() {
+    if (wings.flies) {
+      const { x } = controls.push({ arrows: false });
+      if (wings.dodge(x || 1)) sound.dodge();
+      return;
+    }
     if (!walker.dodge()) return;
     mover.aim = null;
     sound.dodge();
@@ -1790,6 +1883,8 @@ export async function startGame(canvas, o) {
     if (fang.update(dt) === "shut") sound.fang("shut");
     fang.still(face);
     if (fang.on && mask.how === "face" && mask.kind) fanged(false);
+    wings.update(dt);
+    controls.flying = wings.flies;
     turn(dt);
     const place = here();
     (place?.light ?? light).update(dt, mover.p);
@@ -1844,7 +1939,7 @@ export async function startGame(canvas, o) {
     look(real, go);
 
     // now and then the wind comes by itself
-    if (mode === "play" && !state.seq) {
+    if (mode === "play" && !state.seq && !wings.flies) {
       state.still = mover.speed < 0.1 && !state.near ? state.still + dt : 0;
       if (state.windIn !== undefined && (state.windIn -= dt) < 0) {
         state.windIn = undefined;
@@ -1919,11 +2014,11 @@ export async function startGame(canvas, o) {
     const px = 0.2 - mover.p.x;
     const pz = 0.6 - mover.p.z;
     const yaw = follow.yaw;
-    const { x, z } = mover.p;
+    const { x, y, z } = mover.p;
     sound.update({
-      water: Math.max(0, Math.hypot(px / 1.5, pz) - 3.2),
-      bamboo: Math.hypot(x + 11, -z + 10.5),
-      inside: indoors(x, -z),
+      water: Math.max(0, Math.hypot(px / 1.5, y, pz) - 3.2),
+      bamboo: Math.hypot(x + 11, y, -z + 10.5),
+      inside: y < 2.5 && indoors(x, -z),
       side:
         (-px * Math.cos(yaw) + pz * Math.sin(yaw)) /
         Math.max(1, Math.hypot(px, pz)),
@@ -1984,6 +2079,7 @@ export async function startGame(canvas, o) {
   if (!o.manual)
     void armed
       .then(() => armours.ahead(pause, weak ? [] : undefined))
+      .then(() => weak || wings.ready())
       .catch(() => {});
 
   // ---- the loop
@@ -2065,6 +2161,8 @@ export async function startGame(canvas, o) {
       return { x: p.x, y: -p.z, deg };
     },
     pose(name) {
+      // in the air he has poses of his own
+      if (wings.flies) return;
       if (weapon.still) weapon.hold();
       walker.pose(name);
     },
@@ -2088,6 +2186,7 @@ export async function startGame(canvas, o) {
     armour,
     mask: masked,
     fang: fanged,
+    suit: (on) => wings.wear(on),
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
     /** The picture on screen as a file, without words and panels. */
@@ -2115,6 +2214,7 @@ export async function startGame(canvas, o) {
       him,
       mask,
       fang,
+      wings,
       world,
       film,
       light,
@@ -2162,6 +2262,7 @@ export async function startGame(canvas, o) {
       weapon.dispose();
       mask.dispose();
       fang.dispose();
+      wings.dispose();
       rack.dispose();
       shelf.dispose();
       home.gone = true;

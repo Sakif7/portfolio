@@ -26,6 +26,17 @@ export class Ground {
     this.block = new Uint8Array(buffer, n * 4);
     /** Round things that come and go, such as standing bamboo: { x, z, r, on }. */
     this.posts = [];
+    /** What he stands on from above, a roof for one: see above.mjs. Or null. */
+    this.perch = null;
+    /**
+     * He came down where nobody walks, behind a house or among the bushes.
+     * Until he has found out of there only what is solid stops him.
+     */
+    this.astray = false;
+    /** What lies round the map is grass. */
+    this.meadow = true;
+    /** How far a point is beyond the end of the land: (x, z) => metres. */
+    this.past = null;
     /** Lines the lens may not cross, and how low it may go: see follow.mjs. */
     this.fence = [];
     this.low = 0;
@@ -52,11 +63,27 @@ export class Ground {
   }
 
   height(x, z) {
+    const { perch } = this;
+    if (!perch) return this.floor(x, z);
+    const top = perch.soft(x, z);
+    return this.covers(x, z) ? Math.max(this.floor(x, z), top) : top;
+  }
+
+  /** The same without what he stands on. */
+  floor(x, z) {
     return (this.sample(this.h, x, z) / 65535) * this.span + this.base;
+  }
+
+  /** Does the map reach that far? */
+  covers(x, z) {
+    const u = (x - this.x0) / this.cell;
+    const v = (-z - this.y0) / this.cell;
+    return u > 1 && v > 1 && u < this.nx - 2 && v < this.ny - 2;
   }
 
   /** Metres to the nearest edge he cannot cross; below zero he is past it. */
   room(x, z) {
+    if (this.perch) return 1;
     let d = this.sample(this.d, x, z) / 100 - 0.55;
     for (const p of this.posts)
       if (p.on) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
@@ -64,6 +91,7 @@ export class Ground {
   }
 
   kind(x, z) {
+    if (this.perch) return KINDS[this.meadow && !this.covers(x, z) ? 1 : 3];
     const i = Math.round((x - this.x0) / this.cell - 0.5);
     const j = Math.round((-z - this.y0) / this.cell - 0.5);
     if (i < 0 || j < 0 || i >= this.nx || j >= this.ny) return KINDS[1];
@@ -74,8 +102,20 @@ export class Ground {
   slide(p, dx, dz, r) {
     const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.03));
     for (let s = 0; s < parts; s++) {
+      if (this.astray) {
+        if (this.room(p.x, p.z) >= r) this.astray = false;
+        else {
+          this.stray(p, dx / parts, dz / parts, r);
+          continue;
+        }
+      }
       let x = p.x + dx / parts;
       let z = p.z + dz / parts;
+      // on foot as well the land has an end
+      if (this.perch && this.past) {
+        const far = this.past(x, z);
+        if (far > 0 && far > this.past(p.x, p.z)) return;
+      }
       const from = this.height(p.x, p.z);
       for (let i = 0; i < 4; i++) {
         const d = this.room(x, z);
@@ -104,6 +144,29 @@ export class Ground {
       if (this.room(x, z) < Math.min(r * 0.5, this.room(p.x, p.z))) return;
       p.x = x;
       p.z = z;
+    }
+  }
+
+  // one step where nobody walks: along whatever is in the way
+  stray(p, dx, dz, r) {
+    const y = this.height(p.x, p.z);
+    const l = Math.hypot(dx, dz) || 1;
+    const stops = (x, z) =>
+      this.height(x, z) - y > 0.3 ||
+      [0.45, 1, 1.55].some((h) => this.solidAt(x, y + h, z));
+    const caught = stops(p.x, p.z);
+    for (const [a, b] of [
+      [dx, dz],
+      [dx, 0],
+      [0, dz],
+    ]) {
+      if (!a && !b) continue;
+      const x = p.x + a;
+      const z = p.z + b;
+      if (!caught && stops(x + (a / l) * r, z + (b / l) * r)) continue;
+      p.x = x;
+      p.z = z;
+      return;
     }
   }
 

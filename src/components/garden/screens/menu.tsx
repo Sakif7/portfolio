@@ -8,7 +8,8 @@ import { ARMOURS, type Pad, Key, Pick, Walk } from "./parts";
 const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ["Shift", "sprint"],
   ["C", "slow walk, on and off", null],
-  ["Space", "jump"],
+  ["Space", "jump; once more in the air and he flies"],
+  ["Space, C", "up and down in the air", ["A, B", "\u2715, \u25cb"]],
   ["E", "use what is near"],
   ["F", "draw the sword, put it away", ["LB", "L1"]],
   ["Click", "cut, again and again; hold it for a heavy one", ["X", "\u25a1"]],
@@ -22,6 +23,7 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ["T", "another of his armours", ["RS", "R3"]],
   ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
   ["N", "the mask out of his collar, and back in", ["\u2192", "\u2192"]],
+  ["Z", "his flight suit, on and off", null],
   ["G", "his mask from the festival: to the side, off, on again", null],
   ["Q", "the wind shows the way", ["\u2191", "\u2191"]],
   ["B", "stamp book", null],
@@ -34,6 +36,7 @@ export function Menu({
   found,
   armour,
   fang,
+  suit,
   evening,
   onResume,
   onBook,
@@ -41,6 +44,7 @@ export function Menu({
   onPhoto,
   onArmour,
   onFang,
+  onSuit,
   onSound,
   onEvening,
   onLeave,
@@ -52,6 +56,8 @@ export function Menu({
   armour: Armour;
   /** Whether the mask is out of his collar. */
   fang: boolean;
+  /** Whether he has the flight suit on. */
+  suit: boolean;
   /** Which light there is; null as long as the book isn't full. */
   evening: boolean | null;
   onResume: () => void;
@@ -60,6 +66,7 @@ export function Menu({
   onPhoto: () => void;
   onArmour: (name: Armour) => void;
   onFang: (on: boolean) => void;
+  onSuit: (on: boolean) => void;
   onSound: () => void;
   onEvening: () => void;
   onLeave: () => void;
@@ -113,6 +120,15 @@ export function Menu({
               onClick={() => onFang(!fang)}
             >
               Mask {fang ? "back into his collar" : "out of his collar"}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-pressed={suit}
+              onClick={() => onSuit(!suit)}
+            >
+              Flight suit {suit ? "off" : "on"}
             </button>
           </li>
           <li>

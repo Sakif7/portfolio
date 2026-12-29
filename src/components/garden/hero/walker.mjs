@@ -125,6 +125,13 @@ const NEXT = {
   dodge: "iai_1",
   sword_dodge: "cut_1",
 };
+/** The same in the air, where he cannot step or leap. */
+const SLASH = {
+  cut_1: "cut_2",
+  cut_2: "cut_1",
+  iai_1: "iai_2",
+  iai_2: "iai_1",
+};
 /** The heavy ones, and how long the key is held down for one. */
 const HEAVY = { in: "iai_dash", out: "cut_5" };
 const LONG = 0.18;
@@ -213,6 +220,7 @@ export class Walker {
     this.lean = { l: [0, 0], r: [0, 0] };
     this.nudge = new Q(); // how far an arm has pushed his sword aside
     this.breeze = 1; // how strong the wind is round him
+    this.flight = null; // how he is held in the air: see flight.mjs
     this.contacts = [
       [new V(), new V(), 0],
       [new V(), new V(), 0],
@@ -368,11 +376,17 @@ export class Walker {
 
   get airborne() {
     const a = this.act;
+    if (this.flies) return true;
     return (
       a?.name === "jump" &&
       a.t > this.once.jump.leave &&
       a.t < this.once.jump.land
     );
+  }
+
+  /** The suit carries him. */
+  get flies() {
+    return !!this.flight?.on;
   }
 
   begin(name, sec, t = this.once[name]?.from ?? 0) {
@@ -390,6 +404,7 @@ export class Walker {
     this.grip = 0;
     const a = this.act;
     this.giveWay();
+    if (this.flies) return this.slash();
     if (this.arms && !this.arms.home) return;
     if (a?.name === "jump") {
       if (this.airborne)
@@ -421,6 +436,21 @@ export class Walker {
       this.show(false);
     }
     this.begin(first, this.once[first].fade);
+  }
+
+  // in the air his arms cut alone, two ways in turn
+  slash() {
+    const u = this.arms;
+    if (u?.air) u.next = true;
+    if (u) return;
+    const name = this.out ? "cut_1" : (this.bladed?.cut ?? "iai_1");
+    this.arms = {
+      name,
+      t: this.once[name].hold ?? 0,
+      k: 0,
+      told: {},
+      air: true,
+    };
   }
 
   // which cut comes after this one
@@ -739,7 +769,10 @@ export class Walker {
     const now = this.act;
     if (now?.of) this.several(now);
     else if (now) this.read(now.name, now.t, this.sum);
-    else this.moving(t, dt, this.sum);
+    else if (this.flies) {
+      this.flight.pose(t, dt);
+      this.grab(this.sum);
+    } else this.moving(t, dt, this.sum);
     if (this.arms) this.overlay(dt);
     this.ward(t, dt);
     if (this.first) this.fade.t = this.fade.sec;
@@ -760,7 +793,8 @@ export class Walker {
       fit.body(dt);
       this.keep(BODY);
     }
-    this.plant(m.ground, dt, m.speed < 0.02);
+    if (this.flies) this.lift.l = this.lift.r = this.lift.hips = 0;
+    else this.plant(m.ground, dt, m.speed < 0.02);
     this.watch(m.look, dt);
     this.point?.(dt);
     if (fit?.hands) {
@@ -945,12 +979,20 @@ export class Walker {
     const o = this.once[u.name] ?? { free: this.clips[u.name].sec - 0.25 };
     const c = this.clip(u.name);
     u.t += dt * (o.rate ?? 1);
+    if (u.next && u.t >= o.chain) {
+      const name = SLASH[u.name] ?? u.name;
+      this.old.set(this.shown);
+      this.fade = { t: 0, sec: 0.05 };
+      this.arms = { name, t: 0.02, k: 1, told: {}, air: true, on: true };
+      return this.overlay(0);
+    }
     if (u.wait !== undefined && u.t > u.wait) u.t = u.wait;
     this.report(u, o, c);
     const end = u.only ? o.free : (o.to ?? o.click ?? o.free);
-    const from = u.home
-      ? 1
-      : soft((u.t - (o.from ?? 0)) / (u.quick ? 0.07 : u.only ? 0.3 : 0.12));
+    const from =
+      u.home || u.on
+        ? 1
+        : soft((u.t - (o.from ?? 0)) / (u.quick ? 0.07 : u.only ? 0.3 : 0.12));
     u.k = from * (1 - soft((u.t - end) / 0.25));
     this.read(u.name, Math.min(u.t, c.sec - 0.001), this.two);
     const { sum, two } = this;
@@ -1017,6 +1059,11 @@ export class Walker {
       const d = at.clone().sub(was.at).applyAxisAngle(UP, -yaw);
       let turned = yaw - was.yaw;
       turned -= Math.PI * 2 * Math.round(turned / (Math.PI * 2));
+      // the wind of a flight is stronger than cloth could show
+      const { flies } = this;
+      const far = d.length();
+      if (flies && far < 3)
+        d.multiplyScalar(Math.min(1, (8 * dt) / (far || 1)));
       // further than he can run or turn in one step: he was put there
       if (d.lengthSq() < 0.36 && Math.abs(turned) < 0.8)
         went = { turned, x: d.x, y: d.y, z: d.z };

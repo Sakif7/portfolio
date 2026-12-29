@@ -240,6 +240,16 @@ export default class Lake extends Site {
     return Math.min(this.coast(x, z), far);
   }
 
+  /**
+   * For someone who flies: beyond the bank there is only a picture, but for the
+   * piece he can walk on. Which way that is, and how far he is over it.
+   */
+  ends(x, z) {
+    if (this.ground.covers(x, z)) return null;
+    const [a, b] = this.inward(x, z);
+    return [-a, -b, 1.5 - this.coast(x, z)];
+  }
+
   /** The way to where the bank is further away. */
   inward(x, z, how = (a, b) => this.coast(a, b)) {
     const nx = how(x + 0.5, z) - how(x - 0.5, z);

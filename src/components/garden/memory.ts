@@ -48,6 +48,8 @@ export interface Memory {
   wear: Wear;
   /** The mask out of his collar. */
   fang: boolean;
+  /** The flight suit out of his collar. */
+  suit: boolean;
   /** His mask from the festival, and where he has it. */
   mask: Worn | null;
 }
@@ -74,6 +76,7 @@ const NOTHING: Memory = {
   armour: "crimson",
   wear: "off",
   fang: false,
+  suit: false,
   mask: null,
 };
 const listeners = new Set<() => void>();

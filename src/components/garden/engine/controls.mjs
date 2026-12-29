@@ -21,6 +21,7 @@ const PRESS = {
   KeyR: "arm",
   KeyV: "blade",
   KeyT: "armour",
+  KeyZ: "suit",
 };
 /** What goes on for as long as its key is down. */
 const HELD = ["cut", "arm"];
@@ -100,6 +101,7 @@ export class Controls {
     this.pushed = null; // which way it points, until it comes back
     this.posing = false; // photo mode: the arrows go through the poses
     this.playing = false; // in a game: space, a click or a finger is its hand
+    this.flying = false; // then one key goes up and another one down
     this.grip = false;
     this.off = new AbortController();
     const o = { signal: this.off.signal };
@@ -247,7 +249,7 @@ export class Controls {
       if (this.on && e.code === "Space") e.preventDefault();
       return;
     }
-    if (name === "pace" && this.on) this.walk = !this.walk;
+    if (name === "pace" && this.on && !this.flying) this.walk = !this.walk;
     // a button in focus keeps its own Enter and space
     if (
       t instanceof Element &&
@@ -389,6 +391,8 @@ export class Controls {
       pace: run ? "sprint" : this.walk ? "walk" : "run",
       turn: this.turn,
       zoom: this.wheel,
+      up: this.on && (this.keys.has("Space") || this.pads.has("0")),
+      down: this.on && (this.keys.has("KeyC") || this.pads.has("1")),
     };
     this.turn = [0, 0];
     this.wheel = 1;
@@ -456,6 +460,9 @@ export class Controls {
         this.press(name);
       } else this.press(way ?? PANEL[i] ?? name);
     } else if (this.posing) this.press(ARROW[i] ?? PANEL[i] ?? name);
+    // in the air this one goes down, and that one gets him out of the way
+    else if (this.flying && i === "1") return;
+    else if (this.flying && i === "4") this.press("dodge");
     // on the lake and in the machine he walks and plays at once
     else if (!this.letter(LETTERS[i] ?? ""))
       this.press(name === "back" ? "dodge" : name);

@@ -87,6 +87,8 @@ const HURRY = 0.88; // after a round without a slip there is this much less time
 
 export default class Row {
   constructor(tools) {
+    /** He may keep his flight suit on for it. */
+    this.suits = true;
     this.k = tools;
     this.group = new THREE.Group();
     tools.world.scene.add(this.group);

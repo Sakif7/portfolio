@@ -7,12 +7,14 @@ import { Fireworks } from "./fireworks.mjs";
 import { Tub } from "./goldfish.mjs";
 import { MaskRack } from "./mask-rack.mjs";
 import { loadPeople, People } from "./people.mjs";
+import { texture } from "./load.mjs";
 import { heading } from "./places.mjs";
 import { Prizes } from "./prizes.mjs";
 import * as S from "./shaders.mjs";
 import { Site } from "./site.mjs";
 import { Stands } from "./stands.mjs";
 import * as P from "./street-shaders.mjs";
+import { Town } from "./town.mjs";
 
 const { Vector3: V } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -67,6 +69,8 @@ const GATE = { in: [0, 50.9, 180], out: [8.35, -11.2, 0] };
 /** How far a stall's front stands from the middle of the lane. */
 const FRONT = 2.65;
 const LANTERN = 0.5;
+/** The town from above: straight down on it, near and wide; its walls; what lies beyond. */
+const SIGHTS = ["near", "top", "walls", "far"];
 /**
  * Between the stalls the lens stays in the lane, for behind their signs it
  * would look over a counter; only when he has a stall at his back it steps in.
@@ -384,15 +388,12 @@ export default class Street extends Site {
       (i * 0.618) % 1,
       swing[i],
     ]);
-    this.many(
-      shape,
-      this.material(P.lanternV, P.lanternF, {
-        ring: { value: this.ring() },
-        word: { value: this.pictures.word },
-      }),
-      { iP: [iP, 4], iK: [iK, 4] },
-      lamps.length,
-    );
+    const material = this.material(P.lanternV, P.lanternF, {
+      ring: { value: this.ring() },
+      word: { value: this.pictures.word },
+    });
+    this.lantern = { shape, material };
+    this.many(shape, material, { iP: [iP, 4], iK: [iK, 4] }, lamps.length);
     const band = new THREE.PlaneGeometry(1, 2, 18, 1).translate(0.5, 0, 0);
     const point = ([x, y, z]) => [x, z, -y];
     this.many(
@@ -406,6 +407,22 @@ export default class Street extends Site {
       strings.length,
       1,
     );
+  }
+
+  /** The town all round, for someone who flies over it. get: (file) => fetches it. */
+  async overhead(get, pause) {
+    const [shapes, ...files] = await Promise.all(
+      ["street/air.bin", ...SIGHTS.map((n) => `street/air-${n}.avif`)].map(get),
+    );
+    const pictures = {};
+    for (const [i, name] of SIGHTS.entries()) {
+      const far = name === "far";
+      pictures[name] = await texture(files[i], { mip: !far });
+      if (far) pictures[name].wrapS = THREE.RepeatWrapping;
+      await pause?.();
+    }
+    this.town = new Town(this, shapes, pictures);
+    this.above = [this.town.mesh];
   }
 
   get px() {
@@ -571,7 +588,8 @@ export default class Street extends Site {
       const post = this.ground.posts[i];
       [post.x, post.z] = [at.x, at.z];
     });
-    if (him && free) {
+    // (not on a roof, or in the air over them)
+    if (him && free && him.y < this.ground.floor(him.x, him.z) + 1) {
       const [x, z] = this.people.nudge(him.x, him.z, 0.2);
       const k = 1 - Math.exp(-dt * 9);
       if (x || z) this.ground.slide(him, x * k, z * k, 0.2);
@@ -606,6 +624,7 @@ export default class Street extends Site {
   dispose() {
     this.people.dispose();
     this.works.dispose();
+    this.town?.dispose();
     super.dispose();
   }
 }

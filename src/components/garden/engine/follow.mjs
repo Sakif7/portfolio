@@ -5,6 +5,8 @@ import { wrap } from "./mover.mjs";
 
 /** So far to his right the lens is, in metres. */
 const SIDE = 0.42;
+/** So far it climbs over a roof or a slope behind him; from there on it comes closer. */
+const STEEP = 1.5;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (dt, k) => 1 - Math.exp(-dt * k);
 
@@ -57,6 +59,11 @@ export class Follow {
     this.fov = 44;
     /** For visitors who asked for less motion: speed doesn't widen the view. */
     this.calm = false;
+    /** Who steers him while he flies (flyer.mjs), and how much of that view it has. */
+    this.air = null;
+    this.high = 0;
+    this.quick = 0;
+    this.bank = 0;
     this.shake = 0;
     this.eye = new THREE.Vector3();
     this.aim = new THREE.Vector3();
@@ -87,7 +94,13 @@ export class Follow {
 
   update(dt, mover) {
     this.idle += dt;
-    if (this.idle > 1.3 && mover.speed > 0.4) {
+    const { air } = this;
+    const flies = !!air?.on;
+    this.high += ((flies ? 1 : 0) - this.high) * ease(dt, flies ? 2.4 : 3.4);
+    this.quick += ((flies ? air.fast : 0) - this.quick) * ease(dt, 3.2);
+    const bank = flies ? (air.flight.bank ?? 0) * (0.1 + 0.16 * air.fast) : 0;
+    this.bank += (bank - this.bank) * ease(dt, 4);
+    if (this.idle > 1.3 && mover.speed > 0.4 && !flies) {
       const off = wrap(mover.yaw - this.yaw);
       // walking towards the camera leaves it where it is
       const k =
@@ -112,32 +125,35 @@ export class Follow {
     const flat = ease(dt, 13);
     at.x += (mover.p.x - at.x) * flat;
     at.z += (mover.p.z - at.z) * flat;
-    at.y += (mover.p.y - at.y) * ease(dt, 6.5);
+    at.y += (mover.p.y - at.y) * ease(dt, 6.5 + 3 * this.high);
     this.look(dt, mover);
   }
 
   /** Takes away the side of the fence that the lens stands behind. */
   open(dt) {
-    const { x, z } = this.camera.position;
+    const { position: eye } = this.camera;
+    const { at } = this;
     for (const c of this.cuts) {
-      const to = x * c.x + z * c.y > c.z - 0.3 ? 1 : 0;
+      const out = (p) => p.x * c.x + p.z * c.y - c.z;
+      // not if he stands out there himself
+      const to = eye.y < 3.4 && out(eye) > -0.3 && out(at) < 0.1 ? 1 : 0;
       c.w = clamp(c.w + Math.sign(to - c.w) * dt * 5, 0, 1);
     }
   }
 
   look(dt, mover) {
-    const { at, ground, eye, aim, camera } = this;
+    const { at, ground, eye, aim, camera, high, quick } = this;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const cp = Math.cos(this.pitch);
     const sp = Math.sin(this.pitch);
-    const fast = clamp((mover.speed - 4.4) / 2.2, 0, 1);
-    const far = this.far * this.near + 0.45 * fast;
+    const fast = clamp((mover.speed - 4.4) / 2.2, 0, 1) * (1 - high);
+    const far = this.far * this.near + 0.45 * fast + high * (0.6 + 0.7 * quick);
     // over his shoulder; the pivot sits a little higher when looking down
-    const pivot = aim.set(at.x, at.y + 1.46 - 0.1 * sp, at.z);
+    const pivot = aim.set(at.x, at.y + 1.46 - 0.1 * sp - 0.2 * quick, at.z);
     const right = new THREE.Vector3(-cos, 0, sin);
     const which = Math.sign(this.side) || 1;
-    const out = Math.abs(this.side);
+    const out = Math.abs(this.side) * (1 - 0.45 * high);
     const room = ground.clear(
       pivot,
       pivot.clone().addScaledVector(right, which * (out + 0.25)),
@@ -145,7 +161,13 @@ export class Follow {
     const side = which * Math.min(out, Math.max(0, room - 0.25));
     pivot.addScaledVector(right, side);
     const back = new THREE.Vector3(-sin * cp, -sp, -cos * cp);
-    const full = within(pivot, back, far + 0.2, ground.fence);
+    // up there no fence holds it back, but a house does
+    const roofs = high > 0.01 || ground.perch ? this.air?.over : null;
+    let full =
+      high > 0.3 || ground.perch
+        ? far + 0.2
+        : within(pivot, back, far + 0.2, ground.fence);
+    if (roofs) full = Math.min(full, roofs.clear(pivot, back, full, STEEP));
     const goal = pivot.clone().addScaledVector(back, full);
     // four feelers side by side, further apart than a trunk is wide: only a wall
     // stops three of them. What is thinner fades when it is in front of him.
@@ -168,16 +190,24 @@ export class Follow {
     // with little room behind him it looks over his head instead
     pivot.y += 0.46 * clamp((1.75 - this.now) / 1.1, 0, 1);
     eye.copy(pivot).addScaledVector(back, this.now);
-    const low = Math.max(ground.height(eye.x, eye.z), ground.low) + 0.28;
+    const floor =
+      roofs && !ground.covers(eye.x, eye.z) ? -99 : ground.floor(eye.x, eye.z);
+    let low = Math.max(floor, ground.low) + 0.28;
+    if (roofs) {
+      // over a roof or a slope, not in it
+      const top = roofs.wide(eye.x, eye.z);
+      if (eye.y > top - STEEP - 0.2) low = Math.max(low, top + 0.35);
+    }
     if (eye.y < low) eye.y = low;
     camera.position.copy(eye);
-    camera.up.set(0, 1, 0);
+    const tip = this.calm ? 0 : (this.bank * Math.PI) / 180;
+    camera.up.set(cos * Math.sin(tip), Math.cos(tip), -sin * Math.sin(tip));
     camera.lookAt(
       pivot.x + sin * cp * 4,
       pivot.y + sp * 4,
       pivot.z + cos * cp * 4,
     );
-    const fov = this.fov + (this.calm ? 0 : 5 * fast);
+    const fov = this.fov + (this.calm ? 0 : 5 * fast + 3 * high + 9 * quick);
     if (Math.abs(camera.fov - fov) > 0.02) {
       camera.fov += (fov - camera.fov) * ease(dt, 4);
       camera.updateProjectionMatrix();

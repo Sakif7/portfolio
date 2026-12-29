@@ -424,9 +424,15 @@ export class People {
       const dz = him.z - p.at.z;
       const d = Math.hypot(dx, dz);
       const to = wrap(Math.atan2(dx, dz) - p.yaw);
-      if (d < 3.4 && Math.abs(to) < 1.75) {
+      // someone who flies over their heads is seen from further off
+      const high = him.y - p.at.y > 1.5;
+      if (d < (high ? 15 : 3.4) && Math.abs(to) < 1.75) {
         a = clamp(to, -1.05, 1.05);
-        b = clamp((1.5 * p.size - 1.5 + p.at.y - him.y) / d, -0.3, 0.3);
+        b = clamp(
+          (1.5 * p.size - 1.5 + p.at.y - him.y) / Math.max(d, 0.5),
+          high ? -0.62 : -0.3,
+          0.3,
+        );
       }
     }
     const k = 1 - Math.exp(-dt * 3.4);

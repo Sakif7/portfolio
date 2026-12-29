@@ -21,6 +21,10 @@ const FANG: { name: "in" | "out"; label: string }[] = [
   { name: "in", label: "In his collar" },
   { name: "out", label: "On his face" },
 ];
+const SUIT = [
+  { name: "on", label: "On" },
+  { name: "off", label: "Off" },
+];
 
 /**
  * Photo mode: a pose, his face, his armour and what its arm is, the cloak, how
@@ -36,6 +40,7 @@ export function Photo({
   wear,
   mask,
   fang,
+  suit,
   blur,
   onPose,
   onFace,
@@ -44,6 +49,7 @@ export function Photo({
   onWear,
   onMask,
   onFang,
+  onSuit,
   onBlur,
   onTake,
   onClose,
@@ -59,6 +65,8 @@ export function Photo({
   mask: Worn | null;
   /** Whether the mask is out of his collar. */
   fang: boolean;
+  /** Whether he has the flight suit on. */
+  suit: boolean;
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
@@ -67,6 +75,7 @@ export function Photo({
   onWear: (what: Wear) => void;
   onMask: (how: Worn["how"]) => void;
   onFang: (on: boolean) => void;
+  onSuit: (on: boolean) => void;
   onBlur: (blur: number) => void;
   onTake: () => void;
   onClose: () => void;
@@ -89,6 +98,12 @@ export function Photo({
           from={FANG}
           now={fang ? "out" : "in"}
           onPick={(where) => onFang(where === "out")}
+        />
+        <Pick
+          title="Flight suit"
+          from={SUIT}
+          now={suit ? "on" : "off"}
+          onPick={(what) => onSuit(what === "on")}
         />
         {mask ? (
           <Pick

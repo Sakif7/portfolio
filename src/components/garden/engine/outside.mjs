@@ -8,12 +8,14 @@ import * as S from "./shaders.mjs";
 const SLICES = 8; // drawn in slices, like a cake: what is behind one isn't drawn
 export const [GROUND, THING, BLOOM] = [0, 1, 2];
 const MIRROR = 3;
+/** The woods: like what was built, but whoever flies sees them from all sides. */
+const FIR = 4;
 /** In the file: what was built, the ground, the blossoms, what the lake mirrors. */
 const ORDER = [THING, GROUND, BLOOM, MIRROR];
 const MIDDLE = { x: 0.4, z: 1.4 };
 
 /** Numbers that lie column by column, each written as the step from the one before. */
-class Columns {
+export class Columns {
   constructor(buffer) {
     this.from = new Uint8Array(buffer);
     this.at = 0;
@@ -191,6 +193,66 @@ export function slices({ at, what, rise, index }, material, middle, reach) {
   };
 }
 
+/** As far as the garden's own ground goes; in the south, to the fence. See rim. */
+const HOME = { x0: -13.6, x1: 14.55, y0: -13.1, y1: 14.2 };
+
+/**
+ * The strip of land right round the fence. Only who flies sees it so near:
+ * it joins the lawn on this side of the fence to the meadow on the other.
+ * @param buffer    how high it is, corner by corner of a grid, in millimetres
+ * @param material  what the rest of the land is drawn with
+ */
+export function rim(buffer, material) {
+  const [nx, ny] = new Int16Array(buffer, 0, 2);
+  const x = new Int16Array(buffer, 4, nx);
+  const y = new Int16Array(buffer, 4 + nx * 2, ny); // to the north
+  const h = new Int16Array(buffer, 4 + (nx + ny) * 2, nx * ny);
+  const NONE = 32767;
+  const off = (i, j) =>
+    Math.max(
+      HOME.x0 - x[i] / 1000,
+      x[i] / 1000 - HOME.x1,
+      HOME.y0 - y[j] / 1000,
+      y[j] / 1000 - HOME.y1,
+    );
+  const at = new Float32Array(h.length * 3);
+  for (let j = 0, o = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++, o += 3) {
+      const z = h[j * nx + i];
+      at.set([x[i] / 1000, z === NONE ? -9 : z / 1000, y[j] / -1000], o);
+    }
+  const index = [];
+  for (let j = 0; j + 1 < ny; j++)
+    for (let i = 0; i + 1 < nx; i++) {
+      const a = j * nx + i;
+      const four = [a, a + 1, a + nx + 1, a + nx];
+      if (four.some((k) => h[k] === NONE)) continue;
+      const out = Math.max(
+        off(i, j),
+        off(i + 1, j),
+        off(i, j + 1),
+        off(i + 1, j + 1),
+      );
+      // further in below the lawn nobody sees it
+      if (out < -1.25) continue;
+      index.push(four[0], four[1], four[2], four[0], four[2], four[3]);
+    }
+  const g = new THREE.BufferGeometry();
+  const one = (v) =>
+    new THREE.BufferAttribute(new Float32Array(h.length).fill(v), 1);
+  g.setAttribute("position", new THREE.BufferAttribute(at, 3));
+  // ground, but not the kind that makes room
+  g.setAttribute("kind", one(-1));
+  g.setAttribute("low", one(94 * 64));
+  g.setIndex(index);
+  const mesh = new THREE.Mesh(g, material);
+  mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;
+  mesh.renderOrder = 3;
+  mesh.visible = false;
+  return mesh;
+}
+
 /** @param world  the garden: its files, its picture of the distance, its light */
 export function outside(world) {
   const { meta, numbers, pictures } = world;
@@ -204,6 +266,11 @@ export function outside(world) {
       eveMap: { value: pictures.pano },
       eveThings: { value: pictures.near },
       eveM: { value: new THREE.Vector2(1, 1) },
+      skyMap: { value: world.airs },
+      highTop: { value: null },
+      highTopEve: { value: null },
+      rimTop: { value: null },
+      rimTopEve: { value: null },
     },
     { alphaToCoverage: true },
   );
@@ -212,6 +279,7 @@ export function outside(world) {
     order: ORDER,
     middle: MIDDLE,
     low: true,
+    stands: [FIR],
   });
   return {
     ...slices(shapes, material, MIDDLE, [13.5, 17, 22, 30, 45, 80, 165]),

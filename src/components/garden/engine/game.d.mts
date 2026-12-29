@@ -377,6 +377,10 @@ export interface Happenings {
   mask: Worn;
   /** The mask comes out of his collar, or goes back in. */
   fang: boolean;
+  /** The flight suit closes round him, or goes back in. */
+  suit: boolean;
+  /** He takes off, comes down again, or flies through a cloud to another place. */
+  fly: "off" | "down" | "arrive";
   /** A key that belongs to a panel: enter, back, menu, map, book, photo; or which way an arrow of the gamepad points. */
   key: string;
   /** What he is steered with now: ps is a gamepad with a PlayStation's signs. */
@@ -426,6 +430,8 @@ export interface Game {
   mask(how?: Worn["how"]): boolean;
   /** The mask in his collar, out or in; without a word: the other way. */
   fang(on?: boolean): boolean;
+  /** The flight suit, on or off; without a word: the other way. Not in the air. */
+  suit(on?: boolean): boolean;
   lens(blur: number): void;
   photo(): Promise<Blob | null>;
   press(name: string): boolean;
@@ -461,6 +467,8 @@ export interface GameOptions {
   wear?: Wear;
   mask?: Worn | null;
   fang?: boolean;
+  /** He has the flight suit on. */
+  suit?: boolean;
   /** For visitors who asked for less motion: cuts instead of flights. */
   calm?: boolean;
   /** The numbers of the model kits he has built, the oldest first. */

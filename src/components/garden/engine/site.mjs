@@ -259,6 +259,7 @@ export class Site extends Land {
           mask: { value: pictures.mask },
           air: { value: pictures.sky },
           airM: { value: this.meta.air ?? 1 },
+          overMap: { value: null },
         },
         { depthWrite: !!this.look.sky },
       ),

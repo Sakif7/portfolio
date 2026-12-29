@@ -44,7 +44,7 @@ import { Pot } from "./screens/games/pot";
 import { Ramen } from "./screens/games/ramen";
 import { Row } from "./screens/games/row";
 import { Shoot } from "./screens/games/shoot";
-import { ArmLines, Hints, Line, StoneLines } from "./screens/hud";
+import { ArmLines, FlyLines, Hints, Line, StoneLines } from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
 import { Menu } from "./screens/menu";
 import { choose, isWay, roam } from "./roam";
@@ -159,6 +159,7 @@ export function Garden({
   const [where, setWhere] = useState<Where>("garden");
   const [travel, setTravel] = useState<string | null>(null);
   const [built, setBuilt] = useState(false);
+  const [flies, setFlies] = useState(false);
   const {
     stamps,
     fish,
@@ -169,6 +170,7 @@ export function Garden({
     wear,
     mask,
     fang,
+    suit,
     arm,
     wishes,
     blades,
@@ -350,6 +352,17 @@ export function Garden({
           arm: tried.includes("fang") ? tried : [...tried, "fang"],
         });
       }
+      case "suit":
+        return remember({ suit: detail });
+      case "fly": {
+        if (detail === "arrive") return;
+        setFlies(detail === "off");
+        // after the first landing he knows how
+        const { arm: tried } = recall();
+        if (detail === "down" && !tried.includes("fly"))
+          remember({ arm: [...tried, "fly"] });
+        return;
+      }
       case "near":
         return setNear(detail);
       case "stone":
@@ -450,6 +463,7 @@ export function Garden({
         wear: recall().wear,
         mask: recall().mask,
         fang: recall().fang,
+        suit: recall().suit,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
         duels: recall().duels,
@@ -697,6 +711,8 @@ export function Garden({
           <StoneLines key={words.year} stone={words} />
         ) : line ? (
           <Line key={line}>{line}</Line>
+        ) : flies && !arm.includes("fly") ? (
+          <FlyLines />
         ) : hints ? (
           <Hints />
         ) : range && where === "garden" ? (
@@ -765,6 +781,7 @@ export function Garden({
           found={stamps.length}
           armour={armour}
           fang={fang}
+          suit={suit}
           evening={ended ? evening : null}
           onResume={() => show("play")}
           onBook={() => {
@@ -781,6 +798,10 @@ export function Garden({
           onFang={(next) => {
             show("play");
             game.current?.fang(next);
+          }}
+          onSuit={(next) => {
+            show("play");
+            game.current?.suit(next);
           }}
           onSound={() => {
             remember({ sound: !sound });
@@ -804,6 +825,7 @@ export function Garden({
           wear={wear}
           mask={mask}
           fang={fang}
+          suit={suit}
           blur={blur}
           onPose={(next) => {
             setPose(next);
@@ -823,6 +845,7 @@ export function Garden({
           onWear={(next) => game.current?.wear(next)}
           onMask={(next) => game.current?.mask(next)}
           onFang={(next) => game.current?.fang(next)}
+          onSuit={(next) => game.current?.suit(next)}
           onBlur={(next) => {
             setBlur(next);
             game.current?.lens(next);

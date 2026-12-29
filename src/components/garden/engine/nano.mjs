@@ -3,8 +3,9 @@
 // piece in the end. On the way back it runs the other way round.
 //
 // A file of them: pieces, each on one of his bones and in the axes of that
-// bone, with a paint for every face and how open each corner lies. Written by
-// nano/export_nano.py.
+// bone, with a paint for every face and how open each corner lies. What moves
+// by itself, such as an engine, has a joint of its own on one of his bones.
+// Written by nano/export_nano.py.
 import * as THREE from "three";
 import { open, steps } from "./games/drawn.mjs";
 
@@ -65,8 +66,9 @@ export class Nano {
    * @param o.way   (middle, dice, piece, this) gives when a splinter comes, 0
    *                to 1, where it starts, and by which place it goes; all of it
    *                in the axes of the bone, in metres
+   * @param o.slow  many of them: whoever makes it takes the steps of build()
    */
-  constructor(him, buffer, { cell, way }) {
+  constructor(him, buffer, { cell, way, slow = false }) {
     this.him = him;
     const { head, bytes } = open(buffer);
     this.head = head;
@@ -74,15 +76,41 @@ export class Nano {
     /** How large he is in the game, beside the figure these were made for. */
     this.size = b.leg_stretchl.position.length() / head.thigh;
     this.k = { value: 0 };
+    /** What moves by itself, by name. As it is made it stands as in the file. */
+    this.joints = {};
+    for (const [name, { on, p, q }] of Object.entries(head.joints ?? {})) {
+      const o = new THREE.Bone();
+      o.name = name;
+      o.position.fromArray(p).multiplyScalar(this.size);
+      o.quaternion.fromArray(q);
+      o.userData.q = o.quaternion.clone();
+      this.bone(on).add(o);
+      this.joints[name] = o;
+    }
+    const all = this.build(bytes, cell, way);
+    if (slow) this.steps = all;
+    else for (const _ of all) void _;
+  }
+
+  /** One of his bones, or a joint of these pieces. */
+  bone(name) {
+    return this.joints[name] ?? this.him.poser.b[name];
+  }
+
+  // piece by piece, so that the picture need not stand still for it
+  *build(bytes, cell, way) {
+    const { him, head } = this;
     const roll = dice(23);
     const out = { position: [], mid: [], from: [], past: [], dice: [] };
     const paint = [];
     const light = [];
     const hangs = [];
     const bones = [];
-    for (const { bone, nv, nt, lo, sp, v, i, m, o, id } of head.pieces) {
-      if (!bones.includes(b[bone])) bones.push(b[bone]);
-      const own = bones.indexOf(b[bone]);
+    for (const piece of head.pieces) {
+      const { bone, nv, nt, lo, sp, v, i, m, o } = piece;
+      const hung = this.bone(bone);
+      if (!bones.includes(hung)) bones.push(hung);
+      const own = bones.indexOf(hung);
       const at = [0, 1, 2].map((a) => steps(bytes, v + a * nv * 2, nv));
       const of = [0, 1, 2].map((a) => steps(bytes, i + a * nt * 2, nt));
       const corner = (j) =>
@@ -105,7 +133,7 @@ export class Nano {
         }
         const mid = p[0].clone().add(p[1]).add(p[2]).divideScalar(3);
         const luck = [roll(), roll(), roll(), roll()];
-        const [when, from, past] = way(mid, luck, id, this);
+        const [when, from, past] = way(mid, luck, piece, this);
         for (let a = 0; a < 3; a++) {
           out.position.push(...p[a].toArray());
           out.mid.push(...mid.toArray());
@@ -123,7 +151,9 @@ export class Nano {
           [0, 1, 2].map((a) => corner(of[a][t])),
           [0, 1, 2].map((a) => bytes[o + a * nt + t]),
         );
+        if (t % 400 === 399) yield;
       }
+      yield;
     }
     const n = paint.length;
     const g = new THREE.BufferGeometry();
@@ -192,16 +222,18 @@ export class Nano {
 
   /** How much of it has come, 0 to 1. */
   set(k) {
+    if (!this.mesh) return;
     this.k.value = k;
     this.mesh.visible = k > 0;
     this.mesh.castShadow = k > 0.6;
   }
 
   dispose() {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.material.dispose();
-    for (const t of this.boxes) t.dispose();
+    for (const o of Object.values(this.joints)) o.removeFromParent();
+    this.mesh?.removeFromParent();
+    this.mesh?.geometry.dispose();
+    this.material?.dispose();
+    for (const t of this.boxes ?? []) t.dispose();
   }
 }
 

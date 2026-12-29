@@ -46,6 +46,8 @@ export class Light {
     this.over = null;
     /** Small flames near him: { at, tone, k }, k is how strong at one metre. */
     this.glows = [];
+    /** High up no wall and no lamp is near: { six, k }, k is how much of that. */
+    this.open = null;
   }
 
   /** The second light, for the evening. */
@@ -158,6 +160,8 @@ export class Light {
     if (this.over) this.over.forEach((v, i) => this.base[i].copy(v));
     else this.sides(p.x, p.z, this.base);
     this.base.forEach((v, i) => this.now[i].copy(v));
+    const { open } = this;
+    if (open?.k > 0) this.now.forEach((v, i) => v.lerp(open.six[i], open.k));
     for (const { at, tone, k } of this.glows) {
       const d = [at.x - p.x, at.y - p.y - 1.15, at.z - p.z];
       const far = Math.hypot(...d);

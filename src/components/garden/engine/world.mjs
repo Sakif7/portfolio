@@ -99,6 +99,10 @@ export class World extends Land {
       rain: { value: 0 },
       /** The lanterns at the two small gates; their light isn't in the pictures. */
       fires: { value: LAMPS.map(([x, y, z]) => new THREE.Vector4(x, z, -y)) },
+      /** For someone who flies: how high the lens is, 0 to 1, and the land all round from up there. See wings.mjs. */
+      high: { value: 0 },
+      highFar: { value: null },
+      highFarEve: { value: null },
       /** The heights of all that is solid, seen from above; see skylight(). */
       cover: { value: null },
     };
@@ -255,7 +259,7 @@ export class World extends Land {
           eveMap: { value: pano },
           eveM: { value: 1 },
           farMap: { value: this.farMap() },
-          skyMap: { value: this.skyMap() },
+          skyMap: { value: (this.airs = this.skyMap()) },
         },
         { depthWrite: false },
       ),

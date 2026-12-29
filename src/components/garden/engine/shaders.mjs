@@ -494,8 +494,55 @@ void main() {
 
 /** The woods and hills. They stand on a ring thirty metres off, so that they shift as he walks. */
 export const domeV = `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = p.xyww; gl_Position.z = p.w * .99999; }`;
+/** The sky over the garden, by day and in the evening. */
+const SKY = /* glsl */ `
+uniform sampler2D skyMap; uniform float eve, time;
+float over(vec3 x) { return degrees(asin(clamp(x.y, -1., 1.))) + 14.; }
+float h3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float stars(vec3 d) {
+  vec3 q = d * 150., i = floor(q), f = fract(q) - .5; float r = h3(i); if (r < .9905) return 0.;
+  vec3 o = (vec3(h3(i + 3.1), h3(i + 7.7), h3(i + 11.3)) - .5) * .6; float b = h3(i + 5.9);
+  return smoothstep(.17, .0, length(f - o)) * (.25 + .75 * b * b) * (.8 + .2 * sin(time * (1. + 3. * b) + r * 4000.));
+}
+// the morning sky is a small table of numbers with soft steps between them
+vec3 dawn(vec3 d) {
+  vec2 n = vec2(textureSize(skyMap, 0)), u = vec2(atan(d.x, -d.z) / 6.2831853 + .5, (over(d) + .5) / 105.) * n - .5, i = floor(u), f = u - i, g = 1. - f;
+  vec2 a = g * g * g / 6., b = 2. / 3. - .5 * f * f * (2. - f), c = 2. / 3. - .5 * g * g * (2. - g), e = f * f * f / 6., s0 = a + b, s1 = c + e, p = (i - .5 + b / s0) / n, q = (i + 1.5 + e / s1) / n;
+  return s0.y * (s0.x * textureLod(skyMap, p, 0.).rgb + s1.x * textureLod(skyMap, vec2(q.x, p.y), 0.).rgb) + s1.y * (s0.x * textureLod(skyMap, vec2(p.x, q.y), 0.).rgb + s1.x * textureLod(skyMap, q, 0.).rgb);
+}
+// the evening sky as it was lit in Blender: a warm glow where the sun went down, indigo above
+vec3 dusk(vec3 d) {
+  float h = max(d.y, 0.), s = max((dot(d.xz, vec2(-.76604, -.64279)) / sqrt(dot(d.xz, d.xz) + 1e-6) + .35) / 1.35, 0.);
+  vec3 c = mix(vec3(.085, .135, .30), vec3(.010, .024, .088), sqrt(h));
+  c = 1.3 * (c + pow(s, 2.6) * exp(-7.5 * h) * vec3(1., .34, .10) + .55 * pow(s, 1.3) * exp(-3.2 * h) * vec3(.52, .19, .27));
+  return c * (1. - vec3(.424, .267, .304) * exp(-vec3(27.34, 16.79, 19.2) * h * h)); // haze towards the horizon
+}
+`;
+/**
+ * What someone sees who flies: high is how far that counts, 0 to 1. Two more
+ * pictures of the land, one all round from 14 m up of what lies beyond the
+ * shapes, one straight down on the bare ground; and firs and water that are
+ * lit here, because no picture knows them from all sides.
+ */
+const HIGH = /* glsl */ `
+uniform sampler2D highFar, highFarEve; uniform float high;
+// far off, along d, from o: both as seen from where that picture was taken
+vec3 beyond(vec3 o, vec3 d) {
+  o *= min(1., 14. / max(length(o), 1e-3)); vec3 x = normalize(o + d * 260.);
+  vec2 u = vec2(atan(x.x, -x.z) / 6.2831853 + .5, clamp((over(x) - 4.) / 32., .004, .996)); vec3 c = vec3(0.);
+  if (eve < .999) { vec4 e = textureLod(highFar, u, 0.); c = mix(dawn(d), pow(e.rgb, vec3(2.6)) * 3., e.a); }
+  if (eve > .001) { vec4 e = textureLod(highFarEve, u, 0.); c = mix(c, mix(dusk(d) + vec3(.62, .66, .80) * stars(d) * smoothstep(.06, .42, d.y), pow(e.rgb, vec3(2.6)) * 1.6, e.a), eve); }
+  return c;
+}
+// the colour of the air that way: it stands in the lowest rows of that picture
+vec3 air(vec3 d) {
+  vec2 u = vec2(atan(d.x, -d.z) / 6.2831853 + .5, .018); vec3 c = vec3(0.);
+  if (eve < .999) c = pow(textureLod(highFar, u, 0.).rgb, vec3(2.6)) * 3.;
+  if (eve > .001) c = mix(c, pow(textureLod(highFarEve, u, 0.).rgb, vec3(2.6)) * 1.6, eve);
+  return c;
+}`;
 export const domeF = /* glsl */ `
-uniform sampler2D map, eveMap, farMap, skyMap; uniform float M, eveM, eve, time; varying vec3 vD; const vec3 P0 = vec3(.4, 1.9, 1.4);
+uniform sampler2D map, eveMap, farMap; uniform float M, eveM; varying vec3 vD; const vec3 P0 = vec3(.4, 1.9, 1.4);
 float up(vec3 x) { return degrees(asin(clamp(x.y, -1., 1.))) + 14.; }
 // where in the picture it is; lower than this lies the garden itself, which isn't in it
 vec2 at(vec3 x) { return vec2(atan(x.x, -x.z) / 6.2831853 + .5, clamp(up(x) / 64., .06, .998)); }
@@ -507,33 +554,17 @@ vec3 seen(vec3 o, vec3 d) {
   for (int i = 0; i < 4; i++) { float r = far(x); x = normalize(o + d * (sqrt(max(b * b - oo + r * r, 0.)) - b)); }
   return x;
 }
-float h3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float stars(vec3 d) {
-  vec3 q = d * 150., i = floor(q), f = fract(q) - .5; float r = h3(i); if (r < .9905) return 0.;
-  vec3 o = (vec3(h3(i + 3.1), h3(i + 7.7), h3(i + 11.3)) - .5) * .6; float b = h3(i + 5.9);
-  return smoothstep(.17, .0, length(f - o)) * (.25 + .75 * b * b) * (.8 + .2 * sin(time * (1. + 3. * b) + r * 4000.));
-}
-// the morning sky is a small table of numbers with soft steps between them
-vec3 dawn(vec3 d) {
-  vec2 n = vec2(textureSize(skyMap, 0)), u = vec2(atan(d.x, -d.z) / 6.2831853 + .5, (up(d) + .5) / 105.) * n - .5, i = floor(u), f = u - i, g = 1. - f;
-  vec2 a = g * g * g / 6., b = 2. / 3. - .5 * f * f * (2. - f), c = 2. / 3. - .5 * g * g * (2. - g), e = f * f * f / 6., s0 = a + b, s1 = c + e, p = (i - .5 + b / s0) / n, q = (i + 1.5 + e / s1) / n;
-  return s0.y * (s0.x * textureLod(skyMap, p, 0.).rgb + s1.x * textureLod(skyMap, vec2(q.x, p.y), 0.).rgb) + s1.y * (s0.x * textureLod(skyMap, vec2(p.x, q.y), 0.).rgb + s1.x * textureLod(skyMap, q, 0.).rgb);
-}
-// the evening sky as it was lit in Blender: a warm glow where the sun went down, indigo above
-vec3 dusk(vec3 d) {
-  float h = max(d.y, 0.), s = max((dot(d.xz, vec2(-.76604, -.64279)) / sqrt(dot(d.xz, d.xz) + 1e-6) + .35) / 1.35, 0.);
-  vec3 c = mix(vec3(.085, .135, .30), vec3(.010, .024, .088), sqrt(h));
-  c = 1.3 * (c + pow(s, 2.6) * exp(-7.5 * h) * vec3(1., .34, .10) + .55 * pow(s, 1.3) * exp(-3.2 * h) * vec3(.52, .19, .27));
-  return c * (1. - vec3(.424, .267, .304) * exp(-vec3(27.34, 16.79, 19.2) * h * h)); // haze towards the horizon
-}
+${SKY} ${HIGH}
 void main() {
   // both pictures hold only what stands before the sky
-  vec3 d = normalize(vD), col = vec3(0.); vec2 u = at(seen(cameraPosition - P0, d));
+  vec3 d = normalize(vD), col = vec3(0.), o = cameraPosition - P0; o *= min(1., 9. / max(length(o), 1e-3)); // from high up no more than that
+  vec2 u = at(seen(o, d));
   if (eve < .999) { vec4 e = textureLod(map, u, 0.); col = mix(dawn(d), pow(e.rgb, vec3(2.6)) * M, e.a); }
   if (eve > .001) {
     vec4 e = textureLod(eveMap, u, 0.);
     col = mix(col, mix(dusk(d) + vec3(.62, .66, .80) * stars(d) * smoothstep(.06, .42, d.y), pow(e.rgb, vec3(2.6)) * eveM, e.a), eve);
   }
+  if (high > .001) col = mix(col, beyond(cameraPosition - vec3(.4, 14., 1.4), d), high);
   gl_FragColor = vec4(col, 1.);
 }`;
 
@@ -543,19 +574,26 @@ void main() {
  * flat on the water, where one sees its mirror image.
  */
 const LAKE = "const float LAKE = -1.55;";
-export const outsideV = `attribute float kind, low; uniform float time; varying vec3 vP, vS; varying float vK; varying vec2 vL; ${LAKE}
+export const outsideV = `attribute float kind, low; uniform float time, high; varying vec3 vP, vS; varying float vK; varying vec2 vL; ${LAKE}
 void main() {
   vP = vS = position; vK = kind;
+  // for someone who flies there is a finer strip of land right round the fence (rim, in outside.mjs): the coarse land makes room for it
+  if (high > 0. && abs(kind) < .5) {
+    vec2 q = max(vec2(-13.6, -14.2) - vP.xz, vP.xz - vec2(14.55, 13.1));
+    vP.y -= high * 1.5 * (1. - smoothstep(6.4, 8., max(q.x, q.y)));
+  }
   // how low one sees the lake: for the water, and for the meadow before it; the shore over there has nothing before it
   float l = low / 64.; vL.x = l > 50. ? l - 100. : l; vL.y = l < 50. && length(position.xz - vec2(.4, 1.4)) < 33. ? l : 90.;
-  if (kind > 2.5) {
+  if (kind > 2.5 && kind < 3.5) {
     vec3 c = cameraPosition, q = vec3(position.x, 2. * LAKE - position.y, position.z); vP = c + (q - c) * (c.y - LAKE) / max(c.y - q.y, .1);
     vP.xz += .07 * sin(vP.zx * vec2(2.3, 1.7) + time * vec2(.8, 1.1)); vP.y += .03;
   }
-  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); if (kind > 2.5 && cameraPosition.y < 0.) gl_Position = vec4(2., 2., 2., 1.);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); if (kind > 2.5 && kind < 3.5 && cameraPosition.y < 0.) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 export const outsideF = /* glsl */ `
-uniform sampler2D map, things, eveMap, eveThings; uniform vec2 M, eveM; uniform float eve, time; varying vec3 vP, vS; varying float vK; varying vec2 vL; ${LAKE} ${NOISE}
+uniform sampler2D map, things, eveMap, eveThings, highTop, highTopEve, rimTop, rimTopEve; uniform vec2 M, eveM; varying vec3 vP, vS; varying float vK; varying vec2 vL; ${LAKE} ${NOISE} ${SKY} ${HIGH}
+#define vW vP
+${LENS}
 vec2 seen(vec3 p) { vec3 x = normalize(p - vec3(.4, 1.9, 1.4)); return vec2(atan(x.x, -x.z) / 6.2831853 + .5, degrees(asin(clamp(x.y, -1., 1.)))); }
 // small waves run over the lake
 float waves(vec3 p) { return (vn(p.xz * vec2(.6, 2.1) + time * vec2(.14, .32)) + .6 * vn(p.xz * vec2(1.7, 5.3) - time * vec2(.35, .6)) - .8) * smoothstep(130., 35., length(p - cameraPosition)); }
@@ -573,12 +611,75 @@ vec4 thing(vec3 p) {
   if (eve > .001) t.rgb = mix(t.rgb, pow(textureLod(eveThings, q, 0.).rgb, vec3(2.6)) * eveM.y, eve);
   return t;
 }
+const vec3 SUNA = vec3(-.6885, .43837, -.57773);
+// the air between him and it: the colour of what lies far behind it
+vec3 airy(vec3 c, vec3 p) {
+  vec3 d = p - cameraPosition; return mix(c, air(d), 1. - exp(-.0074 * max(length(d) - 22., 0.)));
+}
+// in the picture from the middle the air lies on it already: that is taken off first
+vec3 nearer(vec3 c, vec3 p) {
+  vec3 d = p - vec3(.4, 1.9, 1.4); float k = 1. - exp(-.0074 * max(length(d) - 26., 0.)); return airy(max((c - air(d) * k) / (1. - k), c * .3), p);
+}
+// water from above: dark where one looks down into it, a mirror far out
+vec3 water(vec3 p) {
+  vec3 E = p - cameraPosition; float l = length(E); E /= l; float k = smoothstep(170., 10., l);
+  vec2 q = p.xz * vec2(.9, 1.5), w = vec2(time * .22, time * .31), e = vec2(.09, 0.); float a = vn(q + w) + .5 * vn(q * 3.1 - w * 1.7), bx = vn(q + e + w) + .5 * vn((q + e) * 3.1 - w * 1.7), bz = vn(q + e.yx + w) + .5 * vn((q + e.yx) * 3.1 - w * 1.7);
+  vec3 n = normalize(vec3((a - bx) * .55 * k, 1., (a - bz) * .55 * k)), r = reflect(E, n); r.y = abs(r.y) + .012; r = normalize(r);
+  float f = .025 + .975 * pow(1. - max(dot(-E, n), 0.), 5.); vec3 c = mix(vec3(.010, .026, .034), vec3(.004, .008, .016), eve);
+  c = mix(c, beyond(vec3(0.), r), f); return c + vec3(9., 6.2, 3.4) * (1. - eve) * pow(max(dot(r, SUNA), 0.), 700.) * k;
+}
+vec3 below(vec3 p) {
+  if (p.y < LAKE + .025) return water(p);
+  vec2 u = vec2(p.x + 160., 160. - p.z) / 320.; vec3 c = vec3(0.);
+  if (eve < .999) c = pow(texture2D(highTop, u).rgb, vec3(2.6)) * .5;
+  if (eve > .001) c = mix(c, pow(texture2D(highTopEve, u).rgb, vec3(2.6)) * .25, eve);
+  // round the garden there is a picture that knows what throws its shadow over the fence
+  float k = smoothstep(31., 26., max(abs(p.x), abs(p.z)));
+  if (k > 0.) {
+    vec3 r = vec3(0.); u = vec2(p.x + 32., 32. - p.z) / 64.;
+    if (eve < .999) r = pow(texture2D(rimTop, u).rgb, vec3(2.6)) * .5;
+    if (eve > .001) r = mix(r, pow(texture2D(rimTopEve, u).rgb, vec3(2.6)) * .25, eve);
+    c = mix(c, r, k);
+  }
+  // the way from the gate to the town, between the lanterns, is trodden earth
+  if (p.z > 13.) {
+    float w = abs(p.x - 8.4 + .5 * sin(p.z * .21)) + .5 * vn(p.xz * 1.6) + .2 * vn(p.xz * 6.) - .35;
+    c *= mix(vec3(1.), mix(vec3(2.3, 1.42, 1.95), vec3(1.7, 1.36, 1.7), eve), .85 * smoothstep(1.2, .6, w) * smoothstep(13., 13.9, p.z) * smoothstep(86., 58., p.z));
+  }
+  c *= 1. + (.30 * vn(p.xz * 1.3) + .34 * vn(p.xz * 5.1) + .22 * vn(p.xz * 13.) - .42) * smoothstep(90., 10., length(p - cameraPosition));
+  return airy(c, p);
+}
+// a fir lit from the side where the sun stands, darker the deeper in it
+vec3 fir(vec3 p) {
+  vec3 n = normalize(cross(dFdx(p), dFdy(p))), E = cameraPosition - p; if (dot(n, E) < 0.) n = -n;
+  float up = .5 + .5 * n.y, sun = max(dot(n, SUNA) * .85 + .15, 0.), g = vn(p.xz * .37) * .5 + .5 * vn(p.xz * 2.3 + p.y);
+  vec3 c = mix(vec3(.013, .025, .015), vec3(.027, .039, .018), g);
+  vec3 l = mix(vec3(.42, .54, .70) * (.25 + .75 * up) + vec3(3.0, 2.15, 1.30) * sun, vec3(.13, .16, .30) * (.3 + .7 * up) + vec3(.20, .08, .05) * max(n.x * -.6 + n.z * -.4, 0.), eve);
+  return airy(c * l, p);
+}
+// a roof's back, which no picture from the middle of the garden can know: tiles in this light
+vec3 roof(vec3 p, vec3 c) {
+  vec3 n = normalize(cross(dFdx(p), dFdy(p))); if (dot(n, cameraPosition - p) < 0.) n = -n; if (n.y < .3 || dot(n, vec3(.4, 1.9, 1.4) - p) > 0.) return c;
+  vec3 l = mix(vec3(.42, .54, .70) * (.25 + .75 * n.y) + vec3(3.0, 2.15, 1.30) * max(dot(n, SUNA), 0.), vec3(.13, .16, .30) * (.3 + .7 * n.y), eve); return airy(vec3(.036, .039, .046) * (.8 + .4 * vn(p.xz * .9)) * l, p);
+}
+// what stands in the lake: from the middle of the garden all of it is before the sun. Here it has its own colours: a red gate, and stone
+vec3 stands(vec3 p) {
+  vec3 n = normalize(cross(dFdx(p), dFdy(p))); if (dot(n, cameraPosition - p) < 0.) n = -n; float up = .5 + .5 * n.y, y = p.y - LAKE;
+  vec3 a = length(p.xz - vec2(-74., -35.5)) < 12. ? mix(vec3(.020, .016, .015), vec3(.30, .034, .018), smoothstep(1.2, 1.5, y) * smoothstep(15.2, 14.6, y)) : vec3(.105, .102, .092) * (.75 + .5 * vn(p.xz * 2.1 + p.y * 1.3));
+  vec3 l = mix(vec3(.42, .54, .70) * (.25 + .75 * up) + vec3(3.0, 2.15, 1.30) * max(dot(n, SUNA), 0.), vec3(.13, .16, .30) * (.3 + .7 * up) + vec3(.20, .08, .05) * max(n.x * -.6 + n.z * -.4, 0.), eve); return airy(a * l, p);
+}
 void main() {
-  if (vK < .5) { gl_FragColor = vec4(ground(vP), 1.); return; }
-  vec4 t = thing(vS); float a = 1.;
+  if (vK > .5 && high > .3) { lens(.5, 1.7); between(); } // between the firs, when he flies there
+  if (vK < .5) { vec3 c = vec3(0.); if (high < .999) c = ground(vP); if (high > .001) c = mix(c, below(vP), high); gl_FragColor = vec4(c, 1.); return; }
+  if (vK > 3.5) { vec3 c = vec3(0.); if (high < .999) c = thing(vS).rgb; if (high > .001) c = mix(c, fir(vP), high); gl_FragColor = vec4(c, 1.); return; }
+  vec4 t = thing(vS); float a = 1.; bool lake = vS.x < -42. && vS.z < 8. && vS.z > -90. && vS.y < 16.;
+  if (high > .001 && lake && (vK < 1.5 || vK > 2.5)) t.rgb = mix(t.rgb, stands(vS), high);
+  else if (high > .001 && vK < 1.5) t.rgb = mix(t.rgb, roof(vP, nearer(t.rgb, vP)), high);
   if (vK > 2.5) {
     if (vS.y < LAKE) discard;
-    float g = clamp((cameraPosition.y - LAKE) / length(cameraPosition - vP), 0., 1.); t.rgb = mix(ground(vP - vec3(0., .03, 0.)), t.rgb, (.02 + .9 * pow(1. - g, 5.)) * clamp(.9 + .5 * waves(vP), 0., 1.) * smoothstep(12., 32., length(cameraPosition - vP)));
+    float g = clamp((cameraPosition.y - LAKE) / length(cameraPosition - vP), 0., 1.); vec3 own = t.rgb; t.rgb = mix(ground(vP - vec3(0., .03, 0.)), t.rgb, (.02 + .9 * pow(1. - g, 5.)) * clamp(.9 + .5 * waves(vP), 0., 1.) * smoothstep(12., 32., length(cameraPosition - vP)));
+    // from above it takes the place of the sky that the water shows, so it is darker than all round it
+    if (high > .001) t.rgb = mix(t.rgb, airy(mix(mix(vec3(.010, .026, .034), vec3(.004, .008, .016), eve), own, (.025 + .975 * pow(1. - g, 5.)) * (.8 + .4 * waves(vP))), vP), high);
   } else if (vK > 1.5) { a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .05) discard; }
   gl_FragColor = vec4(t.rgb, a);
 }`;
@@ -671,9 +772,16 @@ void main() {
 
 /** The film look: glow, darker corners, and Blender's colours from a table. */
 export const outF = /* glsl */ `
-precision highp sampler3D; uniform sampler2D t, bl; uniform sampler3D lut; uniform float frame, vig, asp, dim, warm, glow, cool; varying vec2 vUv;
+precision highp sampler3D; uniform sampler2D t, bl; uniform sampler3D lut; uniform float frame, vig, asp, dim, warm, glow, cool, mist, now; uniform vec3 cloud; varying vec2 vUv; ${NOISE}
+// through a cloud: it rushes past on all sides, and closes from the edge to the middle
+vec3 clouded(vec3 c) {
+  vec2 q = (vUv - .5) * vec2(asp, 1.); float r = length(q), a = atan(q.y, q.x) * 1.9, l = log(r + .06);
+  float n = vn(vec2(a * 2.1, l * 2.2 - now * 3.1)) * .5 + vn(vec2(a * 4.7 + 9., l * 4.1 - now * 5.3)) * .3 + vn(vec2(a * 11., l * 6.3 - now * 8.7)) * .2;
+  float k = smoothstep(.0, .55, mist * 1.7 - .65 + n * .5 + r * .45 * (1. - mist)); k = max(k * smoothstep(0., .12, mist), smoothstep(.86, 1., mist));
+  return mix(c, cloud * (.74 + .52 * n), k);
+}
 void main() {
-  vec3 c = texture2D(t, vUv).rgb + texture2D(bl, vUv).rgb * glow; c = mix(c, (c * .45 + dot(c, vec3(.3, .55, .15)) * vec3(.46, .53, .62)) * .80, cool); vec2 q = (vUv - .5) * 2.; q.x *= min(1., asp / 1.7778);
+  vec3 c = texture2D(t, vUv).rgb + texture2D(bl, vUv).rgb * glow; c = mix(c, (c * .45 + dot(c, vec3(.3, .55, .15)) * vec3(.46, .53, .62)) * .80, cool); if (mist > .001) c = clouded(c); vec2 q = (vUv - .5) * 2.; q.x *= min(1., asp / 1.7778);
   c *= mix(vig, 1., 1. - smoothstep(.52, 1.42, length(q / vec2(.98, .92)))); c = mix(c, dot(c, vec3(.3, .55, .15)) * vec3(1.35, .95, .62), warm) * dim;
   vec3 x = clamp((log2(max(c, vec3(1e-6))) + 10.) / 16., 0., 1.), o = texture(lut, (x * 39. + .5) / 40.).rgb;
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + frame * 3.1, vec2(.06711056, .00583715)))); gl_FragColor = vec4(o + (n - .5) / 255., 1.);

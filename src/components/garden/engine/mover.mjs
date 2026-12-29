@@ -25,6 +25,8 @@ export class Mover {
     /** How much higher than anyone he can jump: 1 is nothing, 2 is far up. */
     this.spring = 1;
     this.leap = false;
+    /** From a roof, not out of a jump of that kind. */
+    this.falling = false;
     /** On a lift, or on a seat: how high its floor is. Null anywhere else. */
     this.lift = null;
     /**
@@ -32,14 +34,19 @@ export class Mover {
      * { x, z, after, reach }
      */
     this.aim = null;
+    /** Who steers him while he flies (flyer.mjs), or null. */
+    this.air = null;
     this.under = (x, z) => {
       const c = Math.cos(this.yaw);
       const s = Math.sin(this.yaw);
       if (this.lift !== null) return 0;
-      return (
-        this.ground.height(this.p.x + x * c + z * s, this.p.z + z * c - x * s) -
-        this.p.y
-      );
+      // up there it can be far down, and beyond the map
+      const { p, ground, air } = this;
+      const a = p.x + x * c + z * s;
+      const b = p.z + z * c - x * s;
+      const h = (air?.on ? air.floor(a, b) : ground.height(a, b)) - p.y;
+      // seen from above a wall beside him is as high as its roof
+      return h > 0.6 && ground.perch ? 0 : h;
     };
   }
 
@@ -57,6 +64,7 @@ export class Mover {
    */
   update(t, dt, go, view, look) {
     const { walker, ground, p } = this;
+    if (this.air?.on) return this.fly(t, dt, go, look);
     const size = Math.min(1, Math.hypot(go.x, go.y));
     const held = walker.busy && walker.act.name !== "jump";
     const wants = size > 0.08 && !held;
@@ -128,14 +136,20 @@ export class Mover {
       this.leap = false;
     } else if (this.leap) {
       // the earth hardly holds him
+      if (this.falling) this.wait(p.y - floor);
       this.drop += 6.4 * dt;
       p.y -= this.drop * dt;
       if (this.drop > 0 && p.y <= floor) {
         p.y = floor;
         this.drop = 0;
-        this.leap = false;
+        this.leap = this.falling = false;
       }
-    } else if (p.y > floor + 0.1) {
+    } else if (
+      p.y > floor + 0.9 &&
+      (!walker.busy || walker.act.name === "jump")
+    )
+      this.falls();
+    else if (p.y > floor + 0.1) {
       this.drop += 9.8 * dt;
       p.y = Math.max(floor, p.y - this.drop * dt);
     } else {
@@ -159,6 +173,24 @@ export class Mover {
     this.tilt.front += (front - this.tilt.front) * lean;
 
     this.step = walker.update(t, dt, {
+      speed: this.speed,
+      turned: this.turned,
+      push: this.push,
+      yaw: this.yaw,
+      ground: this.under,
+      look,
+    });
+  }
+
+  // in the air: only where he goes is decided elsewhere
+  fly(t, dt, go, look) {
+    this.air.update(dt, go);
+    this.push.set(0, 0, 0);
+    this.was.set(0, 0, 0);
+    this.aim = null;
+    this.bumped = false;
+    for (const k in this.tilt) this.tilt[k] *= Math.exp(-dt * 9);
+    this.walker.update(t, dt, {
       speed: this.speed,
       turned: this.turned,
       push: this.push,
@@ -213,6 +245,24 @@ export class Mover {
     const far = this.step || 0;
     this.step = 0;
     return dt > 0 ? far : 0;
+  }
+
+  // over the edge of a roof, walking or in a jump
+  falls() {
+    const { walker } = this;
+    const { leave } = walker.once.jump;
+    if (!walker.airborne) walker.begin("jump", 0.2, leave + 0.06);
+    this.leap = this.falling = true;
+    this.drop = 0;
+  }
+
+  // so far above the ground his legs wait with landing
+  wait(high) {
+    const { act, once } = this.walker;
+    if (act?.name !== "jump") return;
+    const { drop } = this;
+    const left = (Math.sqrt(drop * drop + 12.8 * high) - drop) / 6.4;
+    this.walker.float = clamp((once.jump.land - act.t) / left, 0.04, 2);
   }
 
   /** He leaves the ground. As long as he's up, his legs wait with landing. */

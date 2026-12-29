@@ -18,6 +18,8 @@ const UNDERFOOT = { grass: -31, gravel: -29, stone: -29, wood: -28 };
 /** The two tunes of the arcade machines. */
 const TUNES = ["tune0", "tune1"];
 
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
 export class Sound {
   /**
    * @param make  makes the audio context; another one for tests
@@ -599,6 +601,28 @@ export class Sound {
         air: 0.5,
         free: 1,
       });
+  }
+
+  /** The suit in the air: how its engines catch, throw him forward, and how he lands. */
+  fly(what) {
+    const say = {
+      off: ["suit", { loud: -15, rate: 0.92, air: 0.9, free: 1 }],
+      burst: ["flare", { loud: -11, rate: 0.82, air: 1.2 }],
+      quick: ["flare", { loud: -14, rate: 1.12, air: 0.9 }],
+      land: ["vent", { loud: -19, air: 0.6 }],
+      crash: ["bang", { loud: -14, rate: 1.25, air: 1.1 }],
+    }[what];
+    if (say) this.play(...say);
+    if (what === "land" || what === "crash") this.land("stone");
+  }
+
+  /** While he flies. burn: how hard the engines push; wind: how fast he is, 0 to 1. */
+  soar(burn, wind) {
+    if (!this.ready) return;
+    this.want("breath", clamp01(burn * 0.8), -25, 0.08);
+    this.want("wind", wind * wind, -13, 0.2);
+    if (this.calls?.wind) this.speed(this.calls.wind, 0.8 + 0.9 * wind);
+    if (this.calls?.breath) this.speed(this.calls.breath, 0.62 + 0.3 * burn);
   }
 
   /** What it hits. k: 1 out of the palm, far: how far off, in metres. */

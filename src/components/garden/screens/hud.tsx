@@ -37,6 +37,7 @@ const ARM: [what: string, key: string, says: string, pad: Pad][] = [
   ["blade", "V", "blade", ["\u2190", "\u2190"]],
   ["armour", "T", "armour", ["RS", "R3"]],
   ["fang", "N", "mask", ["\u2192", "\u2192"]],
+  ["fly", "Space twice", "fly", ["A, A", "\u2715, \u2715"]],
 ];
 
 /** By the men of straw: what he hasn't tried yet. */
@@ -51,6 +52,30 @@ export function ArmLines({ tried }: { tried: string[] }) {
           {says}
         </span>
       ))}
+    </p>
+  );
+}
+
+/** His first flight: what the keys do up there. */
+export function FlyLines() {
+  return (
+    <p className={`${css.lines} ${css.hints}`}>
+      <span>
+        <Key pad={["A", "\u2715"]}>Space</Key>
+        up
+      </span>
+      <span>
+        <Key pad={["B", "\u25cb"]}>C</Key>
+        down, and land
+      </span>
+      <span>
+        <Key pad={["RB", "R1"]}>Shift</Key>
+        fast
+      </span>
+      <span>
+        <Key pad={["LB", "L1"]}>Right click</Key>
+        roll
+      </span>
     </p>
   );
 }

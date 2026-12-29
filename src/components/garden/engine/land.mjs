@@ -308,7 +308,11 @@ export class Land {
       if (name.startsWith("tree"))
         this.copies(name, this.quad, blossom(0, 0.078, K.tree));
       if (name.startsWith("far"))
-        this.copies(name, this.quad, blossom(1, 0.205, K.far));
+        (this.crowns ??= {})[name] = this.copies(
+          name,
+          this.quad,
+          blossom(1, 0.205, K.far),
+        );
     }
   }
 

@@ -65,6 +65,8 @@ const RED = [1, 0.12, 0.05];
 
 export default class Duel {
   constructor(tools) {
+    /** He may keep his flight suit on for it. */
+    this.suits = true;
     this.k = tools;
     this.at = "dojo";
     this.site = tools.place;

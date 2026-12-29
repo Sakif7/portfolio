@@ -268,7 +268,7 @@ void main() { // it is printed on both sides
 
 // ---- the night over the town: the sky with its stars, the land before it, the river that shows the fireworks once more
 export const townF = /* glsl */ `
-uniform sampler2D map, mask, air; uniform float M, airM, time; uniform vec2 view; uniform vec4 from; uniform vec3 flash; varying vec3 vD; ${NOISE}
+uniform sampler2D map, mask, air, overMap; uniform float M, airM, time, high; uniform vec2 view; uniform vec4 from; uniform vec3 flash; varying vec3 vD; ${NOISE}
 void main() {
   vec3 d = normalize(vD); vec2 o = cameraPosition.xz - from.xz; float a = max(dot(d.xz, d.xz), 1e-5), b = dot(o, d.xz), c = dot(o, o) - from.w * from.w;
   float t = min((-b + sqrt(max(b * b - a * c, 0.))) / a, 900.); vec3 x = normalize(vec3(o.x + d.x * t, d.y * t + (cameraPosition.y - from.y), o.y + d.z * t));
@@ -278,8 +278,90 @@ void main() {
     vec3 g = d * 70., i = floor(g), f = fract(g) - .5; float h = fract(sin(dot(i, vec3(12.99, 78.23, 37.72))) * 43758.55); vec3 q = f - (vec3(h, fract(h * 17.3), fract(h * 91.7)) - .5) * .7; float l = length(cross(q, d)), e = fwidth(l) + 1e-4, r = .022 + .030 * fract(h * 53.);
     if (h > .86) sky += vec3(.75, .86, 1.15) * pow(fract(h * 311.), 3.) * 1.5 * smoothstep(r + e, r * .3, l) * min(1., r / e * 1.3) * smoothstep(.03, .42, d.y) * (.8 + .2 * sin(time * (2. + 5. * fract(h * 7.)) + h * 90.)) * max(0., 1. - dot(sky, vec3(9.)));
   }
+  if (high > .001) { // for someone who flies: taken 14 m up over the middle of the street, without what the page has as shapes
+    vec3 q = cameraPosition - vec3(0., 14., -18.); q *= min(1., 60. / max(length(q), 1e-3)); q = normalize(q + d * 175.);
+    vec4 e = textureLod(overMap, vec2(atan(q.x, -q.z) / 6.2831853 + .5, clamp((degrees(asin(clamp(q.y, -1., 1.))) + 10.) / 32., .004, .996)), 0.);
+    land = mix(land, pow(e.rgb, vec3(2.6)) * 2., high); edge = mix(edge, smoothstep(.2, .8, e.a), high);
+  }
   sky += flash * .009 * (.4 + .6 * smoothstep(.75, -.2, d.y)) * smoothstep(-.3, .8, d.z); land += flash * .014 * smoothstep(.0, .12, x.y + .06) * smoothstep(.2, .9, d.z);
   gl_FragColor = vec4(mix(sky, land, edge), 1.);
+}`;
+// ---- the town from above: see town.mjs. kind: 0 land, 1 a roof (uv: metres along the eave, courses of tiles), 2 a wall (uv: in the picture of
+// all walls), 3 plain (uv.x: which colour), 4 a fence (uv: metres), 5 a fir, 6 the river
+export const overV = /* glsl */ `
+attribute float kind; varying vec3 vP; varying vec2 vUv; varying float vK;
+void main() { vP = position; vUv = uv; vK = kind; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
+export const overF = /* glsl */ `
+uniform sampler2D near, top, walls, overMap, air; uniform float high, clip, time, airM; uniform vec2 view; varying vec3 vP; varying vec2 vUv; varying float vK; ${NOISE} ${FLASH}
+#define vW vP
+${LENS}
+const vec3 MOON = vec3(.4284, .6428, .6351);
+// the light of this night on something that looks along n: the sky's, and the moon's
+vec3 heaven(vec3 n) { return n.y > 0. ? mix(vec3(.030, .021, .029), vec3(.0063, .0077, .0189), n.y * n.y) : mix(vec3(.030, .021, .029), vec3(.013, .008, .006), n.y * n.y); }
+vec3 lit(vec3 n) { return heaven(n) + vec3(.078, .099, .134) * max(dot(n, MOON), 0.); }
+float grey(vec3 c) { return dot(c, vec3(.3, .5, .2)); }
+// what one sees straight down there: ground and roofs, with the shadows and the lanterns' light on them. soft: so many times coarser
+vec3 down(vec2 p, float soft) {
+  vec2 a = vec2(p.x + 52., 34. - p.y) / 104., b = vec2(p.x + 160., 142. - p.y) / 320.; float k = smoothstep(.5, .46, max(abs(a.x - .5), abs(a.y - .5)));
+  vec3 c = vec3(0.); if (k < 1.) c = pow(texture2D(top, b, max(soft - 1.6, 0.)).rgb, vec3(2.6)); if (k > 0.) c = mix(c, pow(texture2D(near, a, soft).rgb, vec3(2.6)), k); return c * .5;
+}
+// round tiles in courses, against the plain slope they lie on
+float tiles(vec3 n, vec3 p, vec2 q) {
+  vec3 px = dFdx(p), py = dFdy(p); vec2 ux = dFdx(q), uy = dFdy(q); vec3 t = normalize((px * uy.y - py * ux.y) * sign(ux.x * uy.y - ux.y * uy.x) + 1e-9);
+  float u = q.x / .29, v = q.y, a = smoothstep(.85, .3, fwidth(u)), b = smoothstep(.45, .1, fwidth(v)), one = hash(floor(vec2(u + .5, v)) + 3.7);
+  float w = cos(u * 6.2832), f = fract(v), g = grey(lit(normalize(n - t * .55 * sin(u * 6.2832) * a))) / grey(lit(n));
+  return g * mix(1., .50 + .62 * smoothstep(-1., .5, w), a) * mix(1., .80 + .34 * one, a) * mix(1., (1. - .60 * smoothstep(.86, .985, f)) * (1. + .30 * smoothstep(.12, .0, f)) * 1.06, b);
+}
+vec3 plain(float k) {
+  return k < .5 ? vec3(.022, .016, .012) : k < 1.5 ? vec3(.060, .040, .026) : k < 2.5 ? vec3(.33, .022, .014) : k < 3.5 ? vec3(.105, .10, .092) : k < 4.5 ? vec3(.42, .39, .35) : k < 5.5 ? vec3(.05, .04, .03) : k < 6.5 ? vec3(.050, .054, .064) : k < 7.5 ? vec3(.030, .046, .115) : vec3(.045, .030, .024);
+}
+// the air between: warm towards the last light in the north
+vec3 airy(vec3 c, vec3 p) {
+  vec3 d = p - cameraPosition; float l = length(d), s = pow(clamp((-d.z / max(length(d.xz), 1e-3) + .25) / 1.25, 0., 1.), 1.8); return mix(c, mix(vec3(.030, .034, .060), vec3(.078, .056, .066), s), .50 * (1. - exp(-.0052 * max(l - 60., 0.))));
+}
+// what the river mirrors along r: the sky, the other bank, and two rows of lanterns
+vec3 mirrored(vec3 p, vec3 r) {
+  vec2 s = vec2(atan(r.x, -r.z) / 6.2831853 + .5, clamp((degrees(asin(clamp(r.y, -1., 1.))) - view.x) / (view.y - view.x), .003, .997)); vec3 c = pow(textureLod(air, s, 0.).rgb, vec3(2.6)) * airM;
+  vec3 q = vec3(p.x, 0., p.z + 18.); q *= min(1., 60. / max(length(q), 1e-3)); q = normalize(q + r * 175.); vec4 e = textureLod(overMap, vec2(atan(q.x, -q.z) / 6.2831853 + .5, clamp((degrees(asin(clamp(q.y, -1., 1.))) + 6.) / 32., .22, .996)), 1.); c = mix(c, pow(e.rgb, vec3(2.6)) * 2., e.a);
+  float t = (-55.7 - p.x) / r.x; vec3 h = p + r * t; // the bridge
+  if (t > 0. && h.z > 15. && h.z < 84.) { float k = (h.z - 14.5) / 69.5, y = .25 + 1.21 * pow(abs(sin(k * 9.4248)), .8) + 1.6 * sin(k * 3.1416), z = (fract(k * 30. + .5) - .5) * 2.32, w = .24 + .010 * t; c = mix(c, vec3(.05, .006, .005), smoothstep(.9, .5, abs(h.y - y + .9))); c += mix(vec3(1.6, .80, .28), vec3(1.6, .14, .05), step(.5, fract(floor(k * 30. + .5) * .5 + .25))) * exp(-(z * z + (h.y - y) * (h.y - y)) / (w * w)) * .05 / (w * w); }
+  t = (83.5 - p.z) / r.z; h = p + r * t; // the other bank
+  if (t > 0. && abs(h.x) < 112.) { float z = (fract(h.x / 4. + .5) - .5) * 4., w = .24 + .010 * t; c += vec3(1.6, .62, .22) * exp(-(z * z + (h.y + .7) * (h.y + .7)) / (w * w)) * .05 / (w * w); }
+  return c;
+}
+vec3 river(vec3 p) {
+  vec3 E = p - cameraPosition; float l = length(E), k = smoothstep(170., 10., l); E /= l;
+  vec2 q = p.xz * vec2(.62, 1.05), w = vec2(time * .13, time * .19), e = vec2(.09, 0.); float a = vn(q + w) + .5 * vn(q * 3.1 - w * 1.7), bx = vn(q + e + w) + .5 * vn((q + e) * 3.1 - w * 1.7), bz = vn(q + e.yx + w) + .5 * vn((q + e.yx) * 3.1 - w * 1.7);
+  vec3 n = normalize(vec3((a - bx) * .5 * k, 1., (a - bz) * .5 * k)), r = reflect(E, n); r.y = abs(r.y) + .012; r = normalize(r); float f = .025 + .975 * pow(1. - max(dot(-E, n), 0.), 5.);
+  return mix(vec3(.0022, .0036, .0066), mirrored(p, r), f) + flash * f * .1;
+}
+// the bank of the river: courses of cut stone, green where the water reaches
+vec3 quay(vec3 p, vec3 n) {
+  vec2 q = vec2(abs(n.x) > abs(n.z) ? p.z : p.x, p.y); float r = floor(q.y / .46); q.x += .41 * mod(r, 2.) + .17 * hash(vec2(r, 7.));
+  vec2 b = vec2(q.x / .84, q.y / .46), f = fract(b); float j = smoothstep(0., .045, min(f.x, 1. - f.x) * .84) * smoothstep(0., .045, min(f.y, 1. - f.y) * .46);
+  vec3 a = vec3(.100, .094, .088) * (.55 + .7 * hash(floor(b) + 3.)) * (.7 + .6 * vn(q * 4.)) * mix(1., mix(.30, 1., j), smoothstep(40., 12., length(p - cameraPosition)));
+  a = mix(a, vec3(.024, .038, .018), .75 * smoothstep(-2.4, -3.8, p.y + .8 * vn(q * 1.7))); return a * (lit(n) * 1.3 + down(p.xz + n.xz * .8, 4.5) * 4. * smoothstep(-4.4, -.2, p.y) + burstlight(n));
+}
+void main() {
+  if (clip > .5 || (high < .999 && hash(gl_FragCoord.xy) > high)) discard;
+  if (vK > .5 && vK < 5.5) { lens(.2, .7); between(); }
+  vec3 p = vP, n = normalize(cross(dFdx(p), dFdy(p))), c; float l = length(p - cameraPosition); vec3 warm = vec3(0.);
+  if (vK > 5.5) { gl_FragColor = vec4(airy(river(p), p), 1.); return; }
+  if (vK < .5 && abs(n.y) < .5 && p.y < -.3) c = quay(p, n);
+  else if (vK < .5) {
+    c = down(p.xz, 0.) * 1.5; c *= 1. + (.30 * vn(p.xz * 1.3) + .34 * vn(p.xz * 5.1) + .22 * vn(p.xz * 13.) - .42) * smoothstep(80., 8., l); c += .05 * burstlight(n);
+  } else if (vK < 1.5) c = down(p.xz, 2.6) * tiles(n, p, vUv) + .05 * burstlight(n);
+  else if (vK < 2.5) {
+    c = pow(texture2D(walls, vUv).rgb, vec3(2.6)) * 3.; float dark = smoothstep(.16, .05, max(c.r, c.g)); c += c / vec3(.032, .023, .030) * vec3(.078, .099, .134) * .55 * max(dot(n, MOON), 0.) * dark + min(c * 6., vec3(.12)) * burstlight(n) * dark;
+    c *= 1. + (vn(p.xz * 7. + p.y * 9.) - .5) * .25 * smoothstep(20., 3., l) * dark;
+  } else {
+    vec3 a; warm = down(p.xz, 4.5) * 5.; // the lanterns nearby, as far as the ground below shows them
+    if (vK < 3.5) { a = plain(floor(vUv.x + .5)); a *= .8 + .4 * vn(vec2(p.x + p.z, p.y) * 9.); }
+    else if (vK < 4.5) { float u = vUv.x / .20, i = floor(u), f = fract(u), e = fwidth(u); a = vec3(.075, .060, .048) * (.6 + .7 * hash(vec2(i, 5.))) * (.8 + .4 * vn(vec2(u * 9., vUv.y * 2.))) * mix(1., .35 + .65 * smoothstep(0., .08, min(f, 1. - f)), smoothstep(.6, .2, e)); }
+    else { a = mix(vec3(.018, .036, .022), vec3(.044, .064, .032), vn(p.xz * .37) * .5 + .5 * vn(p.xz * 2.3 + p.y)); warm *= .6; }
+    c = a * (lit(n) + warm * smoothstep(5., 1., p.y) + burstlight(n));
+  }
+  gl_FragColor = vec4(airy(c, p), 1.);
 }`;
 export const riverV = `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const riverF = /* glsl */ `
