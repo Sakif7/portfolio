@@ -28,7 +28,7 @@ const shoulders = (p, waist, arm) =>
   new V(0, 0, 0).applyMatrix4(frame(p, waist, arm));
 const fit = (p) => {
   if (typeof p !== "object" || p.y === undefined) return p;
-  const o = { ...p, y: p.y * LEGS, room: 0 };
+  const o = { ...p, y: p.y * LEGS, hang: 0 };
   if ("z" in p) o.z = p.z * WIDE;
   for (const k of ["lx", "lz", "rx", "rz", "rup"])
     if (k in p) o[k] = p[k] * WIDE;
@@ -48,19 +48,20 @@ const fitted = (S) =>
   Object.fromEntries(Object.entries(S).map(([k, v]) => [k, fit(v)]));
 
 /**
- * The big blade over its right shoulder, back down, the edge to the sky. Where
- * its hand is and which way the blade points, as seen from between its
- * shoulders: so it stays there however the rest of it moves.
+ * The big blade lies on its right shoulder, the edge to the sky, and runs
+ * behind its head towards the left. Where its hand is and which way the blade
+ * points, as seen from between its shoulders: so it stays there however the
+ * rest of it moves.
  */
 const SHOULDER = {
-  hand: [-0.3, 0.12, 0.46],
-  way: [-0.05, 0.26, -0.965],
-  axis: [1, 0, -0.05],
+  hand: [-0.415, 0.055, 0.46],
+  way: [0.392, 0.216, -0.894],
+  axis: [0.916, 0, 0.402],
 };
 export function carry(p) {
   const m = frame(p);
   const way = new M4().extractRotation(m);
-  const o = { keen: 1, room: 1 };
+  const o = { keen: 1, hang: 1 };
   const put = (names, v, by) => {
     const [x, y, z] = new V(...v).applyMatrix4(by).toArray();
     [o[names + "x"], o[names + "y"], o[names + "z"]] = [x, y, z];
@@ -130,7 +131,7 @@ export const MARCH = {
 };
 /** Over the water, one leg before the other, its tail straight behind it. */
 export const SKATE = {
-  room: 0,
+  hang: 0,
   y: 1.34,
   z: -0.1,
   lean: 32,
@@ -165,7 +166,7 @@ export const SKATE = {
 };
 /** In the air. */
 export const SOAR = {
-  room: 0,
+  hang: 0,
   y: 1.5,
   z: -0.04,
   lean: 20,
@@ -198,7 +199,7 @@ export const SOAR = {
 };
 /** Down again, and low. */
 export const CROUCH = {
-  room: 0,
+  hang: 0,
   y: 0.98,
   z: -0.12,
   lean: 26,
@@ -269,7 +270,7 @@ export function apart(p, k, s) {
 }
 /** It waits with the katana drawn: the point before it, the sheath behind. */
 export const TWIN = {
-  room: 0,
+  hang: 0,
   y: 1.44,
   lean: 0,
   bend: 13,
@@ -728,7 +729,7 @@ export const SHUT = {
 
 /** It braces itself; where it aims is added to this. */
 export const FIRE = {
-  room: 0,
+  hang: 0,
   y: 1.42,
   z: -0.06,
   lean: 5,
@@ -764,7 +765,7 @@ export const FIRE = {
 };
 /** Off the ground, and round once with its tail straight. */
 export const LASH = {
-  room: 0,
+  hang: 0,
   y: 1.4,
   z: 0,
   lean: 14,
@@ -803,7 +804,7 @@ export const LASH = {
 };
 /** Fast through the air: all of it one line. */
 export const DART = {
-  room: 0,
+  hang: 0,
   y: 1.5,
   z: 0,
   lean: 58,

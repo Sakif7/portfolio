@@ -428,7 +428,10 @@ export class Puppet {
   arms(chest, p, dt) {
     const grip = new V(p.px * U, p.py * U, p.pz * U);
     const along = new V(p.ax, p.ay, p.az).normalize();
-    const fist = this.arm(chest, dt, -1, grip, along, [1, -0.45, -0.3], {
+    // what lies on a shoulder is held with the elbow down, not out
+    const { hang = 0 } = p;
+    const by = [1 - 0.7 * hang, -0.45 - 0.55 * hang, -0.3 + 0.65 * hang];
+    const fist = this.arm(chest, dt, -1, grip, along, by, {
       over: p.overR,
       edge: this.leading(p, along),
     });
