@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useId } from "react";
 
-import type { Armour } from "../engine/game.mjs";
+import type { Armour, FlightSuit } from "../engine/game.mjs";
 import css from "../garden.module.css";
 
 /** The same thing on a gamepad: on most of them, and on a PlayStation's. */
@@ -124,6 +124,15 @@ export const ARMOURS: { name: Armour; label: string }[] = [
   { name: "blades", label: "Blades" },
   { name: "dragon", label: "Dragon" },
   { name: "oni", label: "Oni" },
+];
+
+/** What he can have on his back to fly with; and nothing. */
+export const SUITS: { name: FlightSuit | "off"; label: string }[] = [
+  { name: "off", label: "Off" },
+  { name: "oni", label: "Kuro-Oni" },
+  { name: "knife", label: "Knife wings" },
+  { name: "jet", label: "Jet" },
+  { name: "halo", label: "Halo of blades" },
 ];
 
 /** One row to pick from, with its name in front. */

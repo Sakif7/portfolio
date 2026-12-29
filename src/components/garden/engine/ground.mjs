@@ -98,8 +98,11 @@ export class Ground {
     return KINDS[this.k[j * this.nx + i]] || KINDS[1];
   }
 
-  /** Moves p by (dx, dz), sliding along walls and edges. r: his width. */
-  slide(p, dx, dz, r) {
+  /**
+   * Moves p by (dx, dz), sliding along walls and edges. r: his width; step: what
+   * is higher than that is a wall.
+   */
+  slide(p, dx, dz, r, step = 0.3) {
     const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.03));
     for (let s = 0; s < parts; s++) {
       if (this.astray) {
@@ -116,7 +119,8 @@ export class Ground {
         const far = this.past(x, z);
         if (far > 0 && far > this.past(p.x, p.z)) return;
       }
-      const from = this.height(p.x, p.z);
+      // (over a gap between two roofs his feet count, not what lies below)
+      const from = Math.max(this.height(p.x, p.z), p.y ?? -99);
       for (let i = 0; i < 4; i++) {
         const d = this.room(x, z);
         if (d >= r) break;
@@ -131,11 +135,11 @@ export class Ground {
         z += gz * (r - d);
       }
       // too high a step up counts as a wall
-      if (this.height(x, z) - from > 0.3) {
-        if (this.height(x, p.z) - from <= 0.3 && this.room(x, p.z) >= r * 0.8)
+      if (this.height(x, z) - from > step) {
+        if (this.height(x, p.z) - from <= step && this.room(x, p.z) >= r * 0.8)
           z = p.z;
         else if (
-          this.height(p.x, z) - from <= 0.3 &&
+          this.height(p.x, z) - from <= step &&
           this.room(p.x, z) >= r * 0.8
         )
           x = p.x;

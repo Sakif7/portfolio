@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
-import type { Armour } from "../engine/game.mjs";
+import type { Armour, FlightSuit } from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { ARMOURS, type Pad, Key, Pick, Walk } from "./parts";
+import { ARMOURS, type Pad, Key, Pick, SUITS, Walk } from "./parts";
 
 /** What the keys do on a walk, and which button of a gamepad does the same; null: none. */
 const KEYS: [key: string, what: string, pad?: Pad | null][] = [
@@ -23,7 +23,7 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ["T", "another of his armours", ["RS", "R3"]],
   ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
   ["N", "the mask out of his collar, and back in", ["\u2192", "\u2192"]],
-  ["Z", "his flight suit, on and off", null],
+  ["Z, Y", "his flight suit, on and off; another one", null],
   ["G", "his mask from the festival: to the side, off, on again", null],
   ["Q", "the wind shows the way", ["\u2191", "\u2191"]],
   ["B", "stamp book", null],
@@ -56,8 +56,8 @@ export function Menu({
   armour: Armour;
   /** Whether the mask is out of his collar. */
   fang: boolean;
-  /** Whether he has the flight suit on. */
-  suit: boolean;
+  /** Which flight suit he has on. */
+  suit: FlightSuit | "off";
   /** Which light there is; null as long as the book isn't full. */
   evening: boolean | null;
   onResume: () => void;
@@ -66,7 +66,7 @@ export function Menu({
   onPhoto: () => void;
   onArmour: (name: Armour) => void;
   onFang: (on: boolean) => void;
-  onSuit: (on: boolean) => void;
+  onSuit: (what: FlightSuit | "off") => void;
   onSound: () => void;
   onEvening: () => void;
   onLeave: () => void;
@@ -122,14 +122,8 @@ export function Menu({
               Mask {fang ? "back into his collar" : "out of his collar"}
             </button>
           </li>
-          <li>
-            <button
-              type="button"
-              aria-pressed={suit}
-              onClick={() => onSuit(!suit)}
-            >
-              Flight suit {suit ? "off" : "on"}
-            </button>
+          <li className={css.armour}>
+            <Pick title="Flight suit" from={SUITS} now={suit} onPick={onSuit} />
           </li>
           <li>
             <button type="button" aria-pressed={sound} onClick={onSound}>

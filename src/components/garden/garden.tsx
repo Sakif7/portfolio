@@ -13,6 +13,7 @@ import {
 
 import type {
   ArmShape,
+  FlightSuit,
   Game,
   GameNews,
   GameState,
@@ -171,6 +172,7 @@ export function Garden({
     mask,
     fang,
     suit,
+    wings,
     arm,
     wishes,
     blades,
@@ -202,6 +204,13 @@ export function Garden({
       );
     }
     g?.mode(next);
+  };
+  // one of his flight suits, or none
+  const dress = (next: FlightSuit | "off") => {
+    const g = game.current;
+    if (next === "off") return void g?.suit(false);
+    g?.wings(next);
+    g?.suit(true);
   };
   const begin = () => {
     const g = game.current;
@@ -354,6 +363,8 @@ export function Garden({
       }
       case "suit":
         return remember({ suit: detail });
+      case "wings":
+        return remember({ wings: detail });
       case "fly": {
         if (detail === "arrive") return;
         setFlies(detail === "off");
@@ -464,6 +475,7 @@ export function Garden({
         mask: recall().mask,
         fang: recall().fang,
         suit: recall().suit,
+        wings: recall().wings,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
         duels: recall().duels,
@@ -781,7 +793,7 @@ export function Garden({
           found={stamps.length}
           armour={armour}
           fang={fang}
-          suit={suit}
+          suit={suit ? wings : "off"}
           evening={ended ? evening : null}
           onResume={() => show("play")}
           onBook={() => {
@@ -801,7 +813,7 @@ export function Garden({
           }}
           onSuit={(next) => {
             show("play");
-            game.current?.suit(next);
+            dress(next);
           }}
           onSound={() => {
             remember({ sound: !sound });
@@ -825,7 +837,7 @@ export function Garden({
           wear={wear}
           mask={mask}
           fang={fang}
-          suit={suit}
+          suit={suit ? wings : "off"}
           blur={blur}
           onPose={(next) => {
             setPose(next);
@@ -845,7 +857,7 @@ export function Garden({
           onWear={(next) => game.current?.wear(next)}
           onMask={(next) => game.current?.mask(next)}
           onFang={(next) => game.current?.fang(next)}
-          onSuit={(next) => game.current?.suit(next)}
+          onSuit={dress}
           onBlur={(next) => {
             setBlur(next);
             game.current?.lens(next);

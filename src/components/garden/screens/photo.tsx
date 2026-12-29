@@ -1,6 +1,13 @@
-import type { Armour, ArmShape, Pose, Wear, Worn } from "../engine/game.mjs";
+import type {
+  Armour,
+  ArmShape,
+  FlightSuit,
+  Pose,
+  Wear,
+  Worn,
+} from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { ARMOURS, By, Key, Pick } from "./parts";
+import { ARMOURS, By, Key, Pick, SUITS } from "./parts";
 
 const CLOAK: { name: Wear; label: string }[] = [
   { name: "off", label: "Off" },
@@ -20,10 +27,6 @@ const MASK: { name: Worn["how"]; label: string }[] = [
 const FANG: { name: "in" | "out"; label: string }[] = [
   { name: "in", label: "In his collar" },
   { name: "out", label: "On his face" },
-];
-const SUIT = [
-  { name: "on", label: "On" },
-  { name: "off", label: "Off" },
 ];
 
 /**
@@ -65,8 +68,8 @@ export function Photo({
   mask: Worn | null;
   /** Whether the mask is out of his collar. */
   fang: boolean;
-  /** Whether he has the flight suit on. */
-  suit: boolean;
+  /** Which flight suit he has on. */
+  suit: FlightSuit | "off";
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
@@ -75,7 +78,7 @@ export function Photo({
   onWear: (what: Wear) => void;
   onMask: (how: Worn["how"]) => void;
   onFang: (on: boolean) => void;
-  onSuit: (on: boolean) => void;
+  onSuit: (what: FlightSuit | "off") => void;
   onBlur: (blur: number) => void;
   onTake: () => void;
   onClose: () => void;
@@ -99,12 +102,7 @@ export function Photo({
           now={fang ? "out" : "in"}
           onPick={(where) => onFang(where === "out")}
         />
-        <Pick
-          title="Flight suit"
-          from={SUIT}
-          now={suit ? "on" : "off"}
-          onPick={(what) => onSuit(what === "on")}
-        />
+        <Pick title="Flight suit" from={SUITS} now={suit} onPick={onSuit} />
         {mask ? (
           <Pick
             title="Festival mask"

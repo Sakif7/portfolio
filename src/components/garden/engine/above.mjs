@@ -18,6 +18,43 @@ void main() { float v = vH * 65535.; float a = floor(v / 256.); gl_FragColor = v
 /** So many of its points make one of the coarse map, and so many of those are a tree's width. */
 const COARSE = 4;
 const NARROW = 5;
+/** Half as wide is a gap he steps over, in points: 40 centimetres. */
+const GAP = 4;
+
+// for every point of a square map the highest (low: the lowest) not more than r
+// points away, first along the rows, then along the columns. A line is cut into
+// pieces as long as the window: the highest so far from the left and from the
+// right of each piece is all one needs, whatever r is
+function spread(map, n, r, low = false) {
+  const w = 2 * r + 1;
+  const flip = low ? 65535 : 0;
+  const size = n + 2 * w;
+  const [line, a, b] = [0, 1, 2].map(() => new Uint16Array(size));
+  for (const [step, next] of [
+    [1, n],
+    [n, 1],
+  ]) {
+    const to = new Uint16Array(map.length);
+    for (let j = 0; j < n; j++) {
+      const o = j * next;
+      for (let i = 0; i < n; i++) line[i + r] = map[o + i * step] ^ flip;
+      for (let i = 0; i < size; i++) {
+        const v = line[i];
+        a[i] = i % w && a[i - 1] > v ? a[i - 1] : v;
+      }
+      for (let i = size - 1; i >= 0; i--) {
+        const v = line[i];
+        b[i] = (i + 1) % w && i < size - 1 && b[i + 1] > v ? b[i + 1] : v;
+      }
+      for (let i = 0; i < n; i++) {
+        const [u, v] = [b[i], a[i + 2 * r]];
+        to[o + i * step] = (u > v ? u : v) ^ flip;
+      }
+    }
+    map = to;
+  }
+  return map;
+}
 
 export class Above {
   /**
@@ -75,9 +112,11 @@ export class Above {
     R.setClearColor(clear, alpha);
     map.dispose();
     flat.dispose();
-    this.h = new Uint16Array(n * n);
-    for (let i = 0; i < this.h.length; i++)
-      this.h[i] = pixels[i * 4] * 256 + pixels[i * 4 + 1];
+    const h = new Uint16Array(n * n);
+    for (let i = 0; i < h.length; i++)
+      h[i] = pixels[i * 4] * 256 + pixels[i * 4 + 1];
+    // gaps too narrow for him are closed: nobody falls between two houses
+    this.h = spread(spread(h, n, GAP), n, GAP, true);
     this.big = this.broad();
   }
 
@@ -86,30 +125,14 @@ export class Above {
   broad() {
     const { n, h } = this;
     const m = n / COARSE;
-    let map = new Uint16Array(m * m).fill(65535);
+    const map = new Uint16Array(m * m).fill(65535);
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const o = Math.floor(j / COARSE) * m + Math.floor(i / COARSE);
         if (h[j * n + i] < map[o]) map[o] = h[j * n + i];
       }
     // the lowest close by, then the highest of those
-    for (const pick of [Math.min, Math.max])
-      for (const [a, b] of [
-        [1, m],
-        [m, 1],
-      ]) {
-        const to = new Uint16Array(m * m);
-        for (let j = 0; j < m; j++)
-          for (let i = 0; i < m; i++) {
-            let v = map[j * b + i * a];
-            const end = Math.min(m - 1, i + NARROW);
-            for (let k = Math.max(0, i - NARROW); k <= end; k++)
-              v = pick(v, map[j * b + k * a]);
-            to[j * b + i * a] = v;
-          }
-        map = to;
-      }
-    return map;
+    return spread(spread(map, m, NARROW, true), m, NARROW);
   }
 
   /** How high the hill or the house there is. */

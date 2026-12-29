@@ -1,25 +1,41 @@
 // The suit in his collar: the armour of Kuro-Oni, made to fly. It grows over
-// him from his chest outwards, as splinters. Its two cannons turn round and
-// burn as engines, its tail steers.
+// him from his chest outwards, as splinters. What he has on his back can be
+// one of four things (gear.mjs); the armour under it is always the same.
 import * as THREE from "three";
-import { Jets, Trail } from "./jets.mjs";
+import { GEARS } from "./gear.mjs";
+import { Jets } from "./jets.mjs";
 import { read } from "./load.mjs";
 import { Nano } from "./nano.mjs";
 
-const { Vector3: V, Quaternion: Q } = THREE;
+const { Vector3: V } = THREE;
 /** How long it takes to come, and to go, in seconds. */
 const SEC = [1.15, 0.8];
-const RAD = Math.PI / 180;
-const X = new V(1, 0, 0);
+/** The same for its back alone, when he takes another one. */
+const SWAP = [0.9, 0.5];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const soft = (x) => {
   x = clamp(x, 0, 1);
   return x * x * (3 - 2 * x);
 };
+/** How long what he has on his back stays open after a hard landing, in seconds. */
+const HOLD = 0.62;
+/** How it stands then: see Flyer.engines. */
+const SPREAD = {
+  push: 0,
+  swing: 0,
+  turn: 0,
+  lift: 0,
+  flare: 1.4,
+  brake: 1,
+  burst: 0,
+  gather: 0,
+  rolls: 0,
+  quick: 0,
+  fast: 0,
+  held: true,
+};
 /** The middle of his chest: there it begins. */
 const HEART = new V(0, 1.3, 0.09);
-/** So far the engines are turned when they push him straight up. */
-const LEVEL = 19;
 /** The trousers are this one pixel in the picture of his colours, his bare arm that one. */
 const CLOTH = 73 / 255;
 const SKIN = 33 / 255;
@@ -32,51 +48,105 @@ export class Suit {
    * @param o.base    where the files are
    * @param o.signal  when all of it ends
    * @param o.pause   lets the picture go on while it is made
+   * @param o.kind    what he has on his back: a name out of gear.mjs
    */
   constructor(o) {
     Object.assign(this, o);
+    /** What he wants on his back; `gear` is what he has. */
+    this.kind = GEARS[o.kind] ? o.kind : "oni";
+    this.gears = new Map();
+    this.gear = null;
     /** Whether he wants it on. */
     this.on = false;
+    /** How much of the armour has come, and how much of what is on his back. */
     this.k = 0;
+    this.g = 0;
     this.bare = { value: 0 };
     this.sleeve = { value: 0 };
     this.jets = new Jets(o.res);
-    this.trails = [];
-    /** What the engines do: how hard they push, and how far they are turned. */
+    /** How hard the engines push, and how flat he lies in the wind. */
     this.push = 0;
-    this.turned = { l: 170, r: 170 };
-    this.t = 0;
+    this.quick = 0;
+    /** After a hard landing it stays open for so long. */
+    this.held = 0;
   }
 
   /** Fetches it, once. */
   ready() {
     return (this.loading ??= (async () => {
-      const file = await read(
-        `${this.base}armour/wings-oni.bin`,
-        undefined,
-        this.signal,
-      );
-      const nano = new Nano(this.him, file, {
-        cell: 0.055,
-        way: this.way(),
-        slow: true,
-      });
-      for (const _ of nano.steps) {
-        void _;
-        if (this.pause) await this.pause();
-      }
-      this.nano = nano;
-      this.engines(nano);
-      this.tail = this.chain(nano);
+      const { kind } = this;
+      const [nano] = await Promise.all([
+        this.plates("base", 0.055),
+        this.fetch(kind),
+      ]);
+      this.calves(nano);
       this.under();
+      this.gear = this.gears.get(kind);
+      this.nano = nano;
       this.show();
-    })());
+    })().catch((e) => {
+      // the next time he wants it, it's tried again
+      this.loading = null;
+      throw e;
+    }));
+  }
+
+  // a file of plates, made into splinters piece by piece
+  async plates(name, cell) {
+    const file = await read(
+      `${this.base}armour/suit-${name}.bin`,
+      undefined,
+      this.signal,
+    );
+    const nano = new Nano(this.him, file, {
+      cell,
+      way: this.way(),
+      slow: true,
+    });
+    for (const _ of nano.steps) {
+      void _;
+      if (this.pause) await this.pause();
+    }
+    return nano;
+  }
+
+  // one of the four backs
+  async fetch(kind) {
+    if (this.gears.has(kind)) return;
+    const { him, scene, res, jets } = this;
+    const { cell, Make } = GEARS[kind];
+    const nano = await this.plates(kind, cell);
+    this.gears.set(kind, new Make({ nano, him, scene, res, jets }));
+  }
+
+  /**
+   * Another one of them on his back. The old one goes first.
+   * @returns whether it is another one
+   */
+  async take(kind) {
+    if (!GEARS[kind] || kind === this.kind) return false;
+    const was = this.kind;
+    this.kind = kind;
+    if (!this.loading) return true;
+    await this.loading;
+    try {
+      await this.fetch(kind);
+    } catch (e) {
+      if (this.kind === kind) this.kind = was;
+      throw e;
+    }
+    return true;
+  }
+
+  /** He has come down hard: what he has on his back folds only when he gets up. */
+  landed() {
+    this.held = HOLD;
   }
 
   /** On, or back into his collar. now: at once. */
   turn(on = !this.on, now = false) {
     this.on = on;
-    if (now) this.k = on ? 1 : 0;
+    if (now) this.k = this.g = on ? 1 : 0;
     this.ready().catch(() => (this.on = false));
     if (this.nano) this.show();
     return on;
@@ -106,7 +176,8 @@ export class Suit {
       const at = spot(bone, nano);
       const p = mid.clone().applyQuaternion(at.q).add(at.p);
       const tail = /^tail(\d)/.exec(bone);
-      const limb = /arm|leg|thigh/.test(bone);
+      const blade = /^[kcsn][lr]\d/.test(bone);
+      const limb = /_stretch|_twist/.test(bone);
       let far = p.distanceTo(HEART);
       const from = p.clone();
       const past = p.clone();
@@ -115,6 +186,11 @@ export class Suit {
         // out of the piece before it
         from.copy(at.p).addScaledVector(V3(luck, 0.05), 1);
         past.lerp(at.p, 0.45).addScaledVector(V3(luck, 0.09), 1);
+      } else if (blade) {
+        // a knife is drawn out of its own root
+        far = 0.42 + 0.5 * far;
+        from.copy(at.p).addScaledVector(V3(luck, 0.03), 1);
+        past.lerp(at.p, 0.5).addScaledVector(V3(luck, 0.06), 1);
       } else if (limb) {
         const axis = new V(0, 1, 0).applyQuaternion(at.q);
         const out = p.clone().sub(at.p);
@@ -130,7 +206,7 @@ export class Suit {
           .addScaledVector(axis, -0.06)
           .addScaledVector(out.applyAxisAngle(axis, turn * 0.6), 0.09);
       } else {
-        const engine = /^(gun|shaft|wing)/.test(bone) || p.z < -0.1;
+        const engine = !!nano.joints[bone] || p.z < -0.1;
         if (engine) far = 0.42 + 0.7 * far;
         const start = engine
           ? new V(0, 1.38, -0.14)
@@ -147,56 +223,19 @@ export class Suit {
     };
   }
 
-  // where the fire comes out
-  engines(nano) {
+  // two small flames at his calves
+  calves(nano) {
     const { size } = nano;
-    const down = new V(0, 0, -1);
-    this.burn = { l: [], r: [] };
-    for (const s of ["l", "r"]) {
-      const shaft = nano.joints[`shaft${s}`];
-      const { mouth, calf } = nano.head.jets;
-      this.burn[s].push(
-        this.jets.add(
-          shaft,
-          new V(...mouth[s]).multiplyScalar(size),
-          down,
-          0.034,
-          0.95,
-        ),
-        this.jets.add(
-          this.him.poser.b[`leg_stretch${s}`],
-          new V(...calf[s].at).multiplyScalar(size),
-          new V(...calf[s].way),
-          0.02,
-          0.46,
-        ),
-      );
-      this.trails.push(new Trail(this.scene, { res: this.res }));
-    }
-  }
-
-  // nine joints that follow each other: bent up at rest, stretched out behind
-  // him when he is fast, always a little late
-  chain(nano) {
-    const list = [];
-    // stretched out it lies along his back, a hand above his legs
-    const { tail1, tail2 } = nano.joints;
-    const way = tail2.position.clone().normalize();
-    const back = new V(0, -0.94, -0.34).applyQuaternion(
-      this.him.poser.B.rootx.q.clone().invert(),
+    const { calf } = nano.head.jets;
+    this.feet = ["l", "r"].map((s) =>
+      this.jets.add(
+        this.him.poser.b[`leg_stretch${s}`],
+        new V(...calf[s].at).multiplyScalar(size),
+        new V(...calf[s].way),
+        0.02,
+        0.46,
+      ),
     );
-    const now = way.applyQuaternion(tail1.userData.q);
-    this.out = new Q().setFromUnitVectors(now, back).multiply(tail1.userData.q);
-    for (let i = 1; nano.joints[`tail${i}`]; i++)
-      list.push({
-        o: nano.joints[`tail${i}`],
-        rest: nano.joints[`tail${i}`].userData.q,
-        x: 0,
-        z: 0,
-        vx: 0,
-        vz: 0,
-      });
-    return list;
   }
 
   // his wide trousers go as the plates come, and a tight black sleeve grows over
@@ -244,109 +283,81 @@ export class Suit {
 
   show() {
     this.nano.set(this.k);
+    for (const [, gear] of this.gears)
+      gear.nano.set(gear === this.gear ? this.g : 0);
     this.bare.value = soft((this.k - 0.6) / 0.16);
     this.sleeve.value = soft((this.k - 0.34) / 0.24);
   }
 
   /**
-   * @param dt  how much time has passed
-   * @param s   how he flies, or null: { push, swing, turn, side, fast }
+   * @param dt    how much time has passed
+   * @param s     how he flies, or null: see Flyer.engines
+   * @param pace  how fast he walks, in metres a second
+   * @param foot  how high the ground under him is
    * @returns "shut" in the moment when it has closed, "gone" when it has left
    */
-  update(dt, s = null) {
+  update(dt, s = null, pace = 0, foot = 0) {
     const { nano, on } = this;
     if (!nano) return null;
     const to = on ? 1 : 0;
+    const way = on ? 1 : -1;
+    const was = this.k + this.g;
     let told = null;
+    const next = this.gears.get(this.kind);
+    if (next !== this.gear) {
+      // the old one flies apart, then the other one comes, if it is here yet
+      this.g = clamp(this.g - dt / SWAP[1], 0, 1);
+      if (next && this.g === 0) {
+        this.gear = next;
+        this.g = on && this.k > 0.9 ? 0.25 : this.k;
+      }
+    } else if (this.g !== to)
+      this.g = clamp(
+        this.g + (dt / (on && this.k === 1 ? SWAP[0] : SEC[on ? 0 : 1])) * way,
+        0,
+        1,
+      );
     if (this.k !== to) {
-      this.k = clamp(this.k + (dt / SEC[on ? 0 : 1]) * (on ? 1 : -1), 0, 1);
-      this.show();
+      this.k = clamp(this.k + (dt / SEC[on ? 0 : 1]) * way, 0, 1);
       if (this.k === to) told = on ? "shut" : "gone";
     }
-    if (this.k > 0) this.move(dt, s);
+    if (was !== this.k + this.g || told) this.show();
+    if (this.k > 0) this.move(dt, s, pace, foot);
     return told;
   }
 
-  move(dt, s) {
-    this.t += dt;
-    const { nano, t } = this;
+  move(dt, s, pace, foot) {
+    const { gear, nano } = this;
     const flies = !!s && this.k > 0.86;
     const near = (k) => 1 - Math.exp(-dt * k);
     this.push += ((flies ? s.push : 0) - this.push) * near(9);
-    this.quick =
-      (this.quick ?? 0) + ((flies ? s.quick : 0) - (this.quick ?? 0)) * near(6);
-    for (const g of ["l", "r"]) {
-      const side = g === "l" ? 1 : -1;
-      // as cannons they stand up over his shoulders, as engines they hang down
-      const goal = flies ? LEVEL + s.swing + side * s.turn * 14 : 168;
-      this.turned[g] += (goal - this.turned[g]) * near(flies ? 8.5 : 5);
-      const gun = nano.joints[`gun${g}`];
-      gun.quaternion
-        .copy(gun.userData.q)
-        .multiply(new Q().setFromAxisAngle(X, this.turned[g] * RAD));
-      const wing = nano.joints[`wing${g}`];
-      const flare = flies ? (s.flare ?? 0) : 0;
-      this.flare ??= { l: 0, r: 0 };
-      this.flare[g] +=
-        (flare + side * (s?.turn ?? 0) * 0.35 - this.flare[g]) * near(10);
-      wing.quaternion.copy(wing.userData.q).multiply(
-        // up at his shoulders; flat out they lie back
-        new Q().setFromAxisAngle(
-          X,
-          (this.flare[g] * 26 - 66 * (this.quick ?? 0)) * RAD,
-        ),
-      );
-      const [big, small] = this.burn[g];
-      const lit = this.turned[g] < 60 ? 1 : 0;
-      big.push = this.push * lit * (1 + side * (s?.turn ?? 0) * 0.18);
-      small.push = this.push * lit * 0.85;
-    }
-    this.sway(dt, s, flies);
+    this.quick += ((flies ? s.quick : 0) - this.quick) * near(6);
+    for (const jet of this.feet) jet.push = this.push * 0.85;
+    const { quick } = this;
+    this.held = flies ? 0 : this.held - dt;
+    // half of it on his back is no engine yet
+    const push = this.g > 0.86 ? this.push : 0;
+    // how far down his chest is, when he kneels
+    const { b, B } = this.him.poser;
+    const chest = b.spine_03x.getWorldPosition(new V()).y - foot;
+    const low = clamp(B.spine_03x.p.y / nano.size - chest, 0, 1);
+    gear.update(dt, flies ? s : this.held > 0 ? SPREAD : null, {
+      push,
+      quick,
+      pace,
+      low,
+    });
+    for (const [, old] of this.gears) if (old !== gear) old.rest(dt);
     this.jets.update(dt);
-    nano.joints.gunl.updateMatrixWorld(true);
-    const at = new V();
-    ["l", "r"].forEach((g, i) => {
-      this.burn[g][0].mesh.getWorldPosition(at);
-      this.trails[i].update(dt, at, flies ? (s.fast ?? 0) : 0);
-    });
-    void t;
-  }
-
-  // the tail: each joint is drawn back to its place, thrown about by how he
-  // turns and pushed out by the wind
-  sway(dt, s, flies) {
-    const fast = flies ? (s.fast ?? 0) : 0;
-    const { t } = this;
-    const h = Math.min(dt, 1 / 30);
-    this.tail.forEach((j, i) => {
-      const n = i / (this.tail.length - 1);
-      const w = 13 - 6 * n;
-      const beat = (0.8 + 0.7 * fast) * t * 2.1 - i * 0.62;
-      const goalX =
-        (3.2 + 2.2 * n) * Math.sin(beat) + (s?.lift ?? 0) * (2 + 5 * n);
-      const goalZ =
-        (4 + 4 * n) * Math.sin(beat * 0.73 + 1.1) * (1 - 0.6 * fast) +
-        (s?.turn ?? 0) * (5 + 8 * n);
-      j.vx += (w * w * (goalX - j.x) - 2 * 0.42 * w * j.vx) * h;
-      j.vz += (w * w * (goalZ - j.z) - 2 * 0.42 * w * j.vz) * h;
-      j.x += j.vx * h;
-      j.z += j.vz * h;
-      // stretched out: the curl of its rest goes
-      j.o.quaternion.copy(j.rest).slerp(i ? STRAIGHT : this.out, 0.8 * fast);
-      j.o.quaternion.multiply(
-        new Q().setFromEuler(new THREE.Euler(j.x * RAD, j.z * RAD, 0)),
-      );
-    });
   }
 
   dispose() {
     this.nano?.dispose();
     this.jets.dispose();
-    for (const x of this.trails) x.dispose();
+    for (const [, gear] of this.gears) gear.dispose();
   }
 }
 
-const STRAIGHT = new Q();
 // a little to any side
 function V3(luck, far) {
   return new V(luck[1] - 0.5, luck[2] - 0.5, luck[3] - 0.5).multiplyScalar(

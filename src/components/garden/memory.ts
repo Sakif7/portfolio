@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from "react";
 
-import type { Armour, Float, Pot, Wear, Worn } from "./engine/game.mjs";
+import type {
+  Armour,
+  FlightSuit,
+  Float,
+  Pot,
+  Wear,
+  Worn,
+} from "./engine/game.mjs";
 import type { PlaceId } from "./types";
 import type { Wish } from "./wishes";
 
@@ -48,8 +55,9 @@ export interface Memory {
   wear: Wear;
   /** The mask out of his collar. */
   fang: boolean;
-  /** The flight suit out of his collar. */
+  /** The flight suit out of his collar, and which one it is. */
   suit: boolean;
+  wings: FlightSuit;
   /** His mask from the festival, and where he has it. */
   mask: Worn | null;
 }
@@ -77,6 +85,7 @@ const NOTHING: Memory = {
   wear: "off",
   fang: false,
   suit: false,
+  wings: "oni",
   mask: null,
 };
 const listeners = new Set<() => void>();

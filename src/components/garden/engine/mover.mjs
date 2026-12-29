@@ -117,7 +117,14 @@ export class Mover {
     const cos = Math.cos(this.yaw);
     // (on a lift, or sitting where nobody could stand, nothing pushes him)
     if (this.lift === null || far > 1e-5)
-      ground.slide(p, sin * far, cos * far, WIDTH);
+      ground.slide(
+        p,
+        sin * far,
+        cos * far,
+        WIDTH,
+        // from roof to roof he takes higher steps, higher still in a jump
+        ground.perch ? (walker.airborne ? 0.85 : 0.62) : 0.3,
+      );
     const went = Math.hypot(p.x - x0, p.z - z0);
     /** At full speed into something that does not give way. */
     this.bumped = false;
@@ -140,7 +147,8 @@ export class Mover {
       this.drop += 6.4 * dt;
       p.y -= this.drop * dt;
       if (this.drop > 0 && p.y <= floor) {
-        p.y = floor;
+        // (a roof he only just gets onto takes him a moment)
+        p.y = floor - p.y > 0.12 ? p.y : floor;
         this.drop = 0;
         this.leap = this.falling = false;
       }

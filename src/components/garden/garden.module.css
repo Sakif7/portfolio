@@ -2080,7 +2080,7 @@
 .garden .menu .list a {
   display: inline-block;
   padding: 0.14em 0;
-  font-size: clamp(1.7rem, min(4.2vw, 6.3vh), 3.7rem);
+  font-size: clamp(1.5rem, min(4.2vw, 4.9vh), 3.7rem);
   line-height: 1.16;
   transition: color 0.2s;
 }
@@ -2100,24 +2100,24 @@
 .armour .pick {
   padding: 0.14em 0;
   color: inherit;
-  font-size: clamp(1.7rem, min(4.2vw, 6.3vh), 3.7rem);
+  font-size: clamp(1.5rem, min(4.2vw, 4.9vh), 3.7rem);
   line-height: 1.16;
   text-shadow: inherit;
 }
 
 .garden .menu .armour .poses button {
   padding: 0.2rem 0;
-  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+  font-size: clamp(1.05rem, min(1.6vw, 2.7vh), 1.5rem);
 }
 
 .keys {
   display: grid;
   grid-template-columns: auto auto;
-  gap: clamp(0.2rem, 1.6vh - 0.35rem, 0.75rem) 1.5rem;
+  gap: clamp(0.15rem, 0.5vh, 0.75rem) 1.5rem;
   align-items: center;
   margin: 0;
   color: var(--soft);
-  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  font-size: clamp(0.85rem, min(1.3vw, 1.94vh), 1.2rem);
 }
 
 .keys dt {

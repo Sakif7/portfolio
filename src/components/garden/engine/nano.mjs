@@ -55,7 +55,9 @@ varying float vHeat; varying vec3 vCorner;`;
 const LIGHT = /* glsl */ `
 {
   vec3 w = fwidth(vCorner), e = smoothstep(vec3(0.), w * 1.6 + .05, vCorner);
-  totalEmissiveRadiance += vec3(2.4, .03, .06) * vHeat * vHeat * mix(1., .10, min(e.x, min(e.y, e.z)));
+  // only their edges burn. Far off they are all edge: then less, or it goes pale
+  float edge = mix(1., .10, min(e.x, min(e.y, e.z))) / (1. + 7. * max(w.x, max(w.y, w.z)));
+  totalEmissiveRadiance += vec3(2.4, .03, .06) * vHeat * vHeat * edge;
 }`;
 
 export class Nano {

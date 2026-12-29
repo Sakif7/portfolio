@@ -22,6 +22,7 @@ const PRESS = {
   KeyV: "blade",
   KeyT: "armour",
   KeyZ: "suit",
+  KeyY: "wings",
 };
 /** What goes on for as long as its key is down. */
 const HELD = ["cut", "arm"];

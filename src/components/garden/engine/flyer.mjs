@@ -62,14 +62,16 @@ export class Flyer {
   floor(x, z) {
     let h = -99;
     const { ground, over } = this;
-    if (this.inside(x, z)) h = ground.height(x, z);
+    const own = this.inside(x, z);
+    if (own) h = ground.height(x, z);
     const top = over?.at(x, z) ?? h;
     const { low, empty } = this.realm;
-    if (empty !== undefined && top < low + 0.2 && !this.inside(x, z))
-      return empty;
-    // under a roof the ground counts, on top of it the roof
+    if (empty !== undefined && top < low + 0.2 && !own) return empty;
+    // under a roof the ground counts, on top of it the roof; outside, under a
+    // branch or a gate, the land as it is without them
     const up = this.mover.p.y + 0.55;
-    if (top < up || h < -90) h = Math.max(h, Math.min(top, up));
+    if (top < up) h = Math.max(h, top);
+    else if (!own) h = Math.min(over.wide(x, z), up);
     const sea = this.sea?.(x, z);
     return sea === null || sea === undefined ? h : Math.max(h, sea);
   }
@@ -112,10 +114,11 @@ export class Flyer {
   /** Can he come down there? In the town on anything, else only on the map. */
   firm(x, z) {
     const { realm, over } = this;
-    return (
-      this.inside(x, z) ||
-      (!!realm.firm && !!over && over.at(x, z) > realm.low + 0.2)
-    );
+    if (this.inside(x, z)) return true;
+    if (!realm.firm || !over) return false;
+    // (and nothing over his head)
+    const top = over.at(x, z);
+    return top > realm.low + 0.2 && top < this.mover.p.y + 0.6;
   }
 
   /** Off the ground, or out of a jump. dressed: he has the suit on already. */
@@ -234,8 +237,10 @@ export class Flyer {
     if (gap <= 0) {
       // over a meadow at once, but over nothing at all a step takes a while
       p.y = floor === this.realm.empty ? Math.min(low, p.y + 9 * dt) : low;
-      // out of a dive he comes down whether he wants to or not
-      if (stands && flies && !go.up && (!quick || v.y < -7)) down = true;
+      // flat out he may brush over it, but out of a dive he comes down
+      const dives = this.ahead(view, new V()).y < -0.42 || v.y < -7;
+      if (stands && flies && !go.up && (!quick || go.down || dives))
+        down = true;
       else v.y = Math.max(v.y, 0);
     }
     // the engines press on the ground: they hold him a little off it
@@ -321,6 +326,13 @@ export class Flyer {
       turn: clamp(s.turn / 2, -1, 1),
       lift: clamp(s.v.y / 6, -1, 1),
       flare: s.brake * 1.4 + 0.8 * s.burst,
+      brake: s.brake,
+      burst: s.burst,
+      gather: s.gather,
+      // round his own length: in the middle of it everything is close to him
+      rolls: this.roll
+        ? Math.sin(Math.PI * clamp(this.roll.t / ROLL, 0, 1))
+        : 0,
       quick: fast,
       fast: fast * soft((s.v.length() - 6) / 6),
     };
@@ -374,9 +386,16 @@ export class Flyer {
   // is there something at this height he would fly into?
   blocked(x, z, y) {
     const { ground, over } = this;
-    for (const h of [y + 0.35, y + 1, y + 1.55]) {
-      if (this.inside(x, z) && ground.solidAt(x, h, z)) return true;
-      const top = over?.at(x, z) ?? -99;
+    const own = this.inside(x, z);
+    const top = over?.at(x, z) ?? -99;
+    // walls the coarse blocks know nothing of: the bank of the river, or a house
+    // outside. What is as high but narrow, a gate or a bridge, he flies under
+    const wall = y + 1.3;
+    if (own ? ground.height(x, z) > wall : top > wall && over.wide(x, z) > wall)
+      return true;
+    // (what is lower than the first of these is a step: see floor)
+    for (const h of [y + 0.58, y + 1, y + 1.55]) {
+      if (own && ground.solidAt(x, h, z)) return true;
       // what the coarse blocks don't reach any more: a roof, a gate, a fir
       if (h > this.blocks && h < top) return true;
     }

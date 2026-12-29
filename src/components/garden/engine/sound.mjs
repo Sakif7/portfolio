@@ -607,6 +607,7 @@ export class Sound {
   fly(what) {
     const say = {
       off: ["suit", { loud: -15, rate: 0.92, air: 0.9, free: 1 }],
+      swap: ["suit", { loud: -17, rate: 1.12, air: 0.8, free: 1 }],
       burst: ["flare", { loud: -11, rate: 0.82, air: 1.2 }],
       quick: ["flare", { loud: -14, rate: 1.12, air: 0.9 }],
       land: ["vent", { loud: -19, air: 0.6 }],

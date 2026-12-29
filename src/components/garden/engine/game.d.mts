@@ -24,6 +24,8 @@ export type Wear = "off" | "cloak" | "hood";
 
 /** The makes of his armour; each has a cannon and a blade of its own. */
 export type Armour = "crimson" | "blades" | "dragon" | "oni";
+/** What his flight suit has on its back. */
+export type FlightSuit = "oni" | "knife" | "jet" | "halo";
 
 /** What his metal arm is. */
 export type ArmShape = "hand" | "cannon" | "blade";
@@ -379,6 +381,8 @@ export interface Happenings {
   fang: boolean;
   /** The flight suit closes round him, or goes back in. */
   suit: boolean;
+  /** Another one of the four things it has on its back. */
+  wings: FlightSuit;
   /** He takes off, comes down again, or flies through a cloud to another place. */
   fly: "off" | "down" | "arrive";
   /** A key that belongs to a panel: enter, back, menu, map, book, photo; or which way an arrow of the gamepad points. */
@@ -432,6 +436,8 @@ export interface Game {
   fang(on?: boolean): boolean;
   /** The flight suit, on or off; without a word: the other way. Not in the air. */
   suit(on?: boolean): boolean;
+  /** What it has on its back; without a word: the next of the four. */
+  wings(kind?: FlightSuit): boolean;
   lens(blur: number): void;
   photo(): Promise<Blob | null>;
   press(name: string): boolean;
@@ -467,8 +473,9 @@ export interface GameOptions {
   wear?: Wear;
   mask?: Worn | null;
   fang?: boolean;
-  /** He has the flight suit on. */
+  /** He has the flight suit on; and which one. */
   suit?: boolean;
+  wings?: FlightSuit;
   /** For visitors who asked for less motion: cuts instead of flights. */
   calm?: boolean;
   /** The numbers of the model kits he has built, the oldest first. */

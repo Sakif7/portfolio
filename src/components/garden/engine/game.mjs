@@ -391,6 +391,7 @@ export async function startGame(canvas, o) {
     base: o.base ?? "/garden/",
     signal: o.signal,
     pause: o.manual ? null : () => new Promise((on) => setTimeout(on, 8)),
+    kind: o.wings,
     film,
     here: () => here(),
     where: () => state.where,
@@ -539,6 +540,12 @@ export async function startGame(canvas, o) {
     else if (what === "arrive") tell("fly", "arrive");
     // what he has on now, whichever way it came
     if (what === "off" || what === "suit") tell("suit", wings.suit.on);
+    if (what === "wings") tell("wings", d);
+  }
+
+  /** The next of his flight suits. If he has none on, he gets the one he had. */
+  function another() {
+    return wings.suit.on ? wings.swap() : wings.wear(true);
   }
 
   /** The mask in his collar comes out, or goes back in. */
@@ -1687,6 +1694,7 @@ export async function startGame(canvas, o) {
       if (name === "use") return act();
       if (name === "jump") return wings.jump() || walker.jump() || true;
       if (name === "suit") return (wings.wear(), true);
+      if (name === "wings") return (another(), true);
       if (name === "sword") return (walker.sword(), true);
       if (name === "cut") return (strike(), true);
       if (name === "dodge") return (dodge(), true);
@@ -1716,6 +1724,7 @@ export async function startGame(canvas, o) {
     if (name === "fang") return mode === "photo" && fanged();
     if (name === "armour") return mode === "photo" && armour();
     if (name === "suit") return mode === "photo" && wings.wear();
+    if (name === "wings") return mode === "photo" && another();
     if (name === "arm" || name === "blade") return false;
     tell("key", name);
     return name !== "enter" && name !== "cut";
@@ -2187,6 +2196,7 @@ export async function startGame(canvas, o) {
     mask: masked,
     fang: fanged,
     suit: (on) => wings.wear(on),
+    wings: (kind) => wings.swap(kind),
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
     /** The picture on screen as a file, without words and panels. */

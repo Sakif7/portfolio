@@ -6,6 +6,7 @@ import { Flight } from "../hero/flight.mjs";
 import { Above } from "./above.mjs";
 import { backs } from "./backs.mjs";
 import { Flyer } from "./flyer.mjs";
+import { SUITS } from "./gear.mjs";
 import { Impact } from "./impact.mjs";
 import { read, texture } from "./load.mjs";
 import { rim } from "./outside.mjs";
@@ -93,7 +94,7 @@ const REALM = {
     top: 20,
     low: -4.2,
     lies: [8.35, 0.1, 91.7],
-    cloud: [0.11, 0.068, 0.1],
+    cloud: [0.055, 0.038, 0.055],
     air: [
       [0.105, 0.062, 0.085, 0.13, 0.072, 0.09, 0.085, 0.062, 0.115],
       [0.2, 0.1, 0.055, 0.105, 0.062, 0.082, 0.11, 0.064, 0.085],
@@ -123,6 +124,7 @@ export class Wings {
    * @param o.shake   (k) shakes the lens
    * @param o.on      (what, detail) for what others have to do about it
    * @param o.base    where the files are
+   * @param o.kind    what his flight suit has on its back: see gear.mjs
    * @param o.signal  when all of it ends
    * @param o.pause   lets the picture go on while something is made
    */
@@ -137,6 +139,7 @@ export class Wings {
       base: o.base,
       signal: o.signal,
       pause: o.pause,
+      kind: o.kind,
     });
     this.flight = new Flight(him.walker);
     him.walker.flight = this.flight;
@@ -160,6 +163,9 @@ export class Wings {
     this.t = 0;
     /** How fast he falls, when he goes over an edge without flying. */
     this.fell = 0;
+    /** The place he was in a moment ago, and since when. */
+    this.last = null;
+    this.since = 0;
     /** The light on him where no wall and no lamp is near. */
     this.sky = { six: Array.from({ length: 6 }, () => new V()), k: 0 };
   }
@@ -331,6 +337,20 @@ export class Wings {
     return true;
   }
 
+  /** Another one of the four things on his back, in the air as well; without a word: the next one. */
+  swap(kind = SUITS[(SUITS.indexOf(this.suit.kind) + 1) % SUITS.length]) {
+    if (kind === this.suit.kind || !SUITS.includes(kind)) return false;
+    void this.suit
+      .take(kind)
+      .then((on) => {
+        if (!on) return;
+        if (this.suit.on) this.sound.fly("swap");
+        this.on("wings", kind);
+      })
+      .catch(() => {});
+    return true;
+  }
+
   /** Out of a cut's way, or a shot's. */
   dodge(side) {
     return this.flyer.dodge(side >= 0 ? 1 : -1);
@@ -401,7 +421,10 @@ export class Wings {
     walker.arms = null;
     if (!walker.has(name)) walker.begin(null, 0.28);
     else walker.begin(name, LANDINGS[name].fade);
-    if (how === "crash") this.mover.speed = 0;
+    if (how === "crash") {
+      this.mover.speed = 0;
+      this.suit.landed();
+    }
   }
 
   // ---- to the next place
@@ -545,7 +568,12 @@ export class Wings {
     this.bright();
     const { suit, flyer, mover, glow, world, follow } = this;
     this.impact.update(dt);
-    const told = suit.update(dt, flyer.engines);
+    const told = suit.update(
+      dt,
+      flyer.engines,
+      flyer.on ? 0 : mover.speed,
+      mover.p.y,
+    );
     if (told) this.on(told);
     glow.at.set(
       mover.p.x - Math.sin(mover.yaw) * 0.3,
@@ -558,6 +586,15 @@ export class Wings {
       flyer.on ? clamp(flyer.v.length() / 17, 0, 1) : 0,
     );
     this.pass(dt);
+    // what only he sees who flies is fetched soon after he has come in
+    const place = this.here();
+    if (place !== this.last) {
+      this.last = place;
+      this.since = 0;
+    }
+    this.since += dt;
+    if (place && this.since > 3 && !place.fetched && this.suit.nano)
+      void this.over(place).catch(() => {});
     // near the edge the next place is fetched, so that the cloud can be short
     if (flyer.on && !this.trip && flyer.fast > 0.5) {
       const { x, z, r } = flyer.realm;
@@ -598,8 +635,9 @@ export class Wings {
     const eye = follow.camera.position;
     const town = this.here()?.town;
     let to = 0;
-    // (behind the houses, down in their gardens, there is only the town)
-    if (up && town)
+    // (behind the houses, down in their gardens, there is only the town; and
+    // over the railing the lens looks down on its river, also when he walks)
+    if (town)
       to =
         ground.perch && p.y < 1
           ? 1
