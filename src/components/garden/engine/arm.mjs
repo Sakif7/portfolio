@@ -241,7 +241,9 @@ export class Arm {
     this.claws = 0;
     this.clawsTo = 0;
     this.vents = 0;
-    this.show();
+    // made ahead of time it stays out of sight: the hand is shown by who wears it
+    for (const n of ["arm_cannon", "arm_blade", "arm_palm"])
+      part[n].visible = false;
   }
 
   swarm(from, to, line, unit, stays) {
