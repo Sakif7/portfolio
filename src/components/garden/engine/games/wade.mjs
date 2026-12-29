@@ -471,6 +471,7 @@ export default class Wade {
       rx: -0.34,
       rz: -0.38,
       ryaw: -24,
+      room: 0,
       px: hand.x,
       py: hand.y,
       pz: hand.z,

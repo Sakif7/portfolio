@@ -28,7 +28,7 @@ const shoulders = (p, waist, arm) =>
   new V(0, 0, 0).applyMatrix4(frame(p, waist, arm));
 const fit = (p) => {
   if (typeof p !== "object" || p.y === undefined) return p;
-  const o = { ...p, y: p.y * LEGS };
+  const o = { ...p, y: p.y * LEGS, room: 0 };
   if ("z" in p) o.z = p.z * WIDE;
   for (const k of ["lx", "lz", "rx", "rz", "rup"])
     if (k in p) o[k] = p[k] * WIDE;
@@ -47,50 +47,65 @@ const fit = (p) => {
 const fitted = (S) =>
   Object.fromEntries(Object.entries(S).map(([k, v]) => [k, fit(v)]));
 
-/** It waits: the big blade out to its right, its tip on the bottom of the lake. */
-export const PLANT = {
+/**
+ * The big blade over its right shoulder, back down, the edge to the sky. Where
+ * its hand is and which way the blade points, as seen from between its
+ * shoulders: so it stays there however the rest of it moves.
+ */
+const SHOULDER = {
+  hand: [-0.187, -0.179, 0.702],
+  way: [-0.179, 0.585, -0.772],
+  axis: [0.961, 0, -0.275],
+};
+export function carry(p) {
+  const m = frame(p);
+  const way = new M4().extractRotation(m);
+  const o = { keen: 1, room: 1 };
+  const put = (names, v, by) => {
+    const [x, y, z] = new V(...v).applyMatrix4(by).toArray();
+    [o[names + "x"], o[names + "y"], o[names + "z"]] = [x, y, z];
+  };
+  put("p", SHOULDER.hand, m);
+  put("a", SHOULDER.way, way);
+  put("n", SHOULDER.axis, way);
+  return o;
+}
+const carried = (p) => ({ ...p, ...carry(p) });
+
+/** It waits, the big blade on its shoulder. */
+export const PLANT = carried({
   ...REST,
   x: 0.03,
-  y: 1.59,
+  y: 1.62,
   z: 0,
-  lean: -5,
-  yaw: -8,
+  lean: -4,
+  yaw: 10,
   roll: 0,
   bend: 6,
-  chest: -8,
+  chest: 4,
   tip: -1,
-  nod: 6,
-  face: 12,
+  nod: 5,
+  face: -10,
   lx: 0.4,
-  lz: 0.1,
+  lz: 0.14,
   lyaw: 32,
   rx: -0.32,
-  rz: -0.08,
+  rz: -0.1,
   ryaw: -28,
   lheel: 0,
   rheel: 0,
-  px: -0.54,
-  py: 1.72,
-  pz: 0.27,
-  ax: -0.62,
-  ay: -0.77,
-  az: -0.1,
   two: 0,
-  hx: 0.62,
-  hy: 1.55,
-  hz: 0.2,
-  nx: 1,
-  ny: 0,
-  nz: 0,
-  keen: 0,
+  hx: 0.56,
+  hy: 1.42,
+  hz: 0.18,
   overR: 0,
   overL: 0,
   rup: 0,
   tside: -30,
   tdown: -30,
   tbend: 26,
-};
-/** On its way: the blade drags through the water behind it. */
+});
+/** On its way, the blade still on its shoulder. */
 export const MARCH = {
   y: 1.52,
   lean: 7,
@@ -105,12 +120,6 @@ export const MARCH = {
   rx: -0.27,
   rz: 0,
   ryaw: -6,
-  px: -0.72,
-  py: 1.5,
-  pz: -0.1,
-  ax: -0.4,
-  ay: -0.36,
-  az: -0.84,
   hx: 0.62,
   hy: 1.5,
   hz: 0.2,
@@ -121,6 +130,7 @@ export const MARCH = {
 };
 /** Over the water, one leg before the other, its tail straight behind it. */
 export const SKATE = {
+  room: 0,
   y: 1.34,
   z: -0.1,
   lean: 32,
@@ -155,6 +165,7 @@ export const SKATE = {
 };
 /** In the air. */
 export const SOAR = {
+  room: 0,
   y: 1.5,
   z: -0.04,
   lean: 20,
@@ -187,6 +198,7 @@ export const SOAR = {
 };
 /** Down again, and low. */
 export const CROUCH = {
+  room: 0,
   y: 0.98,
   z: -0.12,
   lean: 26,
@@ -216,7 +228,7 @@ export const CROUCH = {
   tcurl: 60,
 };
 /** Under the water, before it comes up. */
-export const SUNK = {
+export const SUNK = carried({
   ...PLANT,
   y: 1.2,
   lean: 20,
@@ -225,10 +237,7 @@ export const SUNK = {
   lz: 0.3,
   rz: -0.42,
   rheel: 40,
-  px: -0.5,
-  py: 1.36,
-  pz: 0.62,
-};
+});
 /** Its blows with the big blade. */
 export const HEAVY = {
   right: fitted(STRIKES.right),
@@ -260,6 +269,7 @@ export function apart(p, k, s) {
 }
 /** It waits with the katana drawn: the point before it, the sheath behind. */
 export const TWIN = {
+  room: 0,
   y: 1.44,
   lean: 0,
   bend: 13,
@@ -718,6 +728,7 @@ export const SHUT = {
 
 /** It braces itself; where it aims is added to this. */
 export const FIRE = {
+  room: 0,
   y: 1.42,
   z: -0.06,
   lean: 5,
@@ -753,6 +764,7 @@ export const FIRE = {
 };
 /** Off the ground, and round once with its tail straight. */
 export const LASH = {
+  room: 0,
   y: 1.4,
   z: 0,
   lean: 14,
@@ -791,6 +803,7 @@ export const LASH = {
 };
 /** Fast through the air: all of it one line. */
 export const DART = {
+  room: 0,
   y: 1.5,
   z: 0,
   lean: 58,

@@ -17,6 +17,8 @@
 //   free        0 to 1: its right hand goes its own way with that
 //   bx by bz    which way the big blade points in its left hand
 //   ex ey ez    and which way its edge looks
+//   room        0 to 1: the plates over its right shoulder lie down, and the
+//               big blade can rest there
 import * as THREE from "three";
 import { Wader } from "./wader.mjs";
 
@@ -42,6 +44,9 @@ const BARREL = 12.5;
 const BEND = [0, 0.06, 0.1, 0.14, 0.16, 0.16, 0.14, 0.12, 0.12];
 const CURL = [0, 0.03, 0.09, 0.16, 0.16, 0.15, 0.14, 0.14, 0.13];
 
+/** How far those plates turn: back, and outwards. */
+const ROOM = [-12, 34];
+
 /** All of that at rest. */
 export const REST = {
   jaw: 0,
@@ -56,6 +61,7 @@ export const REST = {
   tbend: 0,
   tcurl: 85,
   stiff: 0,
+  room: 0,
   own: 0,
   pull: 0,
   free: 0,
@@ -180,6 +186,13 @@ export class Oni extends Wader {
     const back = chest.clone().multiply(at(...m.back));
     this.set("back", back);
     const [low, high] = m.gun;
+    if (p.room > 0)
+      this.set(
+        "shoulderR",
+        parts.shoulderR.matrix
+          .clone()
+          .multiply(turn(ROOM[0] * p.room, 0, ROOM[1] * p.room)),
+      );
     for (const [s, o] of SIDES) {
       const own = (k) => (o > 0 ? k : FLIP.clone().multiply(k).multiply(FLIP));
       const on = (id, k) => parts[id + s].matrix.clone().multiply(own(k));

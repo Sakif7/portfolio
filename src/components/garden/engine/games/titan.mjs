@@ -764,6 +764,10 @@ export class Titan {
       o.bend -= 6 * g.kick;
       o.out -= 0.45 * Math.min(1, g.kick * 0.8);
     }
+    // on its shoulder the blade goes along with that
+    const gone = Math.max(w.skate, w.soar, w.dart, w.crouch, w.split, armed);
+    const rest = M.carry(o);
+    for (const n in rest) o[n] = mix(rest[n], o[n], share(n, gone));
     // each hand its own blade: that goes along with its shoulders
     if (this.split || w.split > 0.01) this.hands(o);
     this.does(dt, o);
