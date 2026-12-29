@@ -1,9 +1,9 @@
-import { lay } from "./lay.mjs";
+import { make } from "./lay.mjs";
 
-self.onmessage = ({ data: { id, seed, moving } }) => {
-  const kit = lay(seed, moving);
+self.onmessage = async ({ data: { id, seed, moving, base } }) => {
+  const kit = await make(seed, moving, base).catch(() => null);
   self.postMessage(
     { id, kit },
-    kit.parts.flatMap(({ p, n, c }) => [p.buffer, n.buffer, c.buffer]),
+    (kit?.parts ?? []).flatMap(({ p, n, c }) => [p.buffer, n.buffer, c.buffer]),
   );
 };

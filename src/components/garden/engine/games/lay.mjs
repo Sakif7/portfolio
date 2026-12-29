@@ -1,5 +1,6 @@
 // A model kit as numbers: what the card needs to draw each of its parts. This
 // is the slow half, so a worker does it.
+import { DRAWN, fetched, unfold } from "./drawn.mjs";
 import { limbs, mech } from "./mech.mjs";
 
 const byte = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -58,5 +59,20 @@ export function lay(seed, moving = false) {
       });
       return { id, twin, at, quat, box, p, n, c };
     }),
+  };
+}
+
+/** The same for any of them: those that were drawn have to be fetched first. */
+export async function make(seed, moving, base) {
+  const drawn = DRAWN[seed];
+  if (!drawn) return lay(seed, moving);
+  const { name, meaning, paints } = drawn;
+  return {
+    seed,
+    name,
+    meaning,
+    pick: { tool: "greatsword", extra: "none" },
+    glows: paints.g.slice(0, 3),
+    ...unfold(await fetched(seed, base), seed),
   };
 }

@@ -9,9 +9,13 @@ export class Surge {
     this.list = [];
   }
 
-  /** @param side  -1 or 1: which way the blade went; 0: straight down */
-  send(x, z, yaw, side) {
+  /**
+   * @param side  -1 or 1: which way the blade went; 0: straight down
+   * @param hard  1 for the big blade
+   */
+  send(x, z, yaw, side, hard = 1) {
     this.list.push({
+      hard,
       x,
       z,
       s: Math.sin(yaw),
@@ -31,7 +35,7 @@ export class Surge {
       // it gets slower, and lower
       w.far = FAST * (w.t - 0.32 * w.t * k);
       const v = (w.far - was) / Math.max(dt, 1e-3);
-      const weak = (1 - k) ** 0.7;
+      const weak = (1 - k) ** 0.7 * w.hard;
       if (w.side === 0) {
         for (let far = was; far < w.far; far += 0.45) {
           const x = w.x + w.s * (4.4 + far);

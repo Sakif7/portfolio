@@ -210,12 +210,12 @@ export default class Lake extends Site {
     }
   }
 
-  /** The light of its thrusters. */
+  /** The light of what the war machine flies with: red, that is less than nothing. */
   jet(at, k) {
-    this.u.fires.value[JET].set(at.x, at.y - 0.4, at.z, 2.2 * k);
+    this.u.fires.value[JET].set(at.x, at.y - 0.4, at.z, -2.8 * k);
   }
 
-  /** The light of the lantern at the boat's bow. */
+  /** The light of the lantern at the boat's bow, or of the big cannons. */
   glim(at, k) {
     this.u.fires.value[BOW].set(at.x, at.y, at.z, k);
   }
@@ -274,12 +274,25 @@ export default class Lake extends Site {
     return worst;
   }
 
+  /** How far from the great gate, and how far beside its middle. */
+  passes(x, z) {
+    const { rz } = this.places.gate;
+    return [
+      Math.abs(x * Math.sin(rz) + z * Math.cos(rz)),
+      Math.abs(x * Math.cos(rz) - z * Math.sin(rz)),
+    ];
+  }
+
   /** How high above the bottom it may be: the rope of the great gate hangs low. */
   roof(x, z) {
-    const { rz } = this.places.gate;
-    const from = Math.abs(x * Math.sin(rz) + z * Math.cos(rz));
-    const beside = Math.abs(x * Math.cos(rz) - z * Math.sin(rz));
+    const [from, beside] = this.passes(x, z);
     return beside < 8 ? 2.2 + 1.5 * Math.max(0, from - 2) : 99;
+  }
+
+  /** And how high it has to be to get over it. */
+  sill(x, z) {
+    const [from, beside] = this.passes(x, z);
+    return beside < 11.5 ? 17.4 - 1.4 * Math.max(0, from - 2.6) : 0;
   }
 
   /**

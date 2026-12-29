@@ -236,15 +236,18 @@ vec3 hot(float t) {
 }`;
 
 /** Solids with their light in a picture. */
+/** What burns in the lake: a flame, or red where it is less than nothing. */
+export const LAMP = `vec3 lamp(float w) { return w < 0. ? -w * vec3(1., .03, .05) : w * vec3(1., .42, .12); }`;
 export const bakedV = `${SOLID_V} centroid varying vec2 vUv; void main() { vUv = uv; ${SOLID_MAIN} }`;
 export const bakedF = /* glsl */ `
 uniform sampler2D map, eveMap; uniform float M, eveM, clip, low, ember; centroid varying vec2 vUv;
 ${SHADE} ${TOUCH} ${SURFACE} ${LENS} ${SHOT}
 #ifdef FIRES
 uniform vec4 fires[FIRES];
+${LAMP}
 vec3 blaze(vec3 c) {
-  vec3 n = normalize(vN), l = vec3(0.); for (int i = 0; i < FIRES; i++) { if (fires[i].w < .001) continue; vec3 d = fires[i].xyz - vW; float r = dot(d, d) + .05; l += fires[i].w * max(dot(n, d) / sqrt(r), 0.) / (.35 + r * .7); }
-  float g = max(dot(c, vec3(.3, .55, .15)), .002); return min(l, vec3(3.)) * vec3(1., .42, .12) * mix(vec3(.24), clamp(c / g, 0., 2.5) * .20, .6);
+  vec3 n = normalize(vN), l = vec3(0.); for (int i = 0; i < FIRES; i++) { if (abs(fires[i].w) < .001) continue; vec3 d = fires[i].xyz - vW; float r = dot(d, d) + .05; l += lamp(fires[i].w) * max(dot(n, d) / sqrt(r), 0.) / (.35 + r * .7); }
+  float g = max(dot(c, vec3(.3, .55, .15)), .002); return min(l, vec3(3.)) * mix(vec3(.24), clamp(c / g, 0., 2.5) * .20, .6);
 }
 #endif
 #ifdef FESTIVAL
@@ -263,7 +266,7 @@ vec3 wetstone(vec3 c) {
 #endif
 #endif
 #ifdef HALL
-uniform vec4 away; uniform vec3 board; uniform float wakes; // how far the big machine's own lamps burn
+uniform vec4 away; uniform vec3 board; uniform float wakes, facet; // how far the big machine's own lamps burn, and how much less where they look away
 #elif defined(WEATHER)
 ${EMBER}
 uniform mat4 gone; // a box out of which something was taken, such as the hammer from the anvil
@@ -287,7 +290,7 @@ void main() {
   vec3 c = pow(texture2D(map, vUv).rgb, vec3(2.6)) * M;
 #ifdef HALL
   // what burns by itself is there before the lamps are
-  float own = smoothstep(1.2, 2.6, max(c.r, c.b)); c *= max(awake(vW), ember * own) * mix(1., wakes, own);
+  float own = smoothstep(1.2, 2.6, max(c.r, c.b)); c *= max(awake(vW), ember * own) * mix(1., wakes * mix(1., pow(max(dot(normalize(vN), normalize(cameraPosition - vW)), 0.), 1.5), facet), own);
 #elif defined(WEATHER)
   if (eve > .001) c *= mix(vec3(1.), pow(texture2D(eveMap, vUv).rgb, vec3(2.6)) * eveM, eve);
   if (abs(vW.y - hearth.y) < .4) c = embers(c);
@@ -730,14 +733,16 @@ void main() {
 }`;
 
 /** Behind the round window: the deep of the pond, with the light falling in from above. */
-export const deepV = `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+export const deepV = `varying vec3 vP, vE; void main() { vP = position; vE = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 export const deepF = /* glsl */ `
-uniform float time, open_; varying vec3 vP; ${NOISE}
+uniform float time, open_, hole; varying vec3 vP, vE; ${NOISE}
 vec3 deep(float y) {
   vec3 c = mix(vec3(.012, .050, .066), vec3(.050, .185, .235), smoothstep(-.75, .0, y));
   c = mix(c, vec3(.175, .43, .49), smoothstep(-.05, .55, y)); return mix(c, vec3(.62, .93, .95), smoothstep(.45, 1.05, y));
 }
 void main() {
+  // only what one sees through the window: the rock isn't quite closed
+  if (length(vE.xy + (vP.xy - vE.xy) * (vE.z / (vE.z - vP.z))) > hole) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
   vec3 p = normalize(vP); float y = p.y * 2.1, a = atan(p.x, .95 - p.y) * 5.;
   float ray = vn(vec2(a * 2.2 + time * .05, time * .07)) * .65 + vn(vec2(a * 5.7 - time * .08, 3.7 + time * .05)) * .35;
   vec3 c = deep(y) * (.62 + 1.1 * smoothstep(.42, .80, ray) * smoothstep(-.9, .7, y));

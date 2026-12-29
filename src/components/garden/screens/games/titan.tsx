@@ -34,16 +34,34 @@ export function Titan({
 
   const { phase, lit = 0, near = null, tried = [] } = state;
   const free = phase === "free";
+  // a few at a time: when one is known the next one comes
   const left = [
     { id: "go", key: <Walk />, what: "wade" },
     { id: "glide", key: <Key>Shift</Key>, what: "glide over the water" },
-    { id: "leap", key: <Key>Space</Key>, what: "leap, hold it to stay up" },
+    { id: "leap", key: <Key>Space</Key>, what: "leap, hold it to fly" },
     {
       id: "blow",
       key: <Key pad={["X", "\u25a1"]}>Click</Key>,
       what: "swing the blade",
     },
-  ].filter(({ id }) => !tried.includes(id));
+    {
+      id: "draw",
+      key: <Key pad={["\u2190", "\u2190"]}>V</Key>,
+      what: "draw the katana out of it",
+    },
+    {
+      id: "fire",
+      key: <Key pad={["LT", "L2"]}>R</Key>,
+      what: "hold, then let go: its cannons",
+    },
+    {
+      id: "lash",
+      key: <Key pad={["\u2191", "\u2191"]}>Q</Key>,
+      what: "strike with the tail",
+    },
+  ]
+    .filter(({ id }) => !tried.includes(id))
+    .slice(0, 4);
   return (
     <div className={css.titan}>
       <div className={css.bars} data-on={free ? undefined : ""} aria-hidden />

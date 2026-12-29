@@ -1167,7 +1167,7 @@ export async function startGame(canvas, o) {
         reach: 1.35,
       });
       spots.push(...hall.spots());
-      under.kits = new Kits();
+      under.kits = new Kits(o.base);
       under.cabinet = new Cabinet(hall, under.kits, o.kits);
       // its shaders are made ready while he still walks about upstairs
       hall.show(true);
@@ -1643,7 +1643,11 @@ export async function startGame(canvas, o) {
       if (under.hall) under.hall.machines.by = by;
       tell("by", by);
     },
-    (name) => (name === "arm" ? weapon.loose() : walker.loose()),
+    (name) => {
+      if (state.mode === "game" && state.game?.loose?.(name)) return;
+      if (name === "arm") weapon.loose();
+      else walker.loose();
+    },
   );
   const off = new AbortController();
   // a finger has no way there: where it comes down is where it is

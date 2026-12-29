@@ -1,20 +1,34 @@
 // Into the big machine down in the hall, and out into the lake with it. There
-// it wades, glides and leaps wherever the visitor steers it. Seven stone
-// lanterns stand in the water; only something of its size can light them. When
-// all of them burn, the great gate answers.
+// it wades, glides and flies wherever the visitor steers it, and shows what it
+// can do. Seven stone lanterns stand in the water; only something of its size
+// can light them. When all of them burn, the great gate answers.
 import * as THREE from "three";
 import { ASLEEP } from "../hall.mjs";
+import { Blast, Mark } from "../blast.mjs";
 import { Dragon } from "../dragon.mjs";
-import { Slash } from "./flair.mjs";
+import { Glint, HOT, Slash } from "./flair.mjs";
 import { ease } from "./keys.mjs";
+import { PLANT, SUNK } from "./oni-moves.mjs";
 import { Surge } from "./surge.mjs";
-import { GLIDE, PLANT, SIZE, SUNK, Titan } from "./titan.mjs";
+import { GLIDE, SIZE, Titan } from "./titan.mjs";
 
 const { Vector3: V } = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mix = (a, b, k) => a + (b - a) * k;
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const NEAR = 10.5; // from here it can reach a lantern
+const FAR = 95; // metres its cannons carry
+/** How bright its lamps burn in the hall when he climbs in. */
+const AWAKE = 1.05;
+/** From the bottom to its eyes. */
+const EYES = 7.1;
+const UP = new V(0, 1, 0);
+/** What the big blade and its tail leave in the air. */
+const CRIMSON = {
+  body: [0.85, 0.006, 0.03],
+  rim: [1.9, 0.3, 0.26],
+  hot: [1.9, 1.05, 0.95],
+};
 /** Where it comes up: in the west, the gate and the moon before it. */
 const RISE = { x: -30, z: 8.5, yaw: Math.PI / 2 };
 /** Where it stands when the gate answers. */
@@ -26,7 +40,7 @@ export default class Wade {
     this.at = "lake";
     /** The keys and the mouse steer, as they do on foot. */
     this.roam = true;
-    this.cam = { yaw: RISE.yaw, pitch: 0.1, far: 13.5, idle: 9 };
+    this.cam = { yaw: RISE.yaw, pitch: 0.1, far: 15, idle: 9 };
     this.eye = { p: new V(), to: new V(), fov: 44 };
     this.soft = 0;
     this.ask = { x: 0, z: 0, fast: false };
@@ -35,10 +49,10 @@ export default class Wade {
   }
 
   async ready() {
-    this.kit ??= await this.k.kits.limbs("giant");
+    this.kit ??= await this.k.kits.limbs("oni");
     this.way = this.k.reach("lake");
     this.way.catch(() => {});
-    this.k.sound.bring("lake");
+    for (const pack of ["lake", "dojo", "arm"]) this.k.sound.bring(pack);
   }
 
   start() {
@@ -68,7 +82,7 @@ export default class Wade {
   /** What he looks at: its face. */
   get gaze() {
     return this.phase === "in"
-      ? (this.v6 ??= this.k.hall.dock(0, -0.5, 6.1))
+      ? (this.v6 ??= this.k.hall.dock(0, -0.5, 7.4))
       : null;
   }
 
@@ -79,14 +93,19 @@ export default class Wade {
     this.titan?.show(false);
     this.k.him.lamp.wide = null;
     this.k.sound.machine(0, 0, 0, 0);
+    this.k.sound.loading(null);
+    this.burst = null;
+    this.site?.glim(this.v0 ?? UP, 0);
     this.k.out?.();
   }
 
   dispose() {
-    this.titan?.dispose();
-    this.slash?.dispose();
-    this.dragon?.dispose();
-    this.titan = this.slash = this.surge = this.dragon = null;
+    for (const n of ["titan", "dragon", "blast", "mark", "glint"]) {
+      this[n]?.dispose();
+      this[n] = null;
+    }
+    for (const n in this.trails) this.trails[n].dispose();
+    this.trails = this.surge = null;
   }
 
   tell(news) {
@@ -111,11 +130,30 @@ export default class Wade {
       if (titan.strike()) this.learn("blow");
       return true;
     }
+    if (name === "blade" || name === "sword") {
+      if (titan.draw()) this.learn("draw");
+      return true;
+    }
+    if (name === "arm") {
+      titan.aim(true);
+      return true;
+    }
+    if (name === "wind") {
+      if (titan.lash()) this.learn("lash");
+      return true;
+    }
     if (name === "e" || name === "use") {
       if (this.near !== null) this.script = this.light(this.near);
       return true;
     }
     return false;
+  }
+
+  /** A key that was held is let go. */
+  loose(name) {
+    if (name !== "arm") return false;
+    this.titan?.aim(false);
+    return true;
   }
 
   /** It knows how to do that now. */
@@ -133,14 +171,17 @@ export default class Wade {
       cam.pitch = clamp(cam.pitch + go.turn[1], -0.16, 0.85);
       cam.idle = 0;
     } else cam.idle += dt;
-    cam.far = clamp(cam.far * go.zoom, 9, 22);
+    cam.far = clamp(cam.far * go.zoom, 10, 26);
     const s = Math.sin(cam.yaw);
     const c = Math.cos(cam.yaw);
     ask.x = go.y * s - go.x * c;
     ask.z = go.y * c + go.x * s;
     ask.fast = go.pace === "sprint";
-    if (this.titan && !this.k.down("Space") && !go.jump)
-      this.titan.push = false;
+    const { titan } = this;
+    if (!titan) return;
+    if (this.free)
+      titan.push = titan.air && (this.k.down("Space") || !!go.jump);
+    titan.sight = this.sights();
   }
 
   // ---- the course of it
@@ -191,7 +232,7 @@ export default class Wade {
       const flick = calm
         ? 1
         : 0.72 + 0.28 * Math.sign(Math.sin(t * 41) * Math.sin(t * 17) + 0.35);
-      rests.value = mix(from, 1.75, k * k) * (k < 0.8 ? flick : 1);
+      rests.value = mix(from, AWAKE, k * k) * (k < 0.8 ? flick : 1);
       if (!shown && t > 1.5) {
         shown = true;
         this.view = "face";
@@ -211,10 +252,29 @@ export default class Wade {
       this.noise(what, d),
     );
     this.surge ??= new Surge(this.site);
-    this.slash ??= new Slash(this.site.world.scene, { keep: 0.3 });
+    const { scene } = this.site.world;
+    this.trails ??= {
+      tool: new Slash(scene, { keep: 0.28, tone: CRIMSON, cool: [6, 0.72] }),
+      katana: new Slash(scene, {
+        keep: 0.24,
+        tone: HOT,
+        cool: [6, 0.6],
+        root: 0.05,
+      }),
+      tail: new Slash(scene, {
+        keep: 0.32,
+        tone: CRIMSON,
+        cool: [6, 0.8],
+        root: 0,
+        k: 0.8,
+      }),
+    };
+    this.blast ??= new Blast(scene);
+    this.mark ??= new Mark(scene);
+    this.glint ??= new Glint(scene);
     const { titan } = this;
     titan.show(true);
-    titan.place(RISE.x, RISE.z, RISE.yaw, { lift: -5.6, pose: SUNK });
+    titan.place(RISE.x, RISE.z, RISE.yaw, { lift: -6.6, pose: SUNK });
     titan.extra = {
       pose: SUNK,
       sec: 0.01,
@@ -259,7 +319,7 @@ export default class Wade {
     this.view = null;
     this.ease = {
       t: 0,
-      sec: 1.6,
+      sec: 2.1,
       p: this.eye.p.clone(),
       to: this.eye.to.clone(),
       fov: this.eye.fov,
@@ -274,9 +334,14 @@ export default class Wade {
     this.near = null;
     this.tell({ phase: "light", near: null });
     const l = site.lanterns[i];
+    // for that it needs the big blade
+    if (titan.split) {
+      while (!titan.draw()) yield;
+      while (titan.act) yield;
+    }
     const from = new V(titan.p.x - l.at.x, 0, titan.p.z - l.at.z).normalize();
     const reach = titan.body.length;
-    const far = reach + 0.66 * SIZE - 0.2;
+    const far = reach + 0.72 * SIZE + 0.3;
     const goal = new V(l.at.x + from.x * far, 0, l.at.z + from.z * far);
     const yaw = Math.atan2(-from.x, -from.z);
     this.lead = { goal, yaw };
@@ -298,12 +363,7 @@ export default class Wade {
     yield* this.wait(1.0);
     titan.hold(this.reachTo(l.at, 1), 0.8);
     yield* this.wait(0.95);
-    site.kindle(i);
-    site.spray.embers(l.at, 70, 0.4, 2.6);
-    if (!this.k.lit.includes(i)) this.k.lit.push(i);
-    sound.play("ignite", { loud: -14, air: 0.8 });
-    sound.toll(this.k.lit.length - 1);
-    this.tell({ phase: "light", lit: this.k.lit.length, lantern: i });
+    this.kindle(i);
     yield* this.wait(1.1);
     titan.heat = 0;
     titan.hold(this.reachTo(l.at, 0.2), 1.0);
@@ -313,6 +373,18 @@ export default class Wade {
     yield* this.wait(0.4);
     if (this.k.lit.length >= site.lanterns.length) yield* this.rite();
     else this.begin();
+  }
+
+  /** One more burns. */
+  kindle(i) {
+    const { site } = this;
+    const { sound, lit } = this.k;
+    site.kindle(i);
+    site.spray.embers(site.lanterns[i].at, 70, 0.4, 2.6);
+    if (!lit.includes(i)) lit.push(i);
+    sound.play("ignite", { loud: -14, air: 0.8 });
+    sound.toll(lit.length - 1);
+    this.tell({ phase: this.phase, lit: lit.length, lantern: i });
   }
 
   /** All seven burn: the great gate answers. */
@@ -380,24 +452,24 @@ export default class Wade {
       (at.y - titan.floor) / SIZE,
       (dx * s + dz * c) / SIZE,
     );
-    const hand = new V(-0.2, mix(1.5, 1.42, k), mix(0.36, 0.66, k));
+    const hand = new V(-0.24, mix(1.98, 1.9, k), mix(0.42, 0.72, k));
     const way = to.clone().sub(hand);
-    way.y += (1 - k) * 1.1;
+    way.y += (1 - k) * 1.3;
     way.normalize();
     return {
       ...PLANT,
-      y: 1.1,
+      y: 1.52,
       lean: mix(2, 9, k),
       bend: mix(0, 5, k),
       yaw: -14,
       chest: mix(-16, -8, k),
       face: 24,
       nod: 6,
-      lx: 0.26,
-      lz: 0.24,
+      lx: 0.32,
+      lz: 0.3,
       lyaw: 4,
-      rx: -0.28,
-      rz: -0.3,
+      rx: -0.34,
+      rz: -0.38,
       ryaw: -24,
       px: hand.x,
       py: hand.y,
@@ -405,13 +477,177 @@ export default class Wade {
       ax: way.x,
       ay: way.y,
       az: way.z,
-      overR: 0,
-      overL: 0,
-      two: 0,
-      hx: 0.52,
-      hy: 1.0,
-      hz: -0.05,
+      hx: 0.62,
+      hy: 1.4,
+      hz: -0.02,
+      jaw: 10,
     };
+  }
+
+  // ---- its cannons
+
+  /** Where the middle of the picture lies: on the water, or far away. */
+  goal(out) {
+    const { eye } = this;
+    const way = out.copy(eye.to).sub(eye.p).normalize();
+    const far = way.y < -0.004 ? Math.min(FAR, -eye.p.y / way.y) : FAR;
+    return way.multiplyScalar(far).add(eye.p);
+  }
+
+  /** What stands in the way of a shot: how far, or null. The gate and the lanterns do. */
+  stopped(from, line, far) {
+    const { gate, lanterns } = this.site.places;
+    let near = null;
+    for (const [x, y, r, high] of [
+      ...gate.pillars.map(([a, b, c]) => [a, b, c, 11]),
+      ...lanterns.map(({ at: [a, b], r: c }) => [a, b, c * 0.8, 2.6]),
+    ]) {
+      const [ox, oz] = [from.x - x, from.z + y];
+      const a = line.x ** 2 + line.z ** 2;
+      const b = ox * line.x + oz * line.z;
+      const d = b * b - a * (ox * ox + oz * oz - r * r);
+      if (d < 0) continue;
+      const s = (-b - Math.sqrt(d)) / a;
+      if (s < 0 || s > (near ?? far) || from.y + line.y * s > high) continue;
+      near = s;
+    }
+    return near;
+  }
+
+  /** Which way it has to look for that. */
+  sights() {
+    const { titan, cam } = this;
+    if (!titan.guns.to && titan.guns.rise <= 0)
+      return { yaw: cam.yaw, pitch: 0 };
+    const to = this.goal((this.v9 ??= new V()));
+    const [x, z] = [to.x - titan.p.x, to.z - titan.p.z];
+    const high = titan.floor + titan.lift + EYES;
+    return {
+      yaw: Math.atan2(x, z),
+      pitch: Math.atan2(to.y - high, Math.hypot(x, z)),
+    };
+  }
+
+  /** Both at once: two lances that meet where the visitor looks. */
+  fire(k) {
+    const { titan, blast, k: tools } = this;
+    const sec = 0.5 + 0.6 * k;
+    const to = this.goal(new V());
+    this.burst = { t: 0, sec, k, to, owed: 0, hit: [] };
+    const way = new V();
+    for (const s of ["L", "R"])
+      blast.ray(
+        (v) => (titan.body.aim(s, v, way), v),
+        (v) => v.copy(to),
+        sec,
+        0.24 + 0.28 * k,
+      );
+    tools.sound.loading(null);
+    tools.sound.cannon(k, sec);
+    tools.sound.play("wave", {
+      loud: -17 + 3 * k,
+      rate: 0.8,
+      at: 0.05,
+      air: 1,
+    });
+    tools.shake(0.8 + 0.7 * k);
+  }
+
+  // what a shot does to the lake as long as it burns
+  burns(dt) {
+    const { burst, titan, site, mark } = this;
+    const g = titan.guns;
+    const from = (this.v0 ??= new V());
+    const way = (this.v10 ??= new V());
+    const aims = g.to > 0 && g.wait <= 0 && g.rise > 0.5;
+    mark.show(
+      aims ? this.goal((this.v11 ??= new V())) : null,
+      Math.min(1, g.load),
+    );
+    mark.update(dt, this.clock);
+    this.k.sound.loading(g.load > 0.02 && !burst ? g.load : null);
+    if (!burst) {
+      titan.body.aim("L", from, way);
+      site.glim(from, g.load > 0.02 ? -1.6 * g.load : 0);
+      return;
+    }
+    burst.t += dt;
+    const { k, to, hit } = burst;
+    // it goes along with where he looks, but heavily
+    const goal = this.goal((this.v11 ??= new V()));
+    to.lerp(goal, 1 - Math.exp(-dt * 3.2));
+    titan.body.aim("L", from, way);
+    const line = to.clone().sub(from);
+    let far = line.length();
+    line.divideScalar(far);
+    const on = burst.t < burst.sec;
+    const solid = this.stopped(from, line, far);
+    if (solid !== null) {
+      far = solid;
+      to.copy(from).addScaledVector(line, solid);
+      burst.beat = (burst.beat ?? 0) - dt;
+      if (on && burst.beat < 0) {
+        burst.beat = 0.08;
+        this.blast.hit(to, line.clone().negate().setY(0.2), 2.4, false, true);
+      }
+    }
+    const wet = to.y < 0.4;
+    // light: near what it hits, or before its barrels
+    const near = wet ? Math.max(0, far - 2.5) : Math.min(far, 9);
+    const at = (this.v12 ??= new V()).copy(from).addScaledVector(line, near);
+    site.glim(at, on ? -(5 + 9 * k) : 0);
+    if (on && wet) {
+      const { water, spray } = site;
+      water.stir(
+        to.x,
+        to.z,
+        0.9 + 0.7 * k,
+        line.x * 9,
+        line.z * 9,
+        1.6,
+        -34 * k,
+      );
+      burst.owed += dt * (16 + 20 * k);
+      while (burst.owed > 1) {
+        burst.owed--;
+        const out = [line.x * 4, line.z * 4];
+        spray.splash(
+          to.x,
+          to.z,
+          0.7 + 0.5 * k,
+          1.4 + 3.4 * k * Math.random(),
+          9,
+          out,
+        );
+        spray.mist(
+          to.x + (Math.random() - 0.5) * 2,
+          0.5,
+          to.z + (Math.random() - 0.5) * 2,
+          line.x * 2 + (Math.random() - 0.5) * 2,
+          2.4 + 2 * Math.random(),
+          line.z * 2 + (Math.random() - 0.5) * 2,
+          2.2,
+          1.1,
+        );
+      }
+    }
+    // a lantern it goes through burns
+    if (on)
+      for (const l of site.lanterns) {
+        if (l.lit || hit.includes(l.i)) continue;
+        const along = l.at.clone().sub(from).dot(line);
+        if (along < 0 || along > far + 1.5) continue;
+        const off = from.clone().addScaledVector(line, along).distanceTo(l.at);
+        if (off > 1.5) continue;
+        hit.push(l.i);
+        this.kindle(l.i);
+      }
+    if (on || burst.t < burst.sec + 1.2) return;
+    this.burst = null;
+    if (hit.length && this.free && this.k.lit.length >= site.lanterns.length) {
+      this.free = false;
+      this.script = this.rite();
+    }
   }
 
   // ---- once a frame
@@ -457,19 +693,21 @@ export default class Wade {
     this.surge.update(dt);
     this.dragon?.update(dt, (what) => this.answers(what));
     this.hum();
-    // what its blade leaves in the air, while that is quick
+    // what its blades leave in the air, and its tail
     const a = (this.v4 ??= new V());
     const b = (this.v5 ??= new V());
-    titan.body.edge(a, b);
-    const quick = this.tip && dt > 0 ? b.distanceTo(this.tip) / dt : 0;
-    (this.tip ??= new V()).copy(b);
-    const { blow } = titan;
-    this.slash.update(
-      dt,
-      !!blow && blow.t > blow.up && blow.t < blow.down + 0.2 && quick > 9,
-      a,
-      b,
-    );
+    const { cuts, body } = titan;
+    for (const [name, where] of [
+      ["tool", "edge"],
+      ["katana", "quick"],
+      ["tail", "sting"],
+    ]) {
+      if (cuts[name]) body[where](a, b);
+      this.trails[name].update(dt, cuts[name], a, b);
+    }
+    this.burns(dt);
+    this.blast.update(dt, this.clock);
+    this.glint.update(dt);
     this.k.him.lamp.wide.mid.set(titan.p.x, 2.2, titan.p.z);
     // which lantern it could light
     let near = null;
@@ -525,8 +763,8 @@ export default class Wade {
       const s = this.t;
       const k = ease((s - 1.5) / 4.5);
       at.set(p.x + 10.5 - 0.5 * k, 0.75 + 0.35 * k, p.z + 5.6 - 1.4 * k);
-      to.set(p.x, mix(0.7, 3.1, ease((s - 1) / 3.4)), p.z);
-      fov = mix(38, 42, k);
+      to.set(p.x, mix(0.7, 3.7, ease((s - 1) / 3.4)), p.z);
+      fov = mix(40, 47, k);
     } else if (
       this.view === "gate" ||
       this.view === "above" ||
@@ -569,15 +807,25 @@ export default class Wade {
       to.y = 2.9;
       fov = 42;
     } else {
+      const { guns } = titan;
       const fast = Math.hypot(titan.v.x, titan.v.z);
       // when nobody looks about it goes behind the machine by itself
-      if (cam.idle > 1.4 && fast > 1) {
+      if (cam.idle > 1.4 && fast > 1 && !titan.spin && !guns.to) {
         const off = turnTo(cam.yaw, titan.yaw);
         if (Math.abs(off) < 2.5) cam.yaw += off * (1 - Math.exp(-dt * 0.8));
       }
       const wild = titan.w.skate;
-      const far = cam.far + 2.4 * wild + 1.5 * titan.w.soar;
-      const c = Math.cos(cam.pitch);
+      const aims = (cam.aims = mix(
+        cam.aims ?? 0,
+        guns.to > 0 ? 1 : 0,
+        1 - Math.exp(-dt * 4),
+      ));
+      const far =
+        (cam.far + 2.4 * wild + 1.5 * titan.w.soar + 2 * titan.w.dart) *
+        (1 - 0.26 * aims);
+      // from a little higher one sees where the shots go
+      const pitch = cam.pitch + 0.1 * aims;
+      const c = Math.cos(pitch);
       const high = (cam.high = mix(
         cam.high ?? 0,
         titan.lift,
@@ -585,27 +833,38 @@ export default class Wade {
       ));
       to.set(
         p.x + titan.v.x * 0.12,
-        titan.floor + 4.85 + high * 0.86,
+        titan.floor + mix(5.4, 7.2, aims) + high * 0.9,
         p.z + titan.v.z * 0.12,
       );
       // a little to its side, so that the way ahead is free
       const [sx, sz] = [-Math.cos(cam.yaw), Math.sin(cam.yaw)];
-      to.x += sx * 1.1;
-      to.z += sz * 1.1;
+      const beside = mix(1.1, 3.4, aims);
+      to.x += sx * beside;
+      to.z += sz * beside;
       at.set(
         to.x - Math.sin(cam.yaw) * c * far,
-        to.y + Math.sin(cam.pitch) * far,
+        to.y + Math.sin(pitch) * far,
         to.z - Math.cos(cam.yaw) * c * far,
       );
       at.y = Math.max(at.y, 0.65);
-      fov = mix(44, 57, wild * clamp(fast / 12, 0, 1));
+      fov = mix(44, 57, Math.max(wild, titan.w.dart) * clamp(fast / 12, 0, 1));
       fov = mix(eye.fov, fov, 1 - Math.exp(-dt * 3));
     }
     const e = this.ease;
     if (e) {
       e.t += dt;
       const k = ease(e.t / e.sec);
-      eye.p.lerpVectors(e.p, at, k);
+      // round the machine, not through it
+      const [ax, az] = [e.p.x - p.x, e.p.z - p.z];
+      const [bx, bz] = [at.x - p.x, at.z - p.z];
+      const from = Math.atan2(ax, az);
+      const way = from + turnTo(from, Math.atan2(bx, bz)) * k;
+      const r = mix(Math.hypot(ax, az), Math.hypot(bx, bz), k);
+      eye.p.set(
+        p.x + Math.sin(way) * r,
+        mix(e.p.y, at.y, k) + 1.6 * Math.sin(Math.PI * k),
+        p.z + Math.cos(way) * r,
+      );
       eye.to.lerpVectors(e.to, to, k);
       eye.fov = mix(e.fov, fov, k);
       if (e.t >= e.sec) this.ease = null;
@@ -623,13 +882,13 @@ export default class Wade {
     const { hall } = this.k;
     const s = ease(t / 5);
     if (this.view === "face") {
-      eye.p.copy(hall.dock(-1.75 + 0.3 * s, -2.5 - 0.1 * s, 4.75 + 0.15 * s));
-      eye.to.copy(hall.dock(0, 0, 5.75));
-      eye.fov = 40;
+      eye.p.copy(hall.dock(-1.9 + 0.35 * s, -3.5 - 0.15 * s, 6.1 + 0.2 * s));
+      eye.to.copy(hall.dock(0.1, 0, 7.15));
+      eye.fov = 42;
     } else {
       eye.p.copy(hall.dock(1.75, -5.1 + 0.3 * s, 0.52 + 0.1 * s));
-      eye.to.copy(hall.dock(-0.1, 0, 3.7 + 0.5 * s));
-      eye.fov = 54;
+      eye.to.copy(hall.dock(-0.1, 0, 4.1 + 0.6 * s));
+      eye.fov = 60;
     }
     return eye;
   }
@@ -638,9 +897,9 @@ export default class Wade {
   get chest() {
     if (!this.free || !this.titan || this.k.here() !== this.site) return null;
     const { p, floor, lift } = this.titan;
-    return (this.v3 ??= new V()).set(p.x, floor + lift + 3.6, p.z);
+    return (this.v3 ??= new V()).set(p.x, floor + lift + 4, p.z);
   }
-  big = 4.2;
+  big = 4.6;
 
   /** Where the words beside a lantern go. */
   lay(el, camera, W, H) {
@@ -661,7 +920,7 @@ export default class Wade {
 
   // ---- what is heard
 
-  noise(what, { hard = 1, side = 0, kind = 0 }) {
+  noise(what, { hard = 1, side = 0, heavy = false, which, k = 1 }) {
     const { sound, shake } = this.k;
     const { titan } = this;
     const play = (name, loud, o = {}) =>
@@ -681,22 +940,54 @@ export default class Wade {
       play("groan", -23);
       shake(1);
       // a blow on the way down lands with it
-      if (titan.blow?.kind === 2) this.send(0);
-    } else if (what === "wind") play("servo", -21, { rate: 0.72 });
+      if (titan.act?.blow && titan.act.side === 0) this.send(0);
+    } else if (what === "wind")
+      play("servo", heavy ? -21 : -27, { rate: heavy ? 0.72 : 1.25 });
+    else if (what === "reach") play("servo", -21, { rate: 0.86 });
+    else if (what === "apart") play("clank", -23, { rate: 0.8 });
+    else if (what === "draw") {
+      play("draw", -15, { rate: 0.7, air: 1 });
+      play("shing", -17, { rate: 0.82, at: 0.05, air: 1 });
+      // light runs along what is coming out of the sheath
+      const [a, b] = [new V(), new V()];
+      this.glint.flash((v) => (titan.body.quick(a, b), v.copy(a)), {
+        tone: [1, 0.3, 0.3],
+        size: 2.4,
+        sec: 0.34,
+      });
+    } else if (what === "slide") play("sheathe", -17, { rate: 0.72, air: 0.9 });
+    else if (what === "shut") {
+      play("clank", -16, { rate: 0.62, air: 1 });
+      play("servo", -25, { rate: 0.6, at: 0.08 });
+      shake(0.3);
+    } else if (what === "wound") play("servo", -19, { rate: 0.66 });
+    else if (what === "lash") {
+      play("heavy", -14, { rate: 0.6 });
+      play("surge", -15, { rate: 0.9, at: 0.12, air: 1 });
+      shake(0.6);
+    } else if (what === "rise") {
+      play("morph", -16, { rate: 0.66 });
+      play("servo", -21, { rate: 0.7, at: 0.12 });
+      this.learn("fire");
+    } else if (what === "shot") this.fire(k);
     else if (what === "blow") {
-      play("heavy", kind === 2 ? -11 : -13, { rate: 0.66 });
+      if (which === "katana") {
+        play("slash", -15, { rate: 0.8 });
+        play("swing", -20, { rate: 0.66 });
+      } else play("heavy", side ? -13 : -11, { rate: heavy ? 0.66 : 0.8 });
       if (titan.air) return;
-      this.send(side);
-      shake(kind === 2 ? 0.9 : 0.35);
+      if (which === "katana" && !titan.act?.which) return;
+      this.send(side, which === "katana" ? 0.55 : 1);
+      shake(which === "katana" ? 0.18 : side ? 0.35 : 0.9);
     }
   }
 
   /** The water goes where its blade went. */
-  send(side) {
+  send(side, hard = 1) {
     const { p, yaw } = this.titan;
-    this.surge.send(p.x, p.z, yaw, side);
+    this.surge.send(p.x, p.z, yaw, side, hard);
     this.k.sound.play(side ? "surge" : "wave", {
-      loud: side ? -18 : -15,
+      loud: (side ? -18 : -15) - 9 * (1 - hard),
       at: 0.06,
       air: 0.8,
     });

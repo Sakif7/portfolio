@@ -2407,7 +2407,9 @@ const SLANT = 0.32;
 const GIVE = 0.24;
 /** How far it turns its hand round the handle for the sake of the edge. */
 const KEEN = 0.45;
-const [UPPER, LOWER] = [14.5, 17.2];
+export const BONES = [14.5, 17.2];
+/** Where what it holds goes through its fist, on its left. */
+export const GRIP = HELD.map((v, i) => v * SIZE[i]);
 /**
  * Where its three pieces are. Either by angles, or `to`: what the fist closes
  * round, seen from the shoulder, `along`: which way that runs, and `by`: where
@@ -2429,15 +2431,18 @@ export function reach({
   over = 0,
   loose = 0,
   turned,
+  // how long its two bones are, and where in its fist a handle lies
+  bones: [above, below] = BONES,
+  held = GRIP,
 }) {
   if (!to) {
     const upper = put(0, 0, 0, -front, 0, out).multiply(put(0, 0, 0, 0, twist));
-    const lower = upper.clone().multiply(put(0, -UPPER, 0, -elbow));
-    return [upper, lower, lower.clone().multiply(put(0, -LOWER, 0))];
+    const lower = upper.clone().multiply(put(0, -above, 0, -elbow));
+    return [upper, lower, lower.clone().multiply(put(0, -below, 0))];
   }
   const goal = new V(...to);
   const z = new V(...along).normalize();
-  const held = new V(...HELD).multiply(new V(...SIZE));
+  const inFist = new V(...held);
   const wish = new V(...by).normalize();
   const keen = edge && new V(...edge);
   const slant = SLANT + (1.5 - SLANT) * loose;
@@ -2473,16 +2478,16 @@ export function reach({
         .addScaledVector(e, -Math.sin(s));
       fist = new M4().makeBasis(new V().crossVectors(y, n), y, n);
       if (over) fist.multiply(new M4().makeRotationY(Math.PI * over));
-      wrist = goal.clone().sub(held.clone().applyMatrix4(fist));
-      const l = Math.min(wrist.length(), UPPER + LOWER - 0.1);
-      const a = (l * l + UPPER ** 2 - LOWER ** 2) / (2 * l);
+      wrist = goal.clone().sub(inFist.clone().applyMatrix4(fist));
+      const l = Math.min(wrist.length(), above + below - 0.1);
+      const a = (l * l + above ** 2 - below ** 2) / (2 * l);
       const dir = wrist.clone().normalize();
       wrist = dir.clone().multiplyScalar(l);
       const side = wish.clone().applyAxisAngle(dir, angle);
       side.addScaledVector(dir, -side.dot(dir)).normalize();
       mid = dir
         .multiplyScalar(a)
-        .addScaledVector(side, Math.sqrt(Math.max(0, UPPER ** 2 - a * a)));
+        .addScaledVector(side, Math.sqrt(Math.max(0, above ** 2 - a * a)));
       way = wrist.clone().sub(mid).normalize();
       bend = way.angleTo(y.clone().negate());
     }
@@ -3187,22 +3192,6 @@ const KEYS = {
 /** How many different ones there are, names not counted. */
 export const MANY = Object.values(KEYS).reduce((n, l) => n * l.length, 1);
 
-/** Both hands on a sword that stands before it. */
-export const GUARD = {
-  leg: { out: 8, front: 2, knee: 5, yaw: 18 },
-  left: {
-    out: 20,
-    to: [-13.9, -19.5, 15.5],
-    along: [0, 1, 0],
-    by: [1, -0.25, -0.35],
-  },
-  right: {
-    out: 20,
-    to: [-13.9, -24.2, 15.5],
-    along: [0, 1, 0],
-    by: [1, -0.25, -0.35],
-  },
-};
 /** How it stands when it's done. */
 const READY = {
   leg: { out: 7, front: 4, knee: 9, yaw: 14 },
@@ -3313,34 +3302,8 @@ export function assemble(pick, { code = "00", stance = READY } = {}) {
   };
 }
 
-/** The big one down in the hall. It isn't from a number, and its left arm is bare steel. */
-export const GIANT = {
-  name: "Omabossha",
-  meaning: "The night without a moon",
-  code: "00",
-  bare: true,
-  pick: {
-    coat: 0,
-    head: "horns",
-    body: "keel",
-    hips: "tassets",
-    leg: "talon",
-    shoulder: "fangs",
-    arm: "blade",
-    extra: "none",
-    back: "wings",
-    tool: "greatsword",
-  },
-};
-const BARE = {
-  a: [0.2, 0.205, 0.22, 0.85],
-  b: [0.09, 0.092, 0.1, 0.8],
-  t: [0.34, 0.35, 0.37, 0.9],
-};
-
 // what a number stands for
 export function chosen(seed) {
-  if (seed === "giant") return GIANT;
   const r = dice(seed);
   const pick = {};
   for (const [k, list] of Object.entries(KEYS)) {
@@ -3379,7 +3342,7 @@ const BLADES = ["greatsword", "longblade", "glaive"];
  * guns stay at home: it comes with a blade.
  */
 export function limbs(seed) {
-  const { pick: all, code, bare, ...called } = chosen(seed);
+  const { pick: all, code, ...called } = chosen(seed);
   const tool = BLADES.includes(all.tool) ? all.tool : BLADES[seed % 3];
   const pick = { ...all, tool };
   const c = COATS[pick.coat];
@@ -3430,7 +3393,6 @@ export function limbs(seed) {
     const pose = o > 0 ? READY.left : READY.right;
     const [upper, lower, fist] = reach(pose);
     const kinds = { ...pick, extra: o > 0 ? pick.extra : "none" };
-    const coat = bare && o > 0 ? { ...c, ...BARE } : c;
     const at = { shoulder: lifted(pose.out), upper, lower, fist };
     for (const id in at)
       add(
@@ -3438,7 +3400,7 @@ export function limbs(seed) {
         from(chest, JOINTS.arm, at[id]),
         own((f) => {
           if (id === "shoulder") ARM.socket(f);
-          ARM[id](f, coat, kinds, code);
+          ARM[id](f, c, kinds, code);
         }),
       );
     if (kinds.extra !== "none")
@@ -3463,9 +3425,8 @@ export function limbs(seed) {
     ["R", -1],
   ]) {
     const f = new Armour();
-    const coat = bare && o > 0 ? { ...c, ...BARE } : c;
     f.in(o > 0 ? put() : flip, () =>
-      f.in(wide(...SIZE), () => hand(f, coat, true)),
+      f.in(wide(...SIZE), () => hand(f, c, true)),
     );
     const palm = { id: "palm" + side, m: put(), list: f.list };
     soot([palm]);

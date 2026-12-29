@@ -8,16 +8,24 @@
 import * as THREE from "three";
 import { ease } from "./keys.mjs";
 import { shape } from "./kits.mjs";
-import { HELD, JOINTS, SIZE, reach } from "./mech.mjs";
+import { BONES, GRIP, JOINTS, reach } from "./mech.mjs";
 
 const { Matrix4: M4, Vector3: V } = THREE;
 const U = 40;
 const RAD = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const THIGH = 21;
-const SHIN = 22;
-const SOLE = 6.5;
-const TOE = 5;
+/** How a machine from the kit table is made. Those that were drawn bring their own measures. */
+const USUAL = {
+  ...JOINTS,
+  waist: [0, JOINTS.waist, 0],
+  thigh: 21,
+  shin: 22,
+  sole: 6.5,
+  toe: 5,
+  upper: BONES[0],
+  lower: BONES[1],
+  held: GRIP,
+};
 const FLIP = new M4().makeScale(-1, 1, 1);
 /** Where its second hand holds on. */
 const HANDLE = { greatsword: -6.4, longblade: -5.4, glaive: -15 };
@@ -86,6 +94,7 @@ export class Puppet {
    */
   constructor(kit, material, { size = 1, tell = () => {} } = {}) {
     this.kit = kit;
+    this.m = { ...USUAL, ...kit.measures };
     this.tell = tell;
     this.size = size;
     this.group = new THREE.Group();
@@ -103,7 +112,7 @@ export class Puppet {
     const tool = kit.parts.find((p) => p.id === "tool");
     /** From its fist to the tip of its blade, in metres. */
     this.length = (tool.box[4] / U) * size;
-    this.handle = HANDLE[kit.pick.tool];
+    this.handle = this.m.handle ?? HANDLE[kit.pick.tool];
     /** With a shield or claws its left hand has something else to do. */
     this.single = kit.pick.extra !== "none";
     this.yaw = 0;
@@ -239,7 +248,7 @@ export class Puppet {
     );
     const chest = root
       .clone()
-      .multiply(at(0, JOINTS.waist, 0))
+      .multiply(at(...this.m.waist))
       .multiply(turn(p.bend, p.chest, p.tip));
     // what hangs on it comes after
     const { lag, group } = this;
@@ -260,18 +269,19 @@ export class Puppet {
       "back",
       chest
         .clone()
-        .multiply(at(...JOINTS.back))
+        .multiply(at(...this.m.back))
         .multiply(turn(-lag.swing * 0.3)),
     );
     this.set(
       "head",
       chest
         .clone()
-        .multiply(at(...JOINTS.head))
+        .multiply(at(...this.m.head))
         .multiply(turn(p.nod, p.face)),
     );
     this.legs(root, p);
     this.arms(chest, p, dt);
+    this.more?.(p, dt, { root, chest });
   }
 
   set(id, m) {
@@ -283,11 +293,12 @@ export class Puppet {
 
   legs(root, p) {
     const inside = this.group.matrixWorld.clone().invert();
+    const { thigh: above, shin: below, sole, toe } = this.m;
     for (const [s, o] of [
       ["L", 1],
       ["R", -1],
     ]) {
-      const [x, y, z] = JOINTS.leg;
+      const [x, y, z] = this.m.leg;
       const hip = new V(o * x, y, z).applyMatrix4(root);
       const f = this.feet[s];
       const foot = f.now.clone().applyMatrix4(inside);
@@ -301,13 +312,13 @@ export class Puppet {
         const a = heel * RAD;
         ankle
           .copy(foot)
-          .addScaledVector(ahead, TOE - TOE * Math.cos(a) + SOLE * Math.sin(a));
-        ankle.y += SOLE * Math.cos(a) + TOE * Math.sin(a);
-        if (ankle.distanceTo(hip) < THIGH + SHIN - 0.3) break;
+          .addScaledVector(ahead, toe - toe * Math.cos(a) + sole * Math.sin(a));
+        ankle.y += sole * Math.cos(a) + toe * Math.sin(a);
+        if (ankle.distanceTo(hip) < above + below - 0.3) break;
         heel += 9;
       }
       // and when that isn't enough either, its foot is pulled along
-      const long = THIGH + SHIN - 0.3;
+      const long = above + below - 0.3;
       if (ankle.distanceTo(hip) > long) {
         const drag = new V(hip.x - ankle.x, 0, hip.z - ankle.z);
         const flat = drag.length();
@@ -320,7 +331,8 @@ export class Puppet {
             .applyAxisAngle(new V(0, 1, 0), this.yaw),
         );
       }
-      const [thigh, shin] = bones(hip, ankle, THIGH, SHIN, ahead);
+      f.heel = heel;
+      const [thigh, shin] = bones(hip, ankle, above, below, ahead);
       this.set("thigh" + s, thigh);
       this.set("shin" + s, shin);
       this.set(
@@ -330,84 +342,97 @@ export class Puppet {
     }
   }
 
-  arms(chest, p, dt) {
+  /**
+   * One arm, so that its fist closes round something.
+   * @param o      1: its left one, -1: its right one
+   * @param to     what it closes round, and along: which way that runs
+   * @param o.edge where its knuckles should point; over, loose: see reach()
+   * @returns where its fist is
+   */
+  arm(chest, dt, o, to, along, by, { over, edge, loose } = {}) {
+    const side = o > 0 ? "L" : "R";
     const inside = chest.clone().invert();
     const way = new M4().extractRotation(inside);
-    const [x, y, z] = JOINTS.arm;
-    const one = (o, to, along, by, { over, edge, loose } = {}) => {
-      const side = o > 0 ? "L" : "R";
-      const goal = to.clone().applyMatrix4(inside);
-      const dir = along.clone().applyMatrix4(way).normalize();
-      const turned = this.elbows[side];
-      turned.k = dt > 0 ? 1 - Math.exp(-dt * 26) : 1;
-      const m = reach({
-        to: [o * goal.x - x, goal.y - y, goal.z - z],
-        along: [o * dir.x, dir.y, dir.z],
-        by,
-        over,
-        loose,
-        edge: edge && [o * edge.x, edge.y, edge.z],
-        turned,
-      });
-      const from = chest.clone().multiply(at(o * x, y, z));
-      const [upper, lower, fist] = m.map((k) =>
-        from
-          .clone()
-          .multiply(o > 0 ? k : FLIP.clone().multiply(k).multiply(FLIP)),
-      );
-      // the plates over the shoulder go along with the arm, but less
-      const lift = Math.acos(clamp(m[0].elements[5], -1, 1)) / RAD;
-      const front = Math.atan2(-m[0].elements[6], m[0].elements[5]) / RAD;
-      this.set(
-        "shoulder" + side,
-        from
-          .clone()
-          .multiply(
-            turn(
-              -clamp(front, -40, 150) * 0.42,
-              0,
-              o * clamp(lift * 0.22, 0, 30),
-            ),
-          ),
-      );
-      this.set("upper" + side, upper);
-      this.set("lower" + side, lower);
-      this.set("fist" + side, fist);
-      this.set("palm" + side, fist);
-      // it lets go to turn round
-      const open = over > 0.04 && over < 0.96;
-      if (this.whole && open !== turned.open) {
-        turned.open = open;
-        this.parts["palm" + side].visible = open;
-        this.parts["fist" + side].visible = !open;
-      }
-      if (o > 0) this.set("extra", lower);
-      return fist;
-    };
-    const grip = new V(p.px * U, p.py * U, p.pz * U);
-    const along = new V(p.ax, p.ay, p.az).normalize();
-    // in a blow the edge goes first: along a plane, that is its axis
-    const first =
-      p.keen > 0.01
-        ? new V(p.nx, p.ny, p.nz)
-            .cross(along)
-            .normalize()
-            .applyMatrix4(way)
-            .multiplyScalar(p.keen)
-        : undefined;
-    const fist = one(-1, grip, along, [1, -0.45, -0.3], {
-      over: p.overR,
-      edge: first,
+    const { arm, upper: above, lower: below, held } = this.m;
+    const [x, y, z] = arm;
+    const goal = to.clone().applyMatrix4(inside);
+    const dir = along.clone().applyMatrix4(way).normalize();
+    const first = edge?.clone().applyMatrix4(way);
+    const turned = this.elbows[side];
+    turned.k = dt > 0 ? 1 - Math.exp(-dt * 26) : 1;
+    const m = reach({
+      to: [o * goal.x - x, goal.y - y, goal.z - z],
+      along: [o * dir.x, dir.y, dir.z],
+      by,
+      over,
+      loose,
+      edge: first && [o * first.x, first.y, first.z],
+      turned,
+      bones: [above, below],
+      held,
     });
-    // the blade runs the way it's told to, its edge where the knuckles point
-    const held = new V(-HELD[0] * SIZE[0], HELD[1] * SIZE[1], 0).applyMatrix4(
-      fist,
+    const from = chest.clone().multiply(at(o * x, y, z));
+    const [upper, lower, fist] = m.map((k) =>
+      from
+        .clone()
+        .multiply(o > 0 ? k : FLIP.clone().multiply(k).multiply(FLIP)),
     );
+    // the plates over the shoulder go along with the arm, but less
+    const lift = Math.acos(clamp(m[0].elements[5], -1, 1)) / RAD;
+    const front = Math.atan2(-m[0].elements[6], m[0].elements[5]) / RAD;
+    this.set(
+      "shoulder" + side,
+      from
+        .clone()
+        .multiply(
+          turn(
+            -clamp(front, -40, 150) * 0.42,
+            0,
+            o * clamp(lift * 0.22, 0, 30),
+          ),
+        ),
+    );
+    this.set("upper" + side, upper);
+    this.set("lower" + side, lower);
+    this.set("fist" + side, fist);
+    this.set("palm" + side, fist);
+    // it lets go to turn round
+    const open = over > 0.04 && over < 0.96;
+    if (this.whole && open !== turned.open) {
+      turned.open = open;
+      this.parts["palm" + side].visible = open;
+      this.parts["fist" + side].visible = !open;
+    }
+    if (o > 0) this.set("extra", lower);
+    return fist;
+  }
+
+  /** What a fist holds: it runs the way it's told to, its edge where the knuckles point. */
+  inHand(fist, along, o = -1) {
+    const [x, y, z] = this.m.held;
+    const at_ = new V(o * x, y, z).applyMatrix4(fist);
     const edge = new V().setFromMatrixColumn(fist, 1).negate();
     edge.addScaledVector(along, -along.dot(edge)).normalize();
-    const tool = new M4()
+    return new M4()
       .makeBasis(edge, along, new V().crossVectors(edge, along))
-      .setPosition(held);
+      .setPosition(at_);
+  }
+
+  /** In a blow the edge goes first: along a plane, that is its axis. */
+  leading(p, along) {
+    return p.keen > 0.01
+      ? new V(p.nx, p.ny, p.nz).cross(along).normalize().multiplyScalar(p.keen)
+      : undefined;
+  }
+
+  arms(chest, p, dt) {
+    const grip = new V(p.px * U, p.py * U, p.pz * U);
+    const along = new V(p.ax, p.ay, p.az).normalize();
+    const fist = this.arm(chest, dt, -1, grip, along, [1, -0.45, -0.3], {
+      over: p.overR,
+      edge: this.leading(p, along),
+    });
+    const tool = this.inHand(fist, along);
     this.set("tool", tool);
     // its other hand goes to where the handle really is
     const free = new V(p.hx * U, p.hy * U, p.hz * U);
@@ -422,7 +447,7 @@ export class Puppet {
       if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0);
       thumb.applyAxisAngle(axis.normalize(), angle * (1 - Math.exp(-dt * 9)));
     }
-    one(1, free.lerp(hold, two), thumb, [1, -0.5, -0.3], {
+    this.arm(chest, dt, 1, free.lerp(hold, two), thumb, [1, -0.5, -0.3], {
       over: p.overL * two,
       loose: 1 - two,
     });

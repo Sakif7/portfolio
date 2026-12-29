@@ -667,7 +667,7 @@ export class Blast {
     l.u.wild.value = 1.5;
     this.stars[0].flash((p) => from(p), {
       tone: [1, 0.16, 0.18],
-      size: 0.95,
+      size: r * 6,
       sec: 0.4,
     });
     return l;

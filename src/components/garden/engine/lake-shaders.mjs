@@ -1,6 +1,14 @@
 // What the graphics card is told about the lake: its sky, its water, the war
 // machine in it, and what splashes and burns there.
-import { EMBER, FAR_AIR, LENS, LIVE_LIGHT, NOISE, SHADE } from "./shaders.mjs";
+import {
+  EMBER,
+  FAR_AIR,
+  LAMP,
+  LENS,
+  LIVE_LIGHT,
+  NOISE,
+  SHADE,
+} from "./shaders.mjs";
 
 /**
  * The night and all that is far off. The picture was taken at `from`; a second,
@@ -31,17 +39,23 @@ float behind(sampler2D farMap, vec3 p) { return length(p) / (64. * exp2(textureL
 vec3 paint(sampler2D map, float M, vec2 u) { return pow(textureLod(map, u, 0.).rgb, vec3(2.6)) * M; }
 // along the ray: where it goes through the cloth it sees what is there. If that's only sky between the trees, or a thing that is much
 // further off than the cloth, it goes on, and comes back to it if there's nothing else
+// who flies would look over the hills: so what is far off rises with him, as if it were further and larger than it was painted
+float rises(float high, float s) { return (min(high, 8.) - high) * smoothstep(45., 170., s); }
+// and where it was water in the picture he sees its far shore instead
+vec3 along(vec3 o, vec3 d, float s, float high) { vec3 p = o + d * s; p.y += rises(high, s); if (high > 8.) p.y = max(p.y, mix(-1e3, .006, smoothstep(8., 9.5, high) * step(50., s)) * s); return p; }
 vec4 land(sampler2D map, sampler2D mask, sampler2D farMap, float M, vec3 from, vec3 d, out float far) {
   vec3 o = cameraPosition - from, c = vec3(0.); vec4 kept = vec4(0.), own = vec4(0.); float A = 0., further = 0.; far = 0.;
+  float high = o.y + from.y, wet = d.y < -.0002 ? -high / d.y : 1e6;
+  if (high > 8. && wet < 1e5) for (int i = 0; i < 6; i++) wet = mix(wet, -(high + rises(high, wet)) / d.y, .6);
   if (d.y < .75) {
-    float s = 5., was = 0., b0 = -1., high = o.y + from.y, wet = d.y < -.0002 ? -high / d.y : 1e6;
+    float s = 5., was = 0., b0 = -1.;
     // seen from under the water, for what it mirrors, it all begins where the ray comes out of it
     if (high < 0.) { s = max(1., -high / max(d.y, .0002)); was = s; s *= 1.04; wet = 1e6; }
     for (int i = 0; i < 34; i++) {
-      s = min(s, wet); float b = behind(farMap, o + d * s);
+      s = min(s, wet); float b = behind(farMap, along(o, d, s, high));
       if (b > 0. && b0 <= 0.) {
-        float a = was, e = s, ba = b0, be = b; for (int j = 0; j < 4; j++) { float m = (a + e) * .5, bm = behind(farMap, o + d * m); if (bm > 0.) { e = m; be = bm; } else { a = m; ba = bm; } }
-        e = mix(a, e, clamp(ba / min(ba - be, -1e-6), 0., 1.)); vec2 u = at(normalize(o + d * e)), m = textureLod(mask, u, 0.).rg; float mine = textureLod(mask, u, 0.).b; if (mine > .25 && own.a < .5) own = vec4(paint(map, M, u), 1.);
+        float a = was, e = s, ba = b0, be = b; for (int j = 0; j < 4; j++) { float m = (a + e) * .5, bm = behind(farMap, along(o, d, m, high)); if (bm > 0.) { e = m; be = bm; } else { a = m; ba = bm; } }
+        e = mix(a, e, clamp(ba / min(ba - be, -1e-6), 0., 1.)); vec2 u = at(normalize(along(o, d, e, high))), m = textureLod(mask, u, 0.).rg; float mine = textureLod(mask, u, 0.).b; if (mine > .25 && own.a < .5) own = vec4(paint(map, M, u), 1.);
         if (m.g < .155) { c += (1. - A) * m.r * paint(map, M, u); A += (1. - A) * m.r; if (far == 0. && m.r > .5) far = e; if (A > .97) break; }
         else if (further == 0.) { kept = vec4(paint(map, M, u) * m.r, m.r); further = e * exp2(3. * m.g); }
       }
@@ -49,9 +63,9 @@ vec4 land(sampler2D map, sampler2D mask, sampler2D farMap, float M, vec3 from, v
     }
     c += (1. - A) * kept.rgb; A += (1. - A) * kept.a; if (far == 0. && kept.a > .5) far = further;
   }
-  if (A < .97 && d.y < -.0005 && far == 0.) { far = -(o.y + from.y) / d.y; c += (1. - A) * paint(map, M, at(normalize(o + d * far))); A = 1.; }
+  if (A < .97 && d.y < -.0005 && far == 0.) { far = wet; c += (1. - A) * paint(map, M, at(normalize(along(o, d, far, high)))); A = 1.; }
   // where the page has its own ground the picture leaves it out: at its edges the ground is mixed in, not the sky
-  if (A > .02 && A < .97 && own.a > .5) { c += (1. - A) * own.rgb; A = 1.; }
+  if ((A > .02 || high > 9.) && A < .97 && own.a > .5) { if (far == 0.) far = 150.; c += (1. - A) * own.rgb; A = 1.; }
   return vec4(c, A);
 }
 void main() {
@@ -129,7 +143,7 @@ uniform sampler2D refl, sim; uniform vec2 res, px; uniform vec3 mid, deep, crest
 uniform sampler2D sunMap, shMap; uniform mat4 sunMat; uniform vec3 sunW; ${NOISE}
 float open_(vec3 w) { vec3 p = (sunMat * vec4(w, 1.)).xyz; if (p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1.) return 1.; return step(p.z, unpackRGBAToDepth(texture2D(sunMap, p.xy)) + .0015); }
 #ifdef FIRES
-uniform vec4 fires[FIRES];
+uniform vec4 fires[FIRES]; ${LAMP}
 #endif
 vec2 wave(vec2 p, vec2 d, float f, float s, float a) { return d * cos(dot(p, d) * f + time * s) * a; }
 void main() {
@@ -159,7 +173,7 @@ void main() {
   if (f > .01) { // foam: white where it is fresh, then torn, then gone
     vec2 k2 = p + g * .8; float t1 = vn(k2 * 1.3), t2 = vn(k2 * 3.7 + time * .10), t3 = vn(k2 * 9.5 - time * .16), t4 = vn(k2 * 22.), web = 1. - abs(t2 * 2. - 1.) * .75 - abs(t3 * 2. - 1.) * .35, t = web * .62 + t1 * .25 + t4 * .18, a = smoothstep(.95 - f * 1.05, 1.32 - f * .95, t + f * .35) * min(1., f * 3.); a *= .80; vec3 w = foamC * (.10 + .22 * t4 + .55 * lit * max(dot(N, sunW), 0.));
 #ifdef FIRES
-    for (int i = 0; i < FIRES; i++) { vec3 d = fires[i].xyz - vW; w += fires[i].w * vec3(1., .42, .12) * .12 / (1. + dot(d, d) * .5); }
+    for (int i = 0; i < FIRES; i++) { vec3 d = fires[i].xyz - vW; w += lamp(fires[i].w) * .12 / (1. + dot(d, d) * .5); }
 #endif
     col = mix(col, w, a);
   }
@@ -211,13 +225,13 @@ void main() { vC = pow(color.rgb, vec3(2.6)); vK = color.a; vP = position; vM = 
 export const titanF = /* glsl */ `
 uniform float clip, low, gain, power, envK, tide, damp_, time, hurt, blade; uniform sampler2D envm; uniform vec3 glowC; centroid varying vec3 vC, vN; varying vec3 vP, vM; flat varying float vK; ${SHADE} ${LIVE_LIGHT} ${NOISE} ${EMBER}
 #ifdef FIRES
-uniform vec4 fires[FIRES];
+uniform vec4 fires[FIRES]; ${LAMP}
 #endif
 // one noise laid on from three sides, in the piece's own measure, so that it goes with it
 float worn(float s) { vec3 a = abs(vM); a /= a.x + a.y + a.z; vec3 q = vP * s; return vn(q.yz) * a.x + vn(q.xz + 7.) * a.y + vn(q.xy + 13.) * a.z; }
 void main() {
   if (clip > .5 && vW.y < low) discard;
-  if (vK > .9) { gl_FragColor = vec4(mix(vC, glowC * dot(vC, vec3(.6)), .55) * (.04 + 3.6 * power), 1.); return; }
+  if (vK > .9) { gl_FragColor = vec4(mix(vC, glowC * dot(vC, vec3(.6)), .55) * (.04 + 2.4 * power), 1.); return; }
   vec3 n = normalize(vN), E = normalize(cameraPosition - vW); if (dot(n, E) < 0.) n = -n;
   float metal = vK * 2., a = worn(.55), b = worn(2.6), streak = worn(.18) * .5 + vn(vec2(dot(vP.xz, vec2(3.1, 2.3)), vP.y * .12)) * .5;
   vec3 c0 = vC; float lum = dot(c0, vec3(.3, .55, .15)), chip = smoothstep(.74, .80, a * .55 + b * .45) * (1. - step(.35, metal));
@@ -232,7 +246,7 @@ void main() {
   col += lit(vec3(0., 1., 0.)) * pow(1. - max(dot(n, E), 0.), 3.) * (.06 + .4 * c0); // its edges stand out from the dark
   col = inShade(col);
 #ifdef FIRES
-  for (int i = 0; i < FIRES; i++) { if (fires[i].w < .001) continue; vec3 d = fires[i].xyz - vW; float l = dot(d, d) + .1; col += fires[i].w * vec3(1., .42, .12) * (c0 * .9 + .08) * max(dot(n, d) / sqrt(l), 0.) / (.6 + l * .34); }
+  for (int i = 0; i < FIRES; i++) { if (abs(fires[i].w) < .001) continue; vec3 d = fires[i].xyz - vW; float l = dot(d, d) + .1; col += lamp(fires[i].w) * (fires[i].w < 0. ? .26 : 1.) * (c0 * .9 + .08) * max(dot(n, d) / sqrt(l), 0.) / (.6 + l * .34); }
 #endif
 #ifdef BLADE
   if (blade > .001) { float t = blade * smoothstep(4., 60., vP.y) * (.88 + .24 * b); col = mix(col, col * .3, smoothstep(.2, .7, t)) + hot(t); }
@@ -329,7 +343,7 @@ void main() { vUv = uv; vP = position; vK = floor(nrm.w * 127. + .5); vec4 w = m
 export const boatF = /* glsl */ `
 uniform sampler2D map, envm; uniform float clip, low, gain, envK, glow; centroid varying vec2 vUv; centroid varying vec3 vN; varying vec3 vP; flat varying float vK; ${SHADE} ${LIVE_LIGHT} ${NOISE} ${LENS}
 #ifdef FIRES
-uniform vec4 fires[FIRES];
+uniform vec4 fires[FIRES]; ${LAMP}
 #endif
 void main() {
   if (clip > .5) { if (vW.y < low) discard; } else lens(.4, 1.);
@@ -344,7 +358,7 @@ void main() {
   col += sunC * sunK * pow(max(dot(normalize(E + SUNW), n), 0.), mix(18., 60., wet)) * mix(.045, .20, wet) * step(0., dot(n, SUNW));
   col = inShade(col);
 #ifdef FIRES
-  for (int i = 0; i < FIRES; i++) { if (fires[i].w < .001) continue; vec3 d = fires[i].xyz - vW; float l = dot(d, d) + .04; col += fires[i].w * vec3(1., .46, .15) * (a * 2.4 + .008) * max(dot(n, d) / sqrt(l), 0.) / (.35 + l * .55); }
+  for (int i = 0; i < FIRES; i++) { if (abs(fires[i].w) < .001) continue; vec3 d = fires[i].xyz - vW; float l = dot(d, d) + .04; col += lamp(fires[i].w) * (a * 2.4 + .008) * max(dot(n, d) / sqrt(l), 0.) / (.35 + l * .55); }
 #endif
   gl_FragColor = vec4(col, 1.);
 }`;

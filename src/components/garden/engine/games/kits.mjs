@@ -1,7 +1,7 @@
 // The model kits as numbers the card can draw: put together in a worker, so
 // that nothing stands still meanwhile, and kept while they are wanted.
 import * as THREE from "three";
-import { lay } from "./lay.mjs";
+import { make } from "./lay.mjs";
 
 /** How large they are on the table: metres for one of a hundred. */
 export const SIZE = 0.0046;
@@ -41,7 +41,10 @@ export function whole({ parts }) {
 
 /** Where they are ordered. */
 export class Kits {
-  constructor() {
+  /** @param base  where the garden's files are */
+  constructor(base = "/garden/") {
+    /** The worker has an address of its own. */
+    this.base = new URL(base, document.baseURI).href;
     this.waits = new Map();
     this.kept = new Map();
     this.n = 0;
@@ -50,14 +53,16 @@ export class Kits {
         type: "module",
       });
       this.hand.onmessage = ({ data: { id, kit } }) => {
-        this.waits.get(id)?.done(kit);
+        const wait = this.waits.get(id);
         this.waits.delete(id);
+        if (kit) wait?.done(kit);
+        else wait?.fail(new Error(`no machine ${wait.seed}`));
       };
       // without the worker it goes slower, but it goes
       this.hand.onerror = () => {
         this.hand = null;
-        for (const { seed, moving, done } of this.waits.values())
-          done(lay(seed, moving));
+        for (const { seed, moving, done, fail } of this.waits.values())
+          make(seed, moving, this.base).then(done, fail);
         this.waits.clear();
       };
     } catch {
@@ -67,7 +72,11 @@ export class Kits {
 
   /** The machine of a number, sooner or later. */
   get(seed) {
-    if (!this.kept.has(seed)) this.kept.set(seed, this.ask(seed, false));
+    if (!this.kept.has(seed)) {
+      const kit = this.ask(seed, false);
+      kit.catch(() => this.kept.delete(seed));
+      this.kept.set(seed, kit);
+    }
     return this.kept.get(seed);
   }
 
@@ -77,11 +86,12 @@ export class Kits {
   }
 
   ask(seed, moving) {
-    return new Promise((done) => {
-      if (!this.hand) return done(lay(seed, moving));
+    const { base } = this;
+    if (!this.hand) return make(seed, moving, base);
+    return new Promise((done, fail) => {
       const id = this.n++;
-      this.waits.set(id, { seed, moving, done });
-      this.hand.postMessage({ id, seed, moving });
+      this.waits.set(id, { seed, moving, done, fail });
+      this.hand.postMessage({ id, seed, moving, base });
     });
   }
 

@@ -198,7 +198,7 @@ export interface TitanState {
   lit: number;
   /** The lantern it could light now, by its number. */
   near: number | null;
-  /** What has been done already: "go", "glide", "leap", "blow". */
+  /** What has been done already: "go", "glide", "leap", "blow", "draw", "fire", "lash". */
   tried: string[];
   /** The one that has just been lit. */
   lantern?: number;

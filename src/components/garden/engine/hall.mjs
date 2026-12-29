@@ -42,7 +42,7 @@ export async function loadHall({ base, signal, half, aniso, get = read }) {
 // The light behind the window: as far behind it, and as high, as in Blender.
 const LAMP = { back: 16, up: 9, near: 15, far: 46 };
 /** How far the big machine's lamps burn while nobody sits in it. */
-export const ASLEEP = 0.22;
+export const ASLEEP = 0.13;
 /** What it does to him: its colour, and how strong it is. */
 export const BEAM = { color: [0.52, 0.86, 1], strength: 5.2, gain: 1.25 };
 
@@ -100,6 +100,7 @@ export class Hall {
       open_: { value: 1 },
       ember: { value: 1 },
       wakes: { value: 1 },
+      facet: { value: 0 },
       /** A wall the lens looks through: which way, how far, from what height. */
       away: { value: new THREE.Vector4(1, 0, -1e5, 0) },
       board: { value: new V(-1e5, 0, 0) },
@@ -251,7 +252,11 @@ export class Hall {
     this.add(shape("works"), baked("works"));
     this.giant = this.add(
       shape("giant"),
-      baked("giant", { gate: { value: -1 }, wakes: this.rests }),
+      baked("giant", {
+        gate: { value: -1 },
+        wakes: this.rests,
+        facet: { value: 0.75 },
+      }),
     );
     this.floor = this.add(
       shape("floor"),
@@ -281,7 +286,12 @@ export class Hall {
     dome.scale(1, 0.72, 1);
     this.add(
       dome,
-      this.material(S.deepV, S.deepF, {}, { side: THREE.DoubleSide }),
+      this.material(
+        S.deepV,
+        S.deepF,
+        { hole: { value: r + 0.12 } },
+        { side: THREE.DoubleSide },
+      ),
       { to: water },
     );
     // the rim of the hole goes a little way into the water

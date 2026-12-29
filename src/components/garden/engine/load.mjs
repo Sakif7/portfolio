@@ -1,6 +1,9 @@
 // Fetches what the garden is made of and unpacks it.
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { read, unzip } from "./bytes.mjs";
+
+export { read, unzip };
 
 /** The pictures, and how each one is compressed: avif for what holds light. */
 export const PICTURES = {
@@ -30,44 +33,6 @@ export const NUMBERS = [
   "far",
   "near",
 ];
-
-/** One file as bytes, counting them as they come. The .bin files are gzipped. */
-export async function read(url, onBytes = () => {}, signal) {
-  const r = await fetch(url, { signal });
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  let bytes;
-  if (!r.body) bytes = new Uint8Array(await r.arrayBuffer());
-  else {
-    const reader = r.body.getReader();
-    const parts = [];
-    let n = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
-      n += value.length;
-      onBytes(value.length);
-    }
-    bytes = new Uint8Array(n);
-    let at = 0;
-    for (const part of parts) {
-      bytes.set(part, at);
-      at += part.length;
-    }
-  }
-  return unzip(bytes);
-}
-
-export async function unzip(bytes) {
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b)
-    return bytes.byteOffset || bytes.byteLength !== bytes.buffer.byteLength
-      ? bytes.slice().buffer
-      : bytes.buffer;
-  const stream = new Blob([bytes]).stream();
-  return new Response(
-    stream.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
-}
 
 /**
  * Everything at once. onProgress gets 0 to 1.
