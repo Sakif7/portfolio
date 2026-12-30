@@ -1,5 +1,6 @@
 import Image from "next/image";
 
+import gardenPicture from "@/assets/site/garden.webp";
 import type { Profile } from "@/lib/content";
 
 import { EnterGarden } from "./enter-garden";
@@ -17,7 +18,7 @@ export function GardenNight() {
       </p>
       <div data-slit className="door-slit">
         <Image
-          src="/images/site/garden.webp"
+          src={gardenPicture}
           alt="Sakif's game self from behind, on a stepping stone in a garden: a pond with a red bridge, a house with lit paper windows, a workshop, and cherry trees in the morning haze"
           fill
           quality={90}

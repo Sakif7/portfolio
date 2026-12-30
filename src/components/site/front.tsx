@@ -1,5 +1,13 @@
 import Image from "next/image";
 
+// Imported, not named by their place in /public: this way their address changes
+// with what's in them, and nobody is shown an old one from a cache.
+import dayPictureTall from "@/assets/site/front-photo-tall.webp";
+import dayPicture from "@/assets/site/front-photo.webp";
+import nightDaylight from "@/assets/site/lake-night-day.webp";
+import nightRed from "@/assets/site/lake-night-red.webp";
+import nightPictureTall from "@/assets/site/lake-night-tall.webp";
+import nightPicture from "@/assets/site/lake-night.webp";
 import type { Profile } from "@/lib/content";
 
 import { EnterGarden } from "./enter-garden";
@@ -17,7 +25,7 @@ export function FrontDay({ profile }: { profile: Profile }) {
     <>
       <div className="front-picture">
         <Image
-          src="/images/site/front-photo.webp"
+          src={dayPicture}
           alt={profile.portrait.alt}
           fill
           priority
@@ -26,7 +34,7 @@ export function FrontDay({ profile }: { profile: Profile }) {
           className="object-cover object-[50%_40%] tall:hidden"
         />
         <Image
-          src="/images/site/front-photo-tall.webp"
+          src={dayPictureTall}
           alt={profile.portrait.alt}
           fill
           priority
@@ -88,7 +96,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
       <div className="front-picture">
         <div className="front-beyond isolate">
           <Image
-            src="/images/site/lake-night.webp"
+            src={nightPicture}
             alt="The same bench by the same lake at night. On it, in the same pose, his low poly game character: spiked hair, glasses, a red and black coat and a metal arm. He looks at a small black and red robot standing on his metal hand, the moon behind him"
             fill
             priority
@@ -98,7 +106,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
           />
           <Image
             data-light="day"
-            src="/images/site/lake-night-day.webp"
+            src={nightDaylight}
             alt=""
             fill
             priority
@@ -109,7 +117,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
           />
           <Image
             data-light="red"
-            src="/images/site/lake-night-red.webp"
+            src={nightRed}
             alt=""
             fill
             priority
@@ -120,7 +128,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
           />
         </div>
         <Image
-          src="/images/site/lake-night-tall.webp"
+          src={nightPictureTall}
           alt=""
           fill
           priority

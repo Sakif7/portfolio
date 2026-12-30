@@ -42,13 +42,13 @@ Open http://localhost:3000.
 src/
   app/(frontend)/     The 2D site (its own root layout)
   app/(garden)/       /garden, the game (its own root layout)
+  assets/site/        The front's pictures, day and night; imported, so a changed one gets a new address
   components/site/    The 2D site: two sides and the cut between them
   components/garden/  The game: engine/ and hero/ in plain three.js, screens/ in React
   content/            Typed content; seeds the CMS later
   lib/                Shared helpers; garden.ts says which place holds what
   styles/             globals.css (tokens), site.css (the 2D site)
   env.ts              Validated environment variables
-public/images/site/   The front's pictures, day and night
 public/garden/        The garden's shapes and baked light; evening/, hall/, dojo/, lake/, street/ and people/ are fetched late
 backup/               His earlier models: old moves, and before he was refined
 ```
