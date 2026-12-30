@@ -45,7 +45,14 @@ import { Pot } from "./screens/games/pot";
 import { Ramen } from "./screens/games/ramen";
 import { Row } from "./screens/games/row";
 import { Shoot } from "./screens/games/shoot";
-import { ArmLines, FlyLines, Hints, Line, StoneLines } from "./screens/hud";
+import {
+  ArmLines,
+  DockLines,
+  FlyLines,
+  Hints,
+  Line,
+  StoneLines,
+} from "./screens/hud";
 import { PlanOfGarden } from "./screens/map";
 import { Menu } from "./screens/menu";
 import { choose, isWay, roam } from "./roam";
@@ -77,6 +84,16 @@ const THINGS: Record<string, string> = {
   goldfish: "Catch a goldfish",
   shoot: "Shoot for a prize",
   ramen: "Sit down for noodles",
+  power: "Power up",
+  holo: "Show the next one",
+  "suit-oni": "Take the Kuro-Oni suit",
+  "suit-knife": "Take the knife wings",
+  "suit-jet": "Take the jet",
+  "suit-halo": "Take the halo of blades",
+  "blade-sabre": "Take the long sabre",
+  "blade-frame": "Take the frame blade",
+  "blade-spine": "Take the spine blade",
+  "blade-cleaver": "Take the cleaver",
   works: "Light the fireworks",
   "way-dojo": "Up to the dojo",
   "way-lake": "Down to the lake",
@@ -161,18 +178,21 @@ export function Garden({
   const [travel, setTravel] = useState<string | null>(null);
   const [built, setBuilt] = useState(false);
   const [flies, setFlies] = useState(false);
+  const [dock, setDock] = useState<"power" | "ready" | "launch" | null>(null);
+  /** How often he has heard that he needs a suit to fly. */
+  const bare = useRef(0);
   const {
     stamps,
     fish,
     sound,
     ended,
     evening,
-    armour,
     wear,
     mask,
     fang,
     suit,
     wings,
+    sword,
     arm,
     wishes,
     blades,
@@ -343,13 +363,6 @@ export function Garden({
         return setFilm(detail);
       case "evening":
         return remember({ evening: detail });
-      case "armour": {
-        const { arm: tried } = recall();
-        return remember({
-          armour: detail,
-          arm: tried.includes("armour") ? tried : [...tried, "armour"],
-        });
-      }
       case "wear":
         return remember({ wear: detail });
       case "mask":
@@ -365,8 +378,21 @@ export function Garden({
         return remember({ suit: detail });
       case "wings":
         return remember({ wings: detail });
+      case "sword":
+        return remember({ sword: detail });
+      case "dock": {
+        const { arm: tried } = recall();
+        if (detail === "launch" && !tried.includes("launch"))
+          remember({ arm: [...tried, "launch"] });
+        return setDock(detail);
+      }
       case "fly": {
         if (detail === "arrive") return;
+        if (detail === "bare") {
+          if (bare.current++ < 2)
+            setLine("To fly, power up at the dock under the workshop");
+          return;
+        }
         setFlies(detail === "off");
         // after the first landing he knows how
         const { arm: tried } = recall();
@@ -472,12 +498,12 @@ export function Garden({
         stamps: recall().stamps,
         resume: takeSpot(),
         evening: recall().evening,
-        armour: recall().armour,
         wear: recall().wear,
         mask: recall().mask,
         fang: recall().fang,
         suit: recall().suit,
         wings: recall().wings,
+        sword: recall().sword,
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         kits: recall().kits,
         duels: recall().duels,
@@ -725,12 +751,14 @@ export function Garden({
           <StoneLines key={words.year} stone={words} />
         ) : line ? (
           <Line key={line}>{line}</Line>
+        ) : dock === "ready" && !arm.includes("launch") ? (
+          <DockLines />
         ) : flies && !arm.includes("fly") ? (
           <FlyLines />
         ) : hints ? (
           <Hints />
         ) : range && where === "garden" ? (
-          <ArmLines tried={arm} />
+          <ArmLines tried={arm} suit={suit} />
         ) : null
       ) : null}
 
@@ -793,9 +821,8 @@ export function Garden({
         <Menu
           sound={sound}
           found={stamps.length}
-          armour={armour}
           fang={fang}
-          suit={suit ? wings : "off"}
+          suit={suit}
           evening={ended ? evening : null}
           onResume={() => show("play")}
           onBook={() => {
@@ -804,18 +831,14 @@ export function Garden({
           }}
           onMap={() => show("map")}
           onPhoto={() => show("photo")}
-          onArmour={(next) => {
-            // back in the garden he changes: it's worth seeing
-            show("play");
-            game.current?.armour(next);
-          }}
           onFang={(next) => {
             show("play");
             game.current?.fang(next);
           }}
-          onSuit={(next) => {
+          onSuit={() => {
+            // back in the garden he takes it off: it's worth seeing
             show("play");
-            dress(next);
+            game.current?.suit(false);
           }}
           onSound={() => {
             remember({ sound: !sound });
@@ -834,12 +857,12 @@ export function Garden({
           pose={pose}
           faces={lists.faces}
           face={face}
-          armour={armour}
           arm={shape}
           wear={wear}
           mask={mask}
           fang={fang}
           suit={suit ? wings : "off"}
+          sword={sword}
           blur={blur}
           onPose={(next) => {
             setPose(next);
@@ -850,7 +873,6 @@ export function Garden({
             setFace(next);
             game.current?.face(next);
           }}
-          onArmour={(next) => game.current?.armour(next)}
           onArm={(next) => {
             setShape(next);
             if (next === "cannon") setPose(null);
@@ -860,6 +882,7 @@ export function Garden({
           onMask={(next) => game.current?.mask(next)}
           onFang={(next) => game.current?.fang(next)}
           onSuit={dress}
+          onSword={(next) => game.current?.sword(next)}
           onBlur={(next) => {
             setBlur(next);
             game.current?.lens(next);

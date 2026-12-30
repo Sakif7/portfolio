@@ -4,8 +4,8 @@
 import * as THREE from "three";
 import rig from "../hero/rig.json";
 import { FACES } from "../hero/face.mjs";
-import { LEFT, POSES } from "../hero/walker.mjs";
-import { ARMOURS, Armours } from "./armour.mjs";
+import { POSES } from "../hero/walker.mjs";
+import { Armours, OWN } from "./armour.mjs";
 import { Prayer } from "./bell.mjs";
 import { Controls } from "./controls.mjs";
 import { Cutting } from "./cutting.mjs";
@@ -13,8 +13,11 @@ import { CUES, PIER, SHOTS } from "./ending.mjs";
 import { Errand } from "./errand.mjs";
 import { Lanterns, loadEvening } from "./evening.mjs";
 import { FENCE, Follow, within } from "./follow.mjs";
-import { Gleam, HOT, Slash } from "./games/flair.mjs";
+import { Dock } from "./dock.mjs";
+import { DEEP, Gleam, HOT, RED, Slash } from "./games/flair.mjs";
+import { Great } from "./great.mjs";
 import { Ground } from "./ground.mjs";
+import { Hatch } from "./hatch.mjs";
 import { Light, SUN, SUN_COLOR, WEAR, loadHim } from "./him.mjs";
 import { Lift } from "./lift.mjs";
 import { loadGarden, read, texture } from "./load.mjs";
@@ -86,6 +89,8 @@ const WAYS = {
 const SOON = { street: 4.5 };
 /** Where he stands before the big machine: in the hall's own axes. */
 const FOOT = [0, 12.1];
+/** The lid of the dock's shaft, in the lawn before the workshop. */
+const HATCH = [10.5, -3.5, 0];
 /** The opening picture: from the lawn, over the pond, to the house. */
 const TITLE = { from: at(-0.9, -11.8, 1.5), to: at(0.6, 4.6, 3.2), fov: 44 };
 
@@ -124,7 +129,8 @@ function picture(url) {
  * @param o.words     (lines) => { say, code }: a program in words, for the
  *                    screens in the hall
  * @param o.wear      "off", "cloak" or "hood": what he wears over his coat
- * @param o.armour    which of his armours he has on: see ARMOURS
+ * @param o.suit      whether he has a suit on, o.wings: which one, see gear.mjs
+ * @param o.sword     which big sword goes with it: see great.mjs
  * @param o.mask      { kind, how }: the mask he has, and where he wears it
  * @param o.calm      for visitors who asked for less motion: the camera cuts
  *                    instead of flying, and nothing sways or shakes
@@ -323,14 +329,14 @@ export async function startGame(canvas, o) {
       return place?.salute ? (...how) => place.salute(...how) : null;
     },
   });
-  // his armour, and the arm that belongs to it
+  // his arms and legs, and what his metal arm can be: his own, or a suit's
   let again = null;
   const armours = new Armours({
     him,
     light,
     get: (name) =>
       (o.get ?? read)(
-        `${o.base ?? "/garden/"}armour/${name}.glb`,
+        `${o.base ?? "/garden/"}armour/set-${name}.glb`,
         undefined,
         o.signal,
       ),
@@ -355,32 +361,8 @@ export async function startGame(canvas, o) {
       again = null;
     },
     begin: (sec) => {
-      sound.armour();
-      const still =
-        !walker.busy &&
-        !walker.airborne &&
-        !walker.out &&
-        !walker.bladed &&
-        mover.speed < 0.3 &&
-        state.mode === "play";
-      const name = walker.has("armour_on") ? "armour_on" : null;
-      // he looks at his fist and throws his arm out; on the way somewhere it's
-      // only the arm
-      if (name && still) {
-        walker.arms = null;
-        walker.begin(name, 0.12);
-      } else if (name && !walker.busy && !walker.arms)
-        walker.arms = {
-          name,
-          t: 0.2,
-          k: 0,
-          told: {},
-          only: LEFT,
-          quick: true,
-        };
-      const wait = name && still ? 0.36 : 0.12;
-      weapon.changes(sec + wait);
-      return wait;
+      weapon.changes(sec + 0.05);
+      return 0;
     },
   });
   weapon.take(armours.now);
@@ -408,8 +390,8 @@ export async function startGame(canvas, o) {
       return ground.height(x, z) < top ? top : null;
     },
     shake,
-    on: (what, d) => {
-      soars(what, d);
+    on: (what, d, now, quiet) => {
+      soars(what, d, now, quiet);
       // out of the sky onto his sword
       if (what === "crash" && d.fell) skills.strikes(mover.p.clone(), 1.2);
     },
@@ -437,11 +419,55 @@ export async function startGame(canvas, o) {
     shake,
     tell: (name) => tell("skill", name),
   });
-  const dressed = o.armour ? armours.wear(o.armour, { now: true }) : null;
+  // the sword of the suits
+  const great = new Great({
+    him,
+    base: o.base ?? "/garden/",
+    signal: o.signal,
+    pause: o.manual ? null : () => new Promise((on) => setTimeout(on, 8)),
+    kind: o.sword,
+  });
+  // the lid over the shaft of the dock, and what he does down there
+  const hatch = new Hatch(world, light, ground, at(...HATCH));
+  const dock = new Dock({
+    him,
+    mover,
+    walker,
+    wings,
+    great,
+    weapon,
+    follow,
+    sound,
+    shake,
+    tell,
+    calm,
+    fang: (on) => fanged(on),
+    sword: (name) => swords(name),
+    cut: (sec) => cutTo(sec),
+    hall: () => under.hall,
+    where: () => state.where,
+    enter: (name) => enter(name),
+    hatch: () => hatch,
+  });
+  /** He is somewhere else all at once: nothing in the air, nothing at the dock. */
+  function still() {
+    wings.stop();
+    dock.stop();
+  }
   if (o.suit) {
     // the mask came with it, and goes with it
     state.shut = fang.on;
     wings.wear(true, true);
+  }
+  const pause = () => new Promise((on) => setTimeout(on, 150));
+  /** All of a suit is fetched when he comes near the dock, or has it on already. */
+  function suited() {
+    return Promise.all([
+      wings.ready(),
+      armours.ahead(o.manual ? async () => {} : pause, [OWN, wings.suit.kind]),
+      great.ready(),
+      fang.ready(),
+    ]);
   }
   const targets = new Targets({
     world,
@@ -534,14 +560,6 @@ export async function startGame(canvas, o) {
     if (next === "hood" && mask.how === "side") mask.turn("face");
     tell("wear", next);
   }
-  /** Another of his armours: the next one, or what is asked for. */
-  function armour(what) {
-    const next = ARMOURS.includes(what)
-      ? what
-      : ARMOURS[(ARMOURS.indexOf(armours.goal) + 1) % ARMOURS.length];
-    void armours.wear(next).then((on) => on && tell("armour", next));
-    return true;
-  }
   /** His mask on his face, at the side of his head, or put away. */
   function masked(how) {
     if (!mask.kind || (how && how === mask.how)) return false;
@@ -555,8 +573,11 @@ export async function startGame(canvas, o) {
   }
 
   /** What the suit and the sky want of everybody else. */
-  function soars(what, d) {
+  function soars(what, d, now, quiet) {
     if (what === "dress") {
+      // arms, legs and hands belong to it
+      void armours.wear(d ? wings.suit.kind : OWN, { now });
+      if (d) void great.ready().catch(() => {});
       if (d && him.worn !== "off") {
         state.cloak = him.worn;
         cloak("off");
@@ -566,7 +587,7 @@ export async function startGame(canvas, o) {
       }
       if (d && !fang.on) {
         state.shut = true;
-        fanged(true);
+        if (!quiet) fanged(true);
       } else if (!d && state.shut) {
         state.shut = false;
         fanged(false);
@@ -577,12 +598,12 @@ export async function startGame(canvas, o) {
     else if (what === "arrive") tell("fly", "arrive");
     // what he has on now, whichever way it came
     if (what === "off" || what === "suit") tell("suit", wings.suit.on);
-    if (what === "wings") tell("wings", d);
-  }
-
-  /** The next of his flight suits. If he has none on, he gets the one he had. */
-  function another() {
-    return wings.suit.on ? wings.swap() : wings.wear(true);
+    if (what === "wings") {
+      if (wings.suit.on) void armours.wear(d);
+      tell("wings", d);
+    }
+    // without a suit there is no flying: that he may hear now and then
+    if (what === "bare") tell("fly", "bare");
   }
 
   /** The mask in his collar comes out, or goes back in. */
@@ -697,12 +718,17 @@ export async function startGame(canvas, o) {
     let best = null;
     let score = Infinity;
     const idle =
-      !state.seq && !state.trip && !errand.on && !prayer.on && !walker.airborne;
+      !state.seq &&
+      !state.trip &&
+      !errand.on &&
+      !prayer.on &&
+      !dock.busy &&
+      !walker.airborne;
     // from the air, or from a roof, there is nothing he could use
     const up = wings.flies || !!ground.perch;
     if (state.mode === "play" && idle && !up)
       for (const s of spots) {
-        if ((s.where ?? "garden") !== state.where) continue;
+        if ((s.where ?? "garden") !== state.where || s.unless?.()) continue;
         const d = Math.hypot(s.at.x - p.x, s.at.z - p.z);
         if (d > s.reach + (state.near === s.id ? 0.35 : 0)) continue;
         const off = Math.abs(
@@ -819,6 +845,9 @@ export async function startGame(canvas, o) {
         return at(v.x, v.y, v.z);
       };
       aim(spot(-0.02, -0.4, 0.6), spot(-0.02, 0.0, 0.01), 37);
+    } else if (dock.busy && mode === "play") {
+      const { p, to, fov } = dock.look();
+      aim(p, to, camera.aspect < 1 ? fov * 1.35 : fov);
     } else if (state.beside) {
       const { p, to, fov } = prayer.view;
       aim(p, to, camera.aspect < 1 ? fov * 1.35 : fov);
@@ -984,12 +1013,20 @@ export async function startGame(canvas, o) {
     steers(roams, mode);
     sound.quiet(mode === "book" || mode === "map" || mode === "menu");
     if (was === "photo") {
+      // for a picture he may put on whatever he likes; then he has on again
+      // what he came in
+      const { suit, kind, sword } = state.came;
+      wings.swap(kind);
+      wings.wear(suit, true);
+      void swords(sword);
       weapon.hold(walker.bladed ? "blade" : "hand");
       walker.pose(null);
       face.held = null;
       cutTo(0.7);
     }
     if (mode === "photo") {
+      const { on: suit, kind } = wings.suit;
+      state.came = { suit, kind, sword: great.kind };
       if (walker.out && walker.speed < 0.1) walker.sword(false);
       Object.assign(photo, {
         yaw: front(2.7),
@@ -1011,6 +1048,18 @@ export async function startGame(canvas, o) {
     if (!id) return false;
     // for that he needs a hand
     if (walker.bladed) weapon.blade();
+    if (/^(suit|blade)-/.test(id)) {
+      dock.pick(id);
+      return true;
+    }
+    if (id === "holo") {
+      if (under.hall.lab.next()) sound.dock("holo");
+      return true;
+    }
+    if (id === "power") {
+      errand.start(...dock.place, () => dock.start());
+      return true;
+    }
     if (id === "bell") {
       errand.start(...prayer.stand, () => prayer.start());
       return true;
@@ -1071,7 +1120,7 @@ export async function startGame(canvas, o) {
     j.t += dt;
     if (!j.done && state.dim < 0.02) {
       j.done = true;
-      wings.stop();
+      still();
       enter("garden");
       walker.pose(null);
       const [x, y] = free(j.p.arrive[0], j.p.arrive[1]);
@@ -1228,7 +1277,7 @@ export async function startGame(canvas, o) {
     if (state.mode !== "play") return;
     veil(() => {
       state.game = games[id];
-      wings.stop();
+      still();
       if (!state.game.suits) suits(false);
       setMode("game");
       state.game.start();
@@ -1276,12 +1325,15 @@ export async function startGame(canvas, o) {
   const under = { hall: null, loading: null, kits: null, cabinet: null };
   /** Fetches the hall, once, and hands it to the card bit by bit. */
   function dig() {
+    sound.bring("dock");
     under.loading ??= (async () => {
-      const [{ Hall, loadHall }, { Kits }, { Cabinet }] = await Promise.all([
-        import("./hall.mjs"),
-        import("./games/kits.mjs"),
-        import("./games/cabinet.mjs"),
-      ]);
+      const [{ Hall, loadHall }, { Kits }, { Cabinet }, { Lab }] =
+        await Promise.all([
+          import("./hall.mjs"),
+          import("./games/kits.mjs"),
+          import("./games/cabinet.mjs"),
+          import("./lab.mjs"),
+        ]);
       const data = await loadHall({
         base: o.base ?? "/garden/",
         signal: off.signal,
@@ -1300,6 +1352,7 @@ export async function startGame(canvas, o) {
       });
       hall.screens.program(o.wishes ?? []);
       hall.machines.by = controls.by;
+      hall.vault.range.sound = sound;
       hall.floor.material.uniforms.refl.value = film.mirror.texture;
       lift.reach(hall);
       const up = lift.hall;
@@ -1313,11 +1366,20 @@ export async function startGame(canvas, o) {
       spots.push(...hall.spots());
       under.kits = new Kits(o.base);
       under.cabinet = new Cabinet(hall, under.kits, o.kits);
+      hall.lab = new Lab(hall, under.kits, {
+        font: o.font ?? "serif",
+        pause: o.manual ? null : () => new Promise((on) => setTimeout(on, 8)),
+        sparks: () => weapon.blast?.sparks,
+        tell: (what) => sound.dock(what, hall.lab.near),
+      });
+      spots.push(...hall.lab.spots());
       // its shaders are made ready while he still walks about upstairs
       hall.show(true);
       if (!o.manual) await R.compileAsync(hall.group, camera, world.scene);
       hall.show(state.where === "hall");
       under.hall = hall;
+      spots.push(...dock.spots());
+      void suited().catch(() => {});
     })();
     under.loading.catch(() => {
       if (!off.signal.aborted) under.loading = null; // then once more next time
@@ -1416,7 +1478,7 @@ export async function startGame(canvas, o) {
     state.trip = null;
     state.dimTo = 1;
     if (!trip.failed) {
-      wings.stop();
+      still();
       const back = here()?.back;
       enter(trip.to);
       const [x, y, deg] = here()?.arrive ?? back;
@@ -1626,7 +1688,7 @@ export async function startGame(canvas, o) {
     if (!f.on) {
       if (state.dim > 0.02) return; // first it goes dark
       f.on = true;
-      wings.stop();
+      still();
       suits(false);
       enter("garden");
       walker.pose(null);
@@ -1701,6 +1763,19 @@ export async function startGame(canvas, o) {
   }
 
   // ---- keys
+  /** Another one of the big swords. */
+  const swords = (kind) =>
+    great
+      .take(kind)
+      .then((on) => on && tell("sword", kind))
+      .catch(() => {});
+  /** Off with the suit, wherever he is. On again it goes only at the dock. */
+  function suits() {
+    if (wings.suit.on) wings.wear(false);
+    else if (dock.stands) errand.start(...dock.place, () => dock.start());
+    else tell("fly", "bare");
+    return true;
+  }
   function press(name) {
     const { mode } = state;
     if (mode === "title") {
@@ -1709,6 +1784,11 @@ export async function startGame(canvas, o) {
       return true;
     }
     if (state.seq) return true;
+    if (mode === "play" && dock.busy) {
+      // whoever has seen it often enough
+      if (name !== "back" && name !== "menu") dock.skip();
+      return true;
+    }
     if (mode === "film") {
       if (state.film?.words === CUES.words.length - 1) tell("key", name);
       else skip();
@@ -1724,7 +1804,6 @@ export async function startGame(canvas, o) {
         "cloak",
         "arm",
         "blade",
-        "armour",
         "skill1",
         "skill2",
         "skill3",
@@ -1733,9 +1812,9 @@ export async function startGame(canvas, o) {
       if (prayer.on && hands) return (prayer.leave(), true);
       if (errand.on && hands) return ((errand.on = false), true);
       if (name === "use") return act();
-      if (name === "jump") return wings.jump() || walker.jump() || true;
-      if (name === "suit") return (wings.wear(), true);
-      if (name === "wings") return (another(), true);
+      if (name === "jump")
+        return dock.jump() || wings.jump() || walker.jump() || true;
+      if (name === "suit") return suits();
       if (name === "sword") return (walker.sword(), true);
       if (name === "cut") return (strike(), true);
       if (name === "dodge") return (dodge(), true);
@@ -1747,7 +1826,6 @@ export async function startGame(canvas, o) {
       if (name === "cloak") return (wear(), true);
       if (name === "mask") return masked();
       if (name === "fang") return fanged();
-      if (name === "armour") return armour();
       if (name === "back" || name === "menu")
         return (tell("key", "menu"), true);
       if (name === "map" || name === "book" || name === "photo")
@@ -1765,9 +1843,7 @@ export async function startGame(canvas, o) {
     if (name === "cloak") return mode === "photo" && (wear(), true);
     if (name === "mask") return mode === "photo" && masked();
     if (name === "fang") return mode === "photo" && fanged();
-    if (name === "armour") return mode === "photo" && armour();
     if (name === "suit") return mode === "photo" && wings.wear();
-    if (name === "wings") return mode === "photo" && another();
     if (/^(arm|blade|skill.)$/.test(name)) return false;
     tell("key", name);
     return name !== "enter" && name !== "cut";
@@ -1892,7 +1968,7 @@ export async function startGame(canvas, o) {
     state.t += dt;
     const { t } = state;
     const go = ask ?? controls.read(real);
-    const led = !!state.seq || errand.on || prayer.on;
+    const led = !!state.seq || errand.on || prayer.on || dock.busy;
     if (mode === "game" && !state.veil) game?.drive?.(go, real);
     const free =
       mode === "play" && !led && !state.veil && !state.jump && !state.trip;
@@ -1943,7 +2019,10 @@ export async function startGame(canvas, o) {
     if (fang.update(dt) === "shut") sound.fang("shut");
     fang.still(face);
     if (fang.on && mask.how === "face" && mask.kind) fanged(false);
+    dock.update(dt);
+    hatch.update(dt);
     wings.update(dt);
+    great.update(dt, wings.suit.on && wings.suit.k > 0.3);
     controls.flying = wings.flies;
     turn(dt);
     const place = here();
@@ -1955,6 +2034,11 @@ export async function startGame(canvas, o) {
     if (sword) walker.blade(...blade);
     if (forearm) weapon.edge(...ridge);
     const skill = skills.now;
+    if (great.k > 0.5 !== !!state.great) {
+      state.great = great.k > 0.5;
+      if (state.great) slash.paint(DEEP, [7, 0.55]);
+      else slash.paint(RED, [3.6, 0.1]);
+    }
     slash.update(dt, sword && !skill, ...blade);
     streak.update(dt, forearm, ...ridge);
     if (state.where === "garden") {
@@ -2082,6 +2166,9 @@ export async function startGame(canvas, o) {
     const pz = 0.6 - mover.p.z;
     const yaw = follow.yaw;
     const { x, y, z } = mover.p;
+    // what hums and spits down there is only to be heard down there
+    const lab = state.where === "hall" ? under.hall : null;
+    sound.lab(lab ? lab.vault.burns : 0, lab?.lab ? lab.lab.welds : 0);
     sound.update({
       water: Math.max(0, Math.hypot(px / 1.5, y, pz) - 3.2),
       bamboo: Math.hypot(x + 11, y, -z + 10.5),
@@ -2130,7 +2217,6 @@ export async function startGame(canvas, o) {
   }
 
   if (o.evening) await evening(true, 0);
-  await dressed;
   o.signal?.throwIfAborted();
   if (o.resume) mover.place(o.resume.x, -o.resume.y, heading(o.resume.deg));
   else mover.place(START.at[0], -START.at[1], heading(START.face));
@@ -2140,13 +2226,11 @@ export async function startGame(canvas, o) {
     step(1 / 60, { x: 0, y: 0, pace: "run", turn: [0, 0], zoom: 1 });
   if (!o.manual) await warm();
   draw();
-  // the other armours come while the title is on the screen; where there's
-  // little room each comes when he puts it on
-  const pause = () => new Promise((on) => setTimeout(on, 150));
+  // what his arm can do is made ready while the title is on the screen, and the
+  // suit as well if he comes in one. Otherwise that waits for the hall
   if (!o.manual)
     void armed
-      .then(() => armours.ahead(pause, weak ? [] : undefined))
-      .then(() => weak || wings.ready())
+      .then(() => (o.suit ? suited() : armours.ahead(pause)))
       .catch(() => {});
 
   // ---- the loop
@@ -2250,11 +2334,12 @@ export async function startGame(canvas, o) {
     /** An emotion for a photo; null: as he feels. */
     face: (name) => (face.held = name),
     wear,
-    armour,
     mask: masked,
     fang: fanged,
     suit: (on) => wings.wear(on),
     wings: (kind) => wings.swap(kind),
+    /** The big sword that goes with the suits. */
+    sword: (kind) => void swords(kind),
     skill: skilled,
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
@@ -2284,6 +2369,10 @@ export async function startGame(canvas, o) {
       mask,
       fang,
       wings,
+      great,
+      dock,
+      hatch,
+      suited,
       world,
       film,
       light,
@@ -2334,6 +2423,8 @@ export async function startGame(canvas, o) {
       mask.dispose();
       fang.dispose();
       wings.dispose();
+      great.dispose();
+      hatch.dispose();
       rack.dispose();
       shelf.dispose();
       home.gone = true;

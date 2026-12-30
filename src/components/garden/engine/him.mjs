@@ -664,6 +664,7 @@ export async function loadHim(buffer, rig, { world, light, tell, aniso = 8 }) {
     stuff,
     life,
     walker,
+    dress,
     face,
     give,
     wear,

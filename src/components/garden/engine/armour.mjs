@@ -1,19 +1,22 @@
-// His armour: several makes, all on the same bones. When he changes into
-// another one it starts in his metal hand. From there a wave runs up the arm
-// and down to his boots. Before it the old plates let go and whirl round him,
-// and behind it they lock again, in another shape.
+// His arms and legs: the crimson make he always has, and the four that belong
+// to the suits (gear.mjs), all on the same bones. A change starts at his heart.
+// From there a wave runs down his arms and legs. Before it the old plates let
+// go and whirl round him, and behind it they lock again, in another shape.
 import * as THREE from "three";
 import { Arm, plates } from "./arm.mjs";
+import { SUITS } from "./gear.mjs";
 
 const { Vector3: V } = THREE;
-/** All there are; the first one he has on when he comes. */
-export const ARMOURS = ["crimson", "blades", "dragon", "oni"];
+/** What he has on without a suit. */
+export const OWN = "crimson";
+/** All there are: his own, and one for each suit. */
+export const ARMOURS = [OWN, ...SUITS];
 /** How long he takes to change, and how much of that a plate is in the air. */
 const SEC = 1.35;
 const AIR = 0.44;
 /** So many of the plates are seen to fly. */
 const MANY = 2400;
-/** Far enough for the wave to be over him, in metres from his hand. */
+/** Far enough for the wave to be over him, in metres from his heart. */
 const FAR = 1.5;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -92,8 +95,9 @@ export class Suit {
     this.unit =
       at("forearm_stretchl").distanceTo(hand) /
       poser.pos("forearm_stretchl").distanceTo(poser.pos("handl"));
+    const heart = at("spine_03x");
     const place = {
-      hub: { value: hand },
+      hub: { value: heart },
       span: { value: 1 / (FAR * this.unit) },
     };
     /** The plates, and what is under them. */
@@ -169,8 +173,8 @@ function some({ part, wave }, roll) {
 export class Armours {
   /**
    * @param o  { him, light, get(name): its file, free(): his arm is a hand now,
-   *           begin(sec): he makes a gesture; gives back when the plates should
-   *           let go, hold(suit): called when its arm is the one he has,
+   *           begin(sec): gives back when the plates should let go,
+   *           hold(suit): called when its arm is the one he has,
    *           shade(mesh): makes the shaders of a mesh ahead, or of all there
    *           is; or null }
    */
@@ -219,7 +223,7 @@ export class Armours {
    * @param pause  gives a promise for the next moment with nothing to do
    * @param names  which ones; the others come when they are asked for
    */
-  async ahead(pause, names = ARMOURS) {
+  async ahead(pause, names = [OWN]) {
     for (const name of names) {
       await pause();
       if (this.gone) return;

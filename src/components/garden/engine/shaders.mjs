@@ -774,9 +774,11 @@ void main() {
 export const outF = /* glsl */ `
 precision highp sampler3D; uniform sampler2D t, bl; uniform sampler3D lut; uniform float frame, vig, asp, dim, warm, glow, cool, mist, now, hush; uniform vec3 cloud; varying vec2 vUv; ${NOISE}
 // through a cloud: it rushes past on all sides, and closes from the edge to the middle
+float rush(float a, float l) { return vn(vec2(a * 2.1, l * 2.2 - now * 3.1)) * .5 + vn(vec2(a * 4.7 + 9., l * 4.1 - now * 5.3)) * .3 + vn(vec2(a * 11., l * 6.3 - now * 8.7)) * .2; }
 vec3 clouded(vec3 c) {
-  vec2 q = (vUv - .5) * vec2(asp, 1.); float r = length(q), a = atan(q.y, q.x) * 1.9, l = log(r + .06);
-  float n = vn(vec2(a * 2.1, l * 2.2 - now * 3.1)) * .5 + vn(vec2(a * 4.7 + 9., l * 4.1 - now * 5.3)) * .3 + vn(vec2(a * 11., l * 6.3 - now * 8.7)) * .2;
+  vec2 q = (vUv - .5) * vec2(asp, 1.); float r = length(q), l = log(r + .06), side = q.x / max(r, 1e-4);
+  // (round it goes twice, from the left and from the right: else there's a seam where the angle begins)
+  float n = mix(rush(atan(-q.y, -q.x) * 1.9 + 7., l), rush(atan(q.y, q.x) * 1.9, l), smoothstep(-.6, .6, side));
   float k = smoothstep(.0, .55, mist * 1.7 - .65 + n * .5 + r * .45 * (1. - mist)); k = max(k * smoothstep(0., .12, mist), smoothstep(.86, 1., mist));
   return mix(c, cloud * (.74 + .52 * n), k);
 }
@@ -829,12 +831,21 @@ varying vec2 vP; varying float vA; void main() { float r = dot(vP, vP); if (r > 
 /** Its polished floor: the light in a picture, and over it what stands there, upside down. */
 export const slabF = /* glsl */ `
 uniform sampler2D map, refl; uniform float M, clip; uniform vec2 res; centroid varying vec2 vUv;
+#ifdef ROUND
+uniform vec3 mid;
+#endif
 ${SHADE} ${TOUCH} ${NOISE}
 void main() {
   if (clip > .5) discard;
   vec3 c = inShade(pow(texture2D(map, vUv).rgb, vec3(2.6)) * M * awake(vW)) * touch();
+#ifdef ROUND
+  // round the platform they lie in three rings
+  vec2 q = vW.xz - mid.xz; float r = length(q), a_ = atan(q.y, q.x) / 6.28318 + .5; vec3 ring = r < 4.10 ? vec3(2.96, 1.14, 24.) : r < 5.40 ? vec3(4.10, 1.30, 32.) : vec3(5.40, 1.45, 40.); vec2 s = vec2(a_ * ring.z + (r > 4.10 && r < 5.40 ? .5 : 0.), (r - ring.x) / ring.y), id = floor(s) + vec2(0., ring.z), f = fract(s);
+  float joint = smoothstep(.002, .012, min(min(f.x, 1. - f.x) * .8, min(f.y, 1. - f.y)));
+#else
   vec2 q = vec2(dot(vW.xz - nave.xy, vec2(-nave.w, nave.z)), along(vW)), s = (q + vec2(6.05, 3.55)) / vec2(1.10, 1.06), id = floor(s), f = fract(s);
   float joint = smoothstep(.002, .012, min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)));
+#endif
   vec3 E = cameraPosition - vW; float d = length(E); E /= d;
   float worn = vn(q * 2.3) * .6 + vn(q * 9.1 + 4.) * .4, F = .05 + .85 * pow(1. - max(E.y, 0.), 4.);
   // no slab lies quite level, and none is quite smooth
@@ -884,11 +895,12 @@ export const moteF = `uniform float open_; varying vec2 vP; varying float vA; vo
 /** Clear panes: the window and the cabinet. Only what they mirror is drawn. */
 export const paneV = `varying vec3 vW, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const paneF = /* glsl */ `
-uniform sampler2D envm; uniform float bays[5], haze; varying vec3 vW, vN;
+uniform sampler2D envm; uniform float bays[5], haze, dull; varying vec3 vW, vN; // dull: how little of a colour it mirrors
 void main() {
   vec3 E = normalize(cameraPosition - vW), n = normalize(vN); if (dot(n, E) < 0.) n = -n; vec3 r = reflect(-E, n);
   vec2 q = vec2(atan(r.z, r.x) * .15915494 + .5, asin(clamp(r.y, -1., 1.)) * .31830989 + .5); float f = .05 + .95 * pow(1. - max(dot(n, E), 0.), 5.);
-  gl_FragColor = vec4(textureLod(envm, q, 1.5).rgb * f * bays[2] + vec3(.05, .055, .06) * haze, f * .7 + haze * .3);
+  vec3 s = textureLod(envm, q, 1.5).rgb; s = mix(s, vec3(min(dot(s, vec3(.3, .5, .2)), .5) * .6), dull);
+  gl_FragColor = vec4(s * f * bays[2] + vec3(.05, .055, .06) * haze, f * mix(.7, .25, dull) + haze * .3);
 }`;
 
 /** The air of the hall: it shows the light that falls in through the window, with the shadow of all that stands in its way. */

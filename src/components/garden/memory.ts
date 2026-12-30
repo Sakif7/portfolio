@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type {
-  Armour,
+  BigSword,
   FlightSuit,
   Float,
   Pot,
@@ -39,8 +39,8 @@ export interface Memory {
   prizes: string[];
   /** The best scores in the arcade machines, and at the drum, by game. */
   arcade: Partial<Record<string, number>>;
-  /** What the visitor has tried: "shot", "ray", "blade" with his metal arm, and
-   * another "armour". */
+  /** What the visitor has tried: "shot", "ray", "blade" with his metal arm, to
+   * "fly", to "launch" from the dock. */
   arm: string[];
   /** What was written at the computer; null before the first time. */
   wishes: Wish[] | null;
@@ -49,15 +49,14 @@ export interface Memory {
   ended: boolean;
   /** The garden lies in the evening light. */
   evening: boolean;
-  /** Which of his armours he has on. */
-  armour: Armour;
   /** His cloak: off, on, or on with its hood up. */
   wear: Wear;
   /** The mask out of his collar. */
   fang: boolean;
-  /** The flight suit out of his collar, and which one it is. */
+  /** He has his flight suit on; which one, and which big sword goes with it. */
   suit: boolean;
   wings: FlightSuit;
+  sword: BigSword;
   /** His mask from the festival, and where he has it. */
   mask: Worn | null;
 }
@@ -81,11 +80,11 @@ const NOTHING: Memory = {
   sound: true,
   ended: false,
   evening: false,
-  armour: "crimson",
   wear: "off",
   fang: false,
   suit: false,
   wings: "oni",
+  sword: "sabre",
   mask: null,
 };
 const listeners = new Set<() => void>();

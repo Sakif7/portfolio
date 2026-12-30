@@ -659,6 +659,40 @@ export class Sound {
     this.play(empty ? "spent" : "vent", { loud: empty ? -25 : -27, air: 0.5 });
   }
 
+  // ---- the dock under the workshop, and the lab
+
+  /**
+   * What happens round him there. what: the arms of the "crane" move; his
+   * scabbard has to "grow" into the big blade; the reactor's "pulse", its boom
+   * a third of a second later; the "iris" in the shaft opens; he has "chosen" a
+   * suit; the table of light puts another figure together, "holo"; a robot has
+   * pressed a part on, "sits", or swings round, "servo". far: metres from him.
+   */
+  dock(what, far = 0) {
+    const say = {
+      crane: ["crane", { loud: -19, air: 1 }],
+      grow: ["grow", { loud: -13, air: 0.9 }],
+      pulse: ["pulse", { loud: -8, air: 1.4 }],
+      iris: ["iris", { loud: -15, air: 1.2 }],
+      chosen: ["chosen", { loud: -21, air: 0.7 }],
+      holo: ["holo", { loud: -22, air: 0.8 }],
+      sits: ["guard", { loud: -18.5, rate: 0.72, air: 0.8 }],
+      servo: ["servo", { loud: -24, rate: 1.45, air: 0.7 }],
+    }[what];
+    if (!say) return;
+    say[1].loud -= 20 * Math.log10(1 + far / 3.5);
+    this.play(...say);
+  }
+
+  /**
+   * What goes on there all the time. core: how loud the reactor burns where he
+   * is, weld: the same for the torches, 0 to 1 each.
+   */
+  lab(core, weld) {
+    this.want("core", core, -19, 0.12);
+    this.want("weld", weld, -18.5, 0.03);
+  }
+
   // ---- the lift
 
   /** The folding gate runs along its rail, open or shut, and catches. */

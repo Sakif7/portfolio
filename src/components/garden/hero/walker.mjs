@@ -220,6 +220,7 @@ export class Walker {
     this.point = null; // where his metal arm is led: see weapon.mjs
     this.grip = null; // for how long the key for his sword is down
     this.out = false; // the sword is in his hand
+    this.long = 1; // how long its blade is, beside the slim one
     this.carry = 0; // 0: moves of empty hands, 1: moves with the sword out
     this.homing = false; // after his skill the sword goes home
     this.then = null; // the pose that waits for the sword to be drawn or put away
@@ -868,6 +869,7 @@ export class Walker {
       this.keep(ARMS);
     }
     this.aside(dt);
+    if (this.out && this.long > 1.05 && !this.flies) this.rise(m.ground);
     this.hang(t, dt, m, place);
     this.touch();
     h.position.copy(place[0]);
@@ -875,6 +877,29 @@ export class Walker {
     h.updateMatrixWorld(true);
     this.first = false;
     return carried;
+  }
+
+  // a blade longer than the one he learnt with stays out of the ground: it turns
+  // in his hands as far as it has to
+  rise(ground) {
+    const { P } = this;
+    const [from, to] = [new V(), new V()];
+    this.blade(from, to);
+    const hand = P.pos("cc_sword");
+    const low = ground(to.x, to.z) + 0.03 - to.y;
+    if (low <= 0) return;
+    const way = to.sub(hand);
+    const l = way.length();
+    const flat = Math.hypot(way.x, way.z);
+    const now = Math.atan2(way.y, flat);
+    const then = Math.asin(clamp((way.y + low) / l, -1, 1));
+    const axis = new V(way.z, 0, -way.x);
+    if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0);
+    const turn = new Q().setFromAxisAngle(
+      axis.normalize(),
+      -Math.min(0.75, then - now),
+    );
+    P.setQ("cc_sword", P.quat("cc_sword").premultiply(turn));
   }
 
   /**
@@ -1184,7 +1209,7 @@ export class Walker {
     const { P } = this;
     const x = new V(1, 0, 0).applyQuaternion(P.quat("cc_sword"));
     from.copy(P.pos("cc_sword"));
-    to.copy(from).addScaledVector(x, 0.98);
+    to.copy(from).addScaledVector(x, 0.98 * this.long);
     from.addScaledVector(x, 0.27);
   }
 }

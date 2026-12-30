@@ -22,10 +22,10 @@ export interface Pose {
 /** What he wears over his coat: nothing, the cloak, the cloak with its hood up. */
 export type Wear = "off" | "cloak" | "hood";
 
-/** The makes of his armour; each has a cannon and a blade of its own. */
-export type Armour = "crimson" | "blades" | "dragon" | "oni";
-/** What his flight suit has on its back. */
+/** His flight suits, by what they have on their backs. Arms, legs, cannon and blade go with them. */
 export type FlightSuit = "oni" | "knife" | "jet" | "halo";
+/** The big swords that go with the suits. */
+export type BigSword = "sabre" | "frame" | "spine" | "cleaver";
 
 /** What his metal arm is. */
 export type ArmShape = "hand" | "cannon" | "blade";
@@ -377,18 +377,20 @@ export interface Happenings {
   film: number;
   /** Evening comes, or goes. */
   evening: boolean;
-  /** He changes into another armour. */
-  armour: Armour;
   wear: Wear;
   mask: Worn;
   /** The mask comes out of his collar, or goes back in. */
   fang: boolean;
   /** The flight suit closes round him, or goes back in. */
   suit: boolean;
-  /** Another one of the four things it has on its back. */
+  /** Another one of the four. */
   wings: FlightSuit;
-  /** He takes off, comes down again, or flies through a cloud to another place. */
-  fly: "off" | "down" | "arrive";
+  /** Another one of the big swords. */
+  sword: BigSword;
+  /** On the platform of the dock: the suit forms on him, he could launch, he does; null: none of it. */
+  dock: "power" | "ready" | "launch" | null;
+  /** He takes off, comes down again, or flies through a cloud to another place; bare: he would like to, without a suit. */
+  fly: "off" | "down" | "arrive" | "bare";
   /** A key that belongs to a panel: enter, back, menu, map, book, photo; or which way an arrow of the gamepad points. */
   key: string;
   /** What he is steered with now: ps is a gamepad with a PlayStation's signs. */
@@ -432,16 +434,16 @@ export interface Game {
   run(): void;
   /** Without a word: the cloak on, then its hood up, then both off. */
   wear(what?: Wear): void;
-  /** Another armour; without a word: the next one. */
-  armour(what?: Armour): boolean;
   /** Without a word: his mask to the side of his head, off, on his face again. */
   mask(how?: Worn["how"]): boolean;
   /** The mask in his collar, out or in; without a word: the other way. */
   fang(on?: boolean): boolean;
   /** The flight suit, on or off; without a word: the other way. Not in the air. */
   suit(on?: boolean): boolean;
-  /** What it has on its back; without a word: the next of the four. */
+  /** Which one of the four it is; without a word: the next. */
   wings(kind?: FlightSuit): boolean;
+  /** Which big sword goes with it. */
+  sword(kind: BigSword): void;
   /** One of the skills of his sword, where he looks. */
   skill(name: Skill): boolean;
   lens(blur: number): void;
@@ -475,13 +477,14 @@ export interface GameOptions {
   resume?: { x: number; y: number; deg: number } | null;
   /** Opens in the evening. */
   evening?: boolean;
-  armour?: Armour;
   wear?: Wear;
   mask?: Worn | null;
   fang?: boolean;
   /** He has the flight suit on; and which one. */
   suit?: boolean;
   wings?: FlightSuit;
+  /** The big sword he has chosen for it. */
+  sword?: BigSword;
   /** For visitors who asked for less motion: cuts instead of flights. */
   calm?: boolean;
   /** The numbers of the model kits he has built, the oldest first. */

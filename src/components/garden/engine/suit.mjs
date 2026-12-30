@@ -283,6 +283,8 @@ export class Suit {
 
   show() {
     this.nano.set(this.k);
+    // the coat hangs over the plates on his legs
+    this.him.dress.thick = 0.032 * this.k;
     for (const [, gear] of this.gears)
       gear.nano.set(gear === this.gear ? this.g : 0);
     this.bare.value = soft((this.k - 0.6) / 0.16);

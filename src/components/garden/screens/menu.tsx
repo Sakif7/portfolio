@@ -1,14 +1,13 @@
 import { useEffect, useRef } from "react";
 
-import type { Armour, FlightSuit } from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { ARMOURS, type Pad, Key, Pick, SUITS, Walk } from "./parts";
+import { type Pad, Key, Walk } from "./parts";
 
 /** What the keys do on a walk, and which button of a gamepad does the same; null: none. */
 const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ["Shift", "sprint"],
   ["C", "slow walk, on and off", null],
-  ["Space", "jump; once more in the air and he flies"],
+  ["Space", "jump; with a suit on, once more in the air and he flies"],
   ["Space, C", "up and down in the air", ["A, B", "\u2715, \u25cb"]],
   ["E", "use what is near"],
   ["F", "draw the sword, put it away", ["LB", "L1"]],
@@ -25,10 +24,9 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
     "his metal arm becomes a blade, and a hand again",
     ["\u2190", "\u2190"],
   ],
-  ["T", "another of his armours", ["RS", "R3"]],
   ["H", "cloak on, hood up, off again", ["\u2193", "\u2193"]],
   ["N", "the mask out of his collar, and back in", ["\u2192", "\u2192"]],
-  ["Z, Y", "his flight suit, on and off; another one", null],
+  ["Z", "his flight suit off; on again at the dock", ["RS", "R3"]],
   ["G", "his mask from the festival: to the side, off, on again", null],
   ["Q", "the wind shows the way", ["\u2191", "\u2191"]],
   ["B", "stamp book", null],
@@ -39,7 +37,6 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
 export function Menu({
   sound,
   found,
-  armour,
   fang,
   suit,
   evening,
@@ -47,7 +44,6 @@ export function Menu({
   onBook,
   onMap,
   onPhoto,
-  onArmour,
   onFang,
   onSuit,
   onSound,
@@ -57,21 +53,19 @@ export function Menu({
   sound: boolean;
   /** Stamps found so far. */
   found: number;
-  /** What he has on. */
-  armour: Armour;
   /** Whether the mask is out of his collar. */
   fang: boolean;
-  /** Which flight suit he has on. */
-  suit: FlightSuit | "off";
+  /** Whether he has a flight suit on. */
+  suit: boolean;
   /** Which light there is; null as long as the book isn't full. */
   evening: boolean | null;
   onResume: () => void;
   onBook: () => void;
   onMap: () => void;
   onPhoto: () => void;
-  onArmour: (name: Armour) => void;
   onFang: (on: boolean) => void;
-  onSuit: (what: FlightSuit | "off") => void;
+  /** Off with it. */
+  onSuit: () => void;
   onSound: () => void;
   onEvening: () => void;
   onLeave: () => void;
@@ -110,14 +104,6 @@ export function Menu({
               Photo mode
             </button>
           </li>
-          <li className={css.armour}>
-            <Pick
-              title="Armour"
-              from={ARMOURS}
-              now={armour}
-              onPick={onArmour}
-            />
-          </li>
           <li>
             <button
               type="button"
@@ -127,9 +113,13 @@ export function Menu({
               Mask {fang ? "back into his collar" : "out of his collar"}
             </button>
           </li>
-          <li className={css.armour}>
-            <Pick title="Flight suit" from={SUITS} now={suit} onPick={onSuit} />
-          </li>
+          {suit ? (
+            <li>
+              <button type="button" onClick={onSuit}>
+                Flight suit off
+              </button>
+            </li>
+          ) : null}
           <li>
             <button type="button" aria-pressed={sound} onClick={onSound}>
               Sound {sound ? "on" : "off"}

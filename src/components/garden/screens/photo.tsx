@@ -1,13 +1,13 @@
 import type {
-  Armour,
   ArmShape,
+  BigSword,
   FlightSuit,
   Pose,
   Wear,
   Worn,
 } from "../engine/game.mjs";
 import css from "../garden.module.css";
-import { ARMOURS, By, Key, Pick, SUITS } from "./parts";
+import { By, Key, Pick, SUITS, SWORDS } from "./parts";
 
 const CLOAK: { name: Wear; label: string }[] = [
   { name: "off", label: "Off" },
@@ -30,29 +30,29 @@ const FANG: { name: "in" | "out"; label: string }[] = [
 ];
 
 /**
- * Photo mode: a pose, his face, his armour and what its arm is, the cloak, how
- * soft the background is, and the picture.
+ * Photo mode: a pose, his face, what his metal arm is, the cloak, his suit and
+ * its sword, how soft the background is, and the picture.
  */
 export function Photo({
   poses,
   pose,
   faces,
   face,
-  armour,
   arm,
   wear,
   mask,
   fang,
   suit,
+  sword,
   blur,
   onPose,
   onFace,
-  onArmour,
   onArm,
   onWear,
   onMask,
   onFang,
   onSuit,
+  onSword,
   onBlur,
   onTake,
   onClose,
@@ -61,7 +61,6 @@ export function Photo({
   pose: string | null;
   faces: Pose[];
   face: string;
-  armour: Armour;
   arm: ArmShape;
   wear: Wear;
   /** Null: he has none yet. */
@@ -70,15 +69,16 @@ export function Photo({
   fang: boolean;
   /** Which flight suit he has on. */
   suit: FlightSuit | "off";
+  sword: BigSword;
   blur: number;
   onPose: (name: string | null) => void;
   onFace: (name: string) => void;
-  onArmour: (name: Armour) => void;
   onArm: (shape: ArmShape) => void;
   onWear: (what: Wear) => void;
   onMask: (how: Worn["how"]) => void;
   onFang: (on: boolean) => void;
   onSuit: (what: FlightSuit | "off") => void;
+  onSword: (name: BigSword) => void;
   onBlur: (blur: number) => void;
   onTake: () => void;
   onClose: () => void;
@@ -93,7 +93,6 @@ export function Photo({
           onPick={(name) => onPose(name || null)}
         />
         <Pick title="Face" from={faces} now={face} onPick={onFace} />
-        <Pick title="Armour" from={ARMOURS} now={armour} onPick={onArmour} />
         <Pick title="Arm" from={ARM} now={arm} onPick={onArm} />
         <Pick title="Cloak" from={CLOAK} now={wear} onPick={onWear} />
         <Pick
@@ -103,6 +102,9 @@ export function Photo({
           onPick={(where) => onFang(where === "out")}
         />
         <Pick title="Flight suit" from={SUITS} now={suit} onPick={onSuit} />
+        {suit === "off" ? null : (
+          <Pick title="Sword" from={SWORDS} now={sword} onPick={onSword} />
+        )}
         {mask ? (
           <Pick
             title="Festival mask"

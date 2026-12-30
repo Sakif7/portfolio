@@ -140,6 +140,8 @@ export class Dress {
     this.hands = this.lines(HANDS);
     this.body = this.lines(BODY);
     this.worn = false;
+    /** How much thicker his legs are than without armour, in metres. */
+    this.thick = 0;
     this.hips = null;
     this.heights = new Float64Array(NET * NET);
     this.floor = (x, z) => {
@@ -174,7 +176,7 @@ export class Dress {
     }));
   }
 
-  caps(list, out) {
+  caps(list, out, more = 0) {
     const { P } = this;
     const a = new V();
     const b = new V();
@@ -184,7 +186,8 @@ export class Dress {
         v.copy(p).applyQuaternion(P.b[n].getWorldQuaternion(q)).add(P.pos(n));
       put(a, c.a, c.p);
       put(b, c.b, c.q);
-      out.push(a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z, c.r0, c.r1);
+      out.push(a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z);
+      out.push(c.r0 + more, c.r1 + more);
     }
     return out;
   }
@@ -319,7 +322,7 @@ export class Dress {
           );
     const floor = ground ? this.floor : null;
     const wind = [air.x, air.y, air.z];
-    const legs = this.caps(this.legs, []);
+    const legs = this.caps(this.legs, [], this.thick);
     const line = this.scabbard();
     const { a, go, n } = line;
     const over = [a.x, a.y, a.z, go.x, go.y, go.z, 0.03, n.x, n.y, n.z];

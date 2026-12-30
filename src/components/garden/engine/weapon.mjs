@@ -77,9 +77,10 @@ const FAR = { palm: 26, cannon: 40, line: 60 };
  */
 const KINDS = {
   crimson: { how: "ray", from: 0.6, sec: 1.15 },
-  blades: { how: "line", from: 0.68, sec: 1 },
-  dragon: { how: "flame", from: 0.52, sec: 0.6 },
   oni: { how: "shell", from: 0.6, sec: 1.3 },
+  knife: { how: "line", from: 0.68, sec: 1 },
+  jet: { how: "ray", from: 0.6, sec: 1 },
+  halo: { how: "flame", from: 0.52, sec: 0.6 },
 };
 /** The dragon's fire: how far it goes, how fast, and how long it lasts. */
 const FIRE = { far: 6.6, fast: 14.5, sec: 1.9 };
@@ -215,8 +216,11 @@ export class Weapon {
     this.kind = KINDS[suit.name];
     this.gives = false;
     this.lines(suit.part.arm_blade);
-    // a blade stays a blade
+    // a blade stays a blade, and a cannon that hasn't fired yet a cannon
+    const m = this.move;
     if (walker.bladed) this.arm.become("blade", 0.2);
+    else if (m?.name.endsWith("cannon") && m.t < ARMS[m.name].fire + 0.4)
+      this.arm.become("cannon", 0.2);
   }
 
   // where on his forearm the edge of the blade begins and ends

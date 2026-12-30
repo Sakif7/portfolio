@@ -56,6 +56,11 @@ export class Flyer {
     this.over = null;
     /** Where the place ends of its own accord: (x, z) => as beyond(), or null. */
     this.ends = null;
+    /**
+     * Straight up through a shaft: { x, z, fast, rate }, its middle, how fast in
+     * the end, and how soon. Meanwhile nobody steers him.
+     */
+    this.shaft = null;
   }
 
   /** What is under him there: the ground, a roof, the water. */
@@ -174,6 +179,7 @@ export class Flyer {
    * @param go  { x, y, pace, up, down }: as seen by the lens
    */
   update(dt, go) {
+    if (this.shaft) return this.rockets(dt);
     const { mover, v, acc, flight, view } = this;
     const { p } = mover;
     const s = flight.s;
@@ -323,6 +329,35 @@ export class Flyer {
       this.tell("burst");
     }
     if (down) this.land(-was.y);
+  }
+
+  // up through the shaft
+  rockets(dt) {
+    const { mover, v, acc, flight, shaft } = this;
+    const { p } = mover;
+    const { s } = flight;
+    this.t += dt;
+    const was = v.y;
+    const near = 1 - Math.exp(-dt * 6);
+    v.set(0, v.y + (shaft.fast - v.y) * (1 - Math.exp(-dt * shaft.rate)), 0);
+    p.x += (shaft.x - p.x) * near;
+    p.z += (shaft.z - p.z) * near;
+    p.y += v.y * dt;
+    this.fast *= 1 - near;
+    this.turn *= 1 - near;
+    mover.turned = 0;
+    mover.speed = 0;
+    acc.lerp(
+      new V(0, clamp((v.y - was) / Math.max(dt, 1e-3), -40, 40), 0),
+      1 - Math.exp(-dt * 10),
+    );
+    s.v.copy(v);
+    s.acc.copy(acc);
+    Object.assign(s, { turn: this.turn, fast: this.fast, brake: 0, gather: 0 });
+    s.near = 0;
+    s.roll = 0;
+    s.burst = soft((v.y - 1.5) / 5) * 0.8;
+    this.told = true;
   }
 
   // which way "ahead" is, flat out

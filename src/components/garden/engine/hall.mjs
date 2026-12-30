@@ -13,10 +13,20 @@ import { Light } from "./him.mjs";
 import { geometry, read, texture } from "./load.mjs";
 import { Screens } from "./screens.mjs";
 import * as S from "./shaders.mjs";
+import { Vault } from "./vault.mjs";
 
 const { Vector3: V, Matrix4: M4 } = THREE;
-const SHEETS = ["hall", "works", "rock", "giant", "floor"];
-const NUMBERS = ["geo", "ground", "amb", "env"];
+const SHEETS = [
+  "hall",
+  "works",
+  "rock",
+  "giant",
+  "floor",
+  "vault",
+  "vrock",
+  "vfloor",
+];
+const NUMBERS = ["geo", "ground", "amb", "env", "live", "show"];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /** Everything the hall is made of. */
@@ -150,6 +160,11 @@ export class Hall {
       toneMapped: false,
     });
     this.start = null;
+    /** The dock behind the lift, and what can be shot at there. */
+    this.vault = new Vault(this, numbers);
+    this.targets = [this.vault.range];
+    /** What is at work there, once it's here: see lab.mjs. */
+    this.lab = null;
   }
 
   /** From the hall's axes to the page's. */
@@ -267,6 +282,24 @@ export class Hall {
       }),
       { layer: 1 },
     );
+    // the dock behind the lift: its walls, its rock, and a floor that mirrors
+    this.add(shape("vault"), baked("vault"));
+    this.add(shape("vrock"), baked("vrock", { gate: { value: -1 } }));
+    this.add(
+      shape("vfloor"),
+      this.material(
+        S.bakedV,
+        S.slabF,
+        {
+          map: { value: pictures.vfloor },
+          M: { value: meta.M.vfloor },
+          refl: this.floor.material.uniforms.refl,
+          mid: { value: this.place(0, -11.6, 0) },
+        },
+        { defines: { HALL: 1, ROUND: 1 } },
+      ),
+      { layer: 1 },
+    );
     // the cage brings its own lamp along
     this.cage = this.add(
       shape("cage"),
@@ -274,6 +307,8 @@ export class Hall {
     );
     this.glass = shape("glass").toNonIndexed();
     this.glass.computeVertexNormals();
+    this.cases = shape("vglass").toNonIndexed();
+    this.cases.computeVertexNormals();
   }
 
   // the deep of the pond behind the window, and what swims there
@@ -367,11 +402,11 @@ export class Hall {
   }
 
   panes(x, y, z, r) {
-    const clear = (haze) =>
+    const clear = (haze, dull = 0) =>
       this.material(
         S.paneV,
         S.paneF,
-        { haze: { value: haze } },
+        { haze: { value: haze }, dull: { value: dull } },
         {
           transparent: true,
           depthWrite: false,
@@ -388,6 +423,7 @@ export class Hall {
     });
     round.position.set(x, z, -y);
     this.add(this.glass, clear(0.02), { layer: 1, order: 7 });
+    this.add(this.cases, clear(0.012, 1), { layer: 1, order: 8 });
   }
 
   // What stands in the way of the light from the window: drawn once, seen from
@@ -544,6 +580,15 @@ export class Hall {
       if (this.start > 7) this.bright();
     }
     this.screens.update(this.u.bays.value);
+    this.vault.update(t, dt, him);
+    const { power, open, reach, chosen } = this.vault;
+    const { mid } = this.screens;
+    const eye = him.distanceTo(
+      mid.mesh.getWorldPosition((this.at ??= new V())),
+    );
+    const state = { power: power.value, open, reach, ...chosen };
+    this.screens.show(dt, state, eye);
+    this.lab?.update(dt, him);
     for (const k of this.koi) {
       // across the window, out of sight, and back the other way
       const a = t * k.speed * 0.52 + k.from;
@@ -569,6 +614,8 @@ export class Hall {
 
   dispose() {
     this.screens.dispose();
+    this.vault.dispose();
+    this.lab?.dispose();
     this.group.removeFromParent();
     this.group.traverse((o) => {
       if (!o.isMesh) return;

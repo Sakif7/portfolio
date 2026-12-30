@@ -294,6 +294,15 @@
   gap: 0.6rem;
 }
 
+/* over a bright floor: a little dusk behind the words */
+.dusk::before {
+  position: absolute;
+  inset: -1.8rem calc(50% - 14rem);
+  z-index: -1;
+  content: "";
+  background: radial-gradient(closest-side, rgb(6 6 7 / 0.8), transparent);
+}
+
 /* ---- in a game: the foot of the picture a little darker, for the words */
 .foot {
   position: absolute;
@@ -2087,27 +2096,6 @@
 
 .garden .menu .list a:hover {
   color: var(--amber);
-}
-
-/* one row with a choice: its name as large as the rest, what there is beside it */
-.armour {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 clamp(1.1rem, 2vw, 2rem);
-  align-items: baseline;
-}
-
-.armour .pick {
-  padding: 0.14em 0;
-  color: inherit;
-  font-size: clamp(1.5rem, min(4.2vw, 4.9vh), 3.7rem);
-  line-height: 1.16;
-  text-shadow: inherit;
-}
-
-.garden .menu .armour .poses button {
-  padding: 0.2rem 0;
-  font-size: clamp(1.05rem, min(1.6vw, 2.7vh), 1.5rem);
 }
 
 .keys {

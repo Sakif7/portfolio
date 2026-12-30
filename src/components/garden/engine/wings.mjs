@@ -103,6 +103,8 @@ const REALM = {
 };
 /** How long the cloud takes to close, and to open again, in seconds. */
 const CLOUD = [0.5, 0.95];
+/** The same for the light at the end of a shaft. */
+const LIGHT = [0.34, 0.5];
 /** The land from above, by day and in the evening. */
 const SIGHTS = ["top", "far", "top-eve", "far-eve", "rim", "rim-eve"];
 
@@ -289,13 +291,17 @@ export class Wings {
   }
 
   /**
-   * The key for a jump. In the air already, he takes off.
+   * The key for a jump. In the air already, he takes off, if he has a suit on.
    * @returns whether that was meant for the suit
    */
   jump() {
     if (this.flies) return true;
-    const { walker } = this.him;
-    if (walker.act?.name !== "jump" || !this.open) return false;
+    const { suit, him } = this;
+    if (him.walker.act?.name !== "jump" || !this.open) return false;
+    if (!suit.on) {
+      this.on("bare");
+      return false;
+    }
     void this.off();
     return true;
   }
@@ -321,6 +327,25 @@ export class Wings {
     flyer.start(dressed);
   }
 
+  /**
+   * Straight up through a shaft, whatever place he is in; null: he may steer
+   * again. See Flyer.
+   */
+  rocket(shaft) {
+    const { flyer } = this;
+    if (shaft && !flyer.on) {
+      flyer.start(true);
+      flyer.v.set(0, 1.2, 0);
+    }
+    flyer.shaft = shaft;
+  }
+
+  /** Into the light at the end of it. fn: he is somewhere else when it opens. */
+  pierce(fn) {
+    this.trip = { to: null, t: 0, ready: true, fn };
+    this.quick = true;
+  }
+
   // what holds in the place he is in
   rule() {
     const { flyer } = this;
@@ -333,10 +358,17 @@ export class Wings {
     ground.past = (x, z) => flyer.beyond(x, z)[2];
   }
 
-  /** The suit alone, on or back into his collar. now: at once. */
-  wear(on = !this.suit.on, now = false) {
+  /**
+   * The suit alone, on or back into his collar.
+   * @param now    at once
+   * @param quiet  whoever asks brings out the mask himself
+   */
+  wear(on = !this.suit.on, now = false, quiet = false) {
     if (this.flies || on === this.suit.on) return false;
-    this.on("dress", on);
+    // up on a roof there is no other way down
+    const { ground } = this.mover;
+    if (!on && !now && (ground.perch || ground.astray)) return false;
+    this.on("dress", on, now, quiet);
     this.suit.turn(on, now);
     this.on("suit", on);
     return true;
@@ -364,6 +396,7 @@ export class Wings {
   /** He is somewhere else all at once: no more flying. */
   stop() {
     const { flyer, flight, mover } = this;
+    flyer.shaft = null;
     if (flyer.on) {
       flyer.on = flight.on = false;
       flyer.told = false;
@@ -478,11 +511,15 @@ export class Wings {
 
   pass(dt) {
     const { trip } = this;
-    const [shut, open] = CLOUD;
+    if (!trip && !this.mist) this.quick = false;
+    const [shut, open] = this.quick ? LIGHT : CLOUD;
     this.mist = clamp(this.mist + (trip ? dt / shut : -dt / open), 0, 1);
     if (trip && this.mist >= 1) {
       trip.t += dt;
-      if (trip.ready && trip.t > 0.2) this.arrive(trip);
+      if (trip.fn) {
+        this.trip = null;
+        trip.fn();
+      } else if (trip.ready && trip.t > 0.2) this.arrive(trip);
     }
     const u = this.film.m.out.uniforms;
     u.mist.value = this.mist;

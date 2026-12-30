@@ -30,7 +30,7 @@ export function Hints() {
   );
 }
 
-/** What his sword, his metal arm and his armour can do, by what the garden calls it. */
+/** What his sword, his metal arm and his suit can do, by what the garden calls it. */
 const ARM: [what: string, key: string, says: string, pad: Pad][] = [
   [
     "skill",
@@ -41,14 +41,15 @@ const ARM: [what: string, key: string, says: string, pad: Pad][] = [
   ["shot", "R", "blast", ["LT", "L2"]],
   ["ray", "Hold R", "cannon", ["Hold LT", "Hold L2"]],
   ["blade", "V", "blade", ["\u2190", "\u2190"]],
-  ["armour", "T", "armour", ["RS", "R3"]],
   ["fang", "N", "mask", ["\u2192", "\u2192"]],
   ["fly", "Space twice", "fly", ["A, A", "\u2715, \u2715"]],
 ];
 
 /** By the men of straw: what he hasn't tried yet. */
-export function ArmLines({ tried }: { tried: string[] }) {
-  const left = ARM.filter(([what]) => !tried.includes(what));
+export function ArmLines({ tried, suit }: { tried: string[]; suit: boolean }) {
+  const left = ARM.filter(
+    ([what]) => !tried.includes(what) && (suit || what !== "fly"),
+  );
   if (!left.length) return null;
   return (
     <p className={`${css.lines} ${css.hints}`}>
@@ -58,6 +59,18 @@ export function ArmLines({ tried }: { tried: string[] }) {
           {says}
         </span>
       ))}
+    </p>
+  );
+}
+
+/** On the platform of the dock, with a suit on: the way up. */
+export function DockLines() {
+  return (
+    <p className={`${css.lines} ${css.hints} ${css.dusk}`}>
+      <span>
+        <Key pad={["A, A", "\u2715, \u2715"]}>Space twice</Key>
+        launch
+      </span>
     </p>
   );
 }

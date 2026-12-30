@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useId } from "react";
 
-import type { Armour, FlightSuit } from "../engine/game.mjs";
+import type { BigSword, FlightSuit } from "../engine/game.mjs";
 import css from "../garden.module.css";
 
 /** The same thing on a gamepad: on most of them, and on a PlayStation's. */
@@ -118,21 +118,21 @@ export function Close({
   );
 }
 
-/** His armours, as they are called. */
-export const ARMOURS: { name: Armour; label: string }[] = [
-  { name: "crimson", label: "Crimson" },
-  { name: "blades", label: "Blades" },
-  { name: "dragon", label: "Dragon" },
-  { name: "oni", label: "Oni" },
-];
-
-/** What he can have on his back to fly with; and nothing. */
+/** His flight suits, as they are called; and none. */
 export const SUITS: { name: FlightSuit | "off"; label: string }[] = [
   { name: "off", label: "Off" },
   { name: "oni", label: "Kuro-Oni" },
   { name: "knife", label: "Knife wings" },
   { name: "jet", label: "Jet" },
   { name: "halo", label: "Halo of blades" },
+];
+
+/** The big swords that go with them. */
+export const SWORDS: { name: BigSword; label: string }[] = [
+  { name: "sabre", label: "Long sabre" },
+  { name: "frame", label: "Frame blade" },
+  { name: "spine", label: "Spine blade" },
+  { name: "cleaver", label: "Cleaver" },
 ];
 
 /** One row to pick from, with its name in front. */

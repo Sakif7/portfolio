@@ -9,10 +9,16 @@ const SLASH_V = `attribute vec3 at; varying vec3 v; void main() { v = at; gl_Pos
 const SLASH_F = `uniform vec3 body, rim, hot; uniform vec2 cool; uniform float k; varying vec3 v; float h(float x) { return fract(sin(x * 91.7) * 4375.5); } float n(float x) { float i = floor(x); return mix(h(i), h(i + 1.), smoothstep(0., 1., fract(x))); } void main() { float a = clamp(v.x, 0., 1.), u = clamp(v.y, 0., 1.), thin = a * .8; float b = smoothstep(thin, min(1., thin + .45), u) * pow(1. - a, 1.35) * v.z, r = smoothstep(.88, .985, u) * smoothstep(1.02, .99, u) * pow(1. - a, .9) * v.z, w = pow(1. - clamp(a * cool.x, 0., 1.), 2.) * smoothstep(cool.y, mix(.8, 1., cool.y), u); vec3 c = body * b * (.55 + .45 * n(u * 13. + 3.)) + rim * r + hot * w; float o = clamp(b * .74 + r * .75 + w * .85, 0., 1.) * k; if (o < .004) discard; gl_FragColor = vec4(c * k, o); }`;
 
 /** What his slash looks like: the sheet itself, its edge, and where the blade is just now. */
-const RED = {
+export const RED = {
   body: [1.05, 0.012, 0.03],
   rim: [1.7, 0.42, 0.28],
   hot: [2, 1.35, 1.1],
+};
+/** That of the big swords: a deeper red, and only a thin line of it is hot. */
+export const DEEP = {
+  body: [1.15, 0.006, 0.018],
+  rim: [2.1, 0.05, 0.06],
+  hot: [3.2, 1.1, 0.95],
 };
 /** That of his metal arm: crimson, and white hot only at the edge itself. */
 export const HOT = {
@@ -185,8 +191,9 @@ export class Slash {
     this.on = false;
   }
 
-  /** In other colours from now on. */
-  paint(tone) {
+  /** In other colours from now on. cool: see the constructor. */
+  paint(tone, cool) {
+    if (cool) this.u.cool.value.set(...cool);
     for (const n in tone) this.u[n].value.set(...tone[n]);
   }
 
