@@ -1,4 +1,4 @@
-import type { RenderFrame, RenderSet } from "./types";
+import type { RenderFrame, RenderSet, WallItem, WallRow } from "./types";
 
 const at = (file: string) => `/images/renders/${file}.webp`;
 /** Across the whole page. */
@@ -415,6 +415,186 @@ export const renders: RenderSet[] = [
           "The skull of the drowned ronin under the tiles of its pagoda roof",
         ),
       ],
+    ],
+  },
+];
+
+/** A picture from the sets above, by its file. */
+function show(
+  file: string,
+  title: string,
+  line: string,
+  crop: Pick<WallItem, "at" | "wide"> = {},
+): WallItem {
+  const frame = renders
+    .flatMap((set) => set.rows.flat())
+    .find((f) => f.src === at(file));
+  if (!frame) throw new Error(`No render called ${file}`);
+  return { frame, title, line, ...crop };
+}
+/** The same, with its figure cut free of the background. */
+const step = (
+  file: string,
+  figure: string,
+  width: number,
+  height: number,
+  title: string,
+  line: string,
+): WallItem => ({
+  ...show(file, title, line),
+  figure: { src: at(`figures/${figure}`), width, height },
+});
+
+// What the front page shows of all this. The rest is at /3d.
+export const wall: WallRow[] = [
+  {
+    kind: "giant",
+    items: [
+      step(
+        "kuro-oni",
+        "kuro-oni",
+        2053,
+        1240,
+        "Kuro-Oni",
+        "My war machine. Its greatsword is the sheath of a katana.",
+      ),
+    ],
+  },
+  {
+    kind: "line-up",
+    items: [
+      step(
+        "set-wings",
+        "suit-knife-wings",
+        1060,
+        1240,
+        "Knife wings",
+        "Two wings made of black blades.",
+      ),
+      step(
+        "set-oni",
+        "suit-kuro-oni",
+        640,
+        1202,
+        "Kuro-Oni suit",
+        "Claws for feet, a cleaver on the shoulder.",
+      ),
+      step(
+        "set-jet",
+        "suit-jet",
+        972,
+        1240,
+        "Jet",
+        "Swept wings and a long sabre.",
+      ),
+      step(
+        "set-halo",
+        "suit-halo",
+        1062,
+        1075,
+        "Halo of blades",
+        "Six long blades that circle him.",
+      ),
+    ],
+  },
+  {
+    kind: "windows",
+    items: [
+      show(
+        "power-up",
+        "The dock",
+        "The suits form on him here, out of splinters.",
+        { at: [38, 45] },
+      ),
+      show("mask-fang", "The mask", "It grows out of his collar.", {
+        at: [50, 42],
+        wide: 1.25,
+      }),
+      show("cannon-braced", "The cannon", "His metal arm opens, and fires.", {
+        at: [58, 46],
+        wide: 2.2,
+      }),
+      show("four-swords", "The big swords", "One for each suit.", {
+        at: [47, 50],
+        wide: 1.9,
+      }),
+    ],
+  },
+  {
+    kind: "line-up",
+    items: [
+      step("kite", "kite", 640, 1240, "Kite", "Two tall fins and a rifle."),
+      step(
+        "bastion",
+        "bastion",
+        749,
+        1240,
+        "Bastion",
+        "A cannon on the shoulder, and a shield.",
+      ),
+      step(
+        "mantis",
+        "mantis",
+        677,
+        1240,
+        "Mantis",
+        "Long horns, and blades at the wrists.",
+      ),
+      step(
+        "ronin",
+        "ronin",
+        677,
+        1240,
+        "Ronin",
+        "Samurai armour, antlers and two swords.",
+      ),
+      step(
+        "barrage",
+        "barrage",
+        1052,
+        1232,
+        "Barrage",
+        "Many barrels in each hand.",
+      ),
+      step(
+        "wraith",
+        "wraith",
+        880,
+        1240,
+        "Wraith",
+        "Glowing blades on arms and legs.",
+      ),
+    ],
+  },
+  {
+    kind: "windows",
+    items: [
+      show(
+        "gate-bearer",
+        "The gate bearer",
+        "Old bones and sunken wrecks, as tall as a tower.",
+        { at: [60, 36] },
+      ),
+      show("drowned-ronin", "The drowned ronin", "A swordsman once.", {
+        at: [52, 34],
+      }),
+      show("lure", "The lure", "It fishes with a light.", { at: [45, 44] }),
+    ],
+  },
+  {
+    kind: "windows",
+    items: [
+      show(
+        "house-in-the-evening",
+        "The house",
+        "By a pond, with lanterns on the water.",
+        { at: [44, 55] },
+      ),
+      show("dojo", "The dojo", "Duels with the machines.", { at: [60, 50] }),
+      show("festival", "The festival", "Ramen, goldfish and fireworks.", {
+        at: [46, 40],
+      }),
+      show("the-hall", "The hall", "Where Kuro-Oni stands.", { at: [50, 38] }),
     ],
   },
 ];

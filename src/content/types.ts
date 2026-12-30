@@ -104,6 +104,33 @@ export interface RenderSet {
   rows: RenderFrame[][];
 }
 
+/** One render on the front page, under "After work". */
+export interface WallItem {
+  /** The picture it opens. */
+  frame: RenderFrame;
+  title: string;
+  /** Said once it's looked at. */
+  line: string;
+  /** In a window: where its subject is, in percent from the left and the top. */
+  at?: [number, number];
+  /**
+   * How wide its picture stands in the window, in heights of the window. For
+   * those whose dark runs out into the page's black; the others fill it.
+   */
+  wide?: number;
+  /** In a line-up: the figure on its own, cut free of its background. */
+  figure?: { src: string; width: number; height: number };
+}
+
+/**
+ * A row of them: `windows` look onto the pictures, in a `line-up` the figures
+ * step out of their panels, and a `giant` has one to itself.
+ */
+export interface WallRow {
+  kind: "windows" | "line-up" | "giant";
+  items: WallItem[];
+}
+
 export interface Capability {
   name: string;
   skills: string[];

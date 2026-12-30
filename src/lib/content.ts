@@ -4,12 +4,13 @@ import { cache } from "react";
 
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
-import { renders } from "@/content/renders";
+import { renders, wall } from "@/content/renders";
 import type {
   Profile,
   Project,
   ProjectCategory,
   RenderSet,
+  WallRow,
 } from "@/content/types";
 
 // The one way components read content. These return the typed seed data for
@@ -36,6 +37,8 @@ export type {
   RenderFrame,
   RenderSet,
   Service,
+  WallItem,
+  WallRow,
 } from "@/content/types";
 
 export const getProfile = cache(async (): Promise<Profile> => profile);
@@ -79,6 +82,9 @@ export const getModels = cache(async (): Promise<Project[]> =>
 
 /** The garden's places, figures and machines, in the second half of /3d. */
 export const getRenders = cache(async (): Promise<RenderSet[]> => renders);
+
+/** What the front page shows of them, under "After work". */
+export const getWall = cache(async (): Promise<WallRow[]> => wall);
 
 /** The projects with a full write-up; each has a page at /work/[slug]. */
 export const getCaseStudies = cache(async (): Promise<Project[]> =>

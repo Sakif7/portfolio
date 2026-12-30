@@ -12,6 +12,8 @@ import {
   getModels,
   getProfile,
   getProjectIndex,
+  getRenders,
+  getWall,
   type Profile,
 } from "@/lib/content";
 
@@ -21,11 +23,13 @@ import {
  * garden, who he is and the rest of his work, and how to reach him.
  */
 export default async function HomePage() {
-  const [profile, work, index, models] = await Promise.all([
+  const [profile, work, index, models, wall, renders] = await Promise.all([
     getProfile(),
     getFeaturedProjects(),
     getProjectIndex(),
     getModels(),
+    getWall(),
+    getRenders(),
   ]);
   const games = index.filter((project) => project.category === "game");
   const rest = index.filter((project) => project.category !== "game");
@@ -52,7 +56,13 @@ export default async function HomePage() {
           })),
         ]}
       />
-      <AfterWork line={profile.bio[2]} models={models} games={games} />
+      <AfterWork
+        line={profile.bio[2]}
+        models={models}
+        wall={wall}
+        renders={renders}
+        games={games}
+      />
       <CutStage
         play="garden"
         scenes={[

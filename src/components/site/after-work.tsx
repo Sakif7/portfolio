@@ -1,24 +1,31 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 
-import type { Project } from "@/lib/content";
+import type { Project, RenderSet, WallRow } from "@/lib/content";
 
 import { ProjectRows } from "./project-rows";
 import { RENDER_QUALITY } from "./render-quality";
+import { RenderWall } from "./render-wall";
 import { SiteLink } from "./site-link";
 
 /**
  * The night side, after the work: his models as three leaning windows, side
- * by side at the cut's own angle, the one you look at opening wider; then
- * the games.
+ * by side at the cut's own angle, the one you look at opening wider; under
+ * them what he made for the garden, and then the games.
  */
 export function AfterWork({
   line,
   models,
+  wall,
+  renders,
   games,
 }: {
   line: string;
   models: Project[];
+  /** The garden's renders that are shown here… */
+  wall: WallRow[];
+  /** …out of all of them. */
+  renders: RenderSet[];
   games: Project[];
 }) {
   return (
@@ -57,12 +64,30 @@ export function AfterWork({
               ) : null}
               <span className="blade-words">
                 <span className="block text-large">{model.title}</span>
-                <span className="blade-line text-plain">{model.summary}</span>
+                <span className="blade-line text-plain">
+                  <span>{model.summary}</span>
+                </span>
               </span>
             </SiteLink>
           </li>
         ))}
       </ul>
+      <section aria-labelledby="for-the-garden">
+        <div className="mt-[clamp(4rem,14vh,9rem)] grid gap-x-gutter gap-y-4 px-page md:grid-cols-12 md:items-end">
+          <h3 id="for-the-garden" className="text-statement md:col-span-8">
+            For the garden
+          </h3>
+          <p className="max-w-[34ch] pb-1 text-say md:col-span-4">
+            What stands, walks and fights there. All of it is made in Blender.
+          </p>
+        </div>
+        <RenderWall rows={wall} sets={renders} />
+        <p className="mt-10 px-page text-say">
+          <SiteLink href="/3d" className="act">
+            See every render
+          </SiteLink>
+        </p>
+      </section>
       <div className="mt-[clamp(4rem,12vh,8rem)] px-page">
         <ProjectRows title="Games" projects={games} />
       </div>

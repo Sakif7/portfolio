@@ -862,19 +862,27 @@
     outline-offset: -6px;
   }
 
-  .blade-line {
-    display: block;
+  /* It takes no room until it's asked for, so the names stand on one line. */
+  .blade-line,
+  .line-in {
+    display: grid;
+    grid-template-rows: 0fr;
     opacity: 0;
-    transform: translateY(0.4rem);
     transition:
       opacity 0.35s linear,
-      transform 0.6s var(--ease-out-expo);
+      grid-template-rows 0.6s var(--ease-out-expo);
+
+    & > span {
+      overflow: hidden;
+    }
   }
 
   .blade:hover .blade-line,
-  .blade:focus-within .blade-line {
+  .blade:focus-within .blade-line,
+  .stand:hover .line-in,
+  .stand:focus-within .line-in {
+    grid-template-rows: 1fr;
     opacity: 1;
-    transform: none;
   }
 
   /* On a phone they stand in a row to swipe through. */
@@ -915,7 +923,296 @@
     }
 
     .blade-line {
+      grid-template-rows: 1fr;
       opacity: 1;
+    }
+  }
+
+  /* The garden's renders under them (render-wall.tsx): more rows, not so tall. */
+  .wall {
+    display: grid;
+    gap: 10px;
+    margin-top: clamp(2rem, 6svh, 4rem);
+
+    & > * {
+      view-timeline: --row block;
+    }
+  }
+
+  .blades-low {
+    --tall: clamp(17rem, 47svh, 36rem);
+
+    & .blade {
+      @media (min-width: 64rem) {
+        &:hover,
+        &:focus-within {
+          flex-grow: 1.4;
+        }
+      }
+    }
+
+    & .blade-link {
+      width: 100%;
+      text-align: left;
+      cursor: zoom-in;
+    }
+
+    & .blade-picture {
+      width: var(--wide, calc(18vw + 162vw / var(--many)));
+      object-position: 50% calc(var(--level, 50) * 1%);
+    }
+
+    @media (min-width: 64rem) {
+      & .blade-words {
+        max-width: 26rem;
+      }
+    }
+  }
+
+  /* As a row comes up the page, its panels open one after the other. */
+  .blades-low .blade,
+  .stand-pane {
+    --open: 1;
+    clip-path: polygon(
+      var(--over) 0,
+      calc(var(--over) + (100% - var(--over)) * var(--open)) 0,
+      calc((100% - var(--over)) * var(--open)) 100%,
+      0 100%
+    );
+  }
+
+  /*
+   * A line-up: figures before leaning panels, taller than the panels are.
+   * Looked at, a panel opens and turns red from below, and its figure steps
+   * forward.
+   */
+  .line-up {
+    --tall: clamp(15rem, calc(72svh - var(--many) * 4.5svh), 38rem);
+    --over: calc(var(--slant) * var(--tall));
+    --out: calc(var(--tall) * 0.24); /* so far they stand out at the top */
+    --foot: 4.25rem; /* room for a name under the feet */
+    display: flex;
+    height: calc(var(--tall) + var(--out));
+    padding-top: var(--out);
+    margin-inline: calc(var(--over) * -0.62);
+    margin-top: 1rem;
+    isolation: isolate;
+  }
+
+  .line-up-giant {
+    --tall: clamp(17rem, 60svh, 44rem);
+    --out: calc(var(--tall) * 0.36);
+    --foot: 1.5rem;
+  }
+
+  .stand {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: calc(var(--over) * -1 + 10px);
+    pointer-events: none;
+    transition: flex-grow 0.9s var(--ease-out-expo);
+
+    &:first-child {
+      margin-left: 0;
+
+      & .stand-words {
+        left: calc(var(--over) * 0.62 + var(--spacing-page));
+      }
+    }
+
+    &:hover,
+    &:focus-within {
+      flex-grow: 1.35;
+    }
+  }
+
+  .stand-pane {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    overflow: hidden;
+    pointer-events: auto;
+    cursor: zoom-in;
+    background: linear-gradient(195deg, #333d46, #171c21 62%, #101418);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-racing);
+      transform: translateY(101%);
+      transition: transform 0.7s var(--ease-out-expo);
+    }
+
+    &:hover::before,
+    &:focus-visible::before,
+    .line-up-giant &::before {
+      transform: none;
+    }
+
+    &:focus-visible {
+      outline-offset: -6px;
+    }
+  }
+
+  .stand-figure {
+    position: absolute;
+    bottom: calc(var(--foot) - var(--tall) * 0.045);
+    left: 50%;
+    width: auto;
+    max-width: none;
+    height: calc((var(--tall) + var(--out) - var(--foot)) * 1.045);
+    transform: translateX(-50%);
+    transform-origin: 50% 92%;
+    transition: scale 0.9s var(--ease-out-expo);
+    z-index: 1; /* before every panel, not only its own */
+
+    .stand:hover &,
+    .stand:focus-within & {
+      z-index: 2;
+      scale: 1.06;
+    }
+  }
+
+  /* The outer two stand a little further in: their panels run off the page. */
+  .stand:not(:only-child) {
+    &:first-child .stand-figure {
+      left: calc(50% + var(--over) * 0.12);
+    }
+
+    &:last-child .stand-figure {
+      left: calc(50% - var(--over) * 0.2);
+    }
+  }
+
+  .stand-words {
+    position: absolute;
+    left: calc(var(--over) * 0.1 + 1.25rem);
+    bottom: 1rem;
+    z-index: 3;
+    max-width: 18rem;
+    color: #fff;
+
+    & > :first-child {
+      white-space: nowrap;
+    }
+  }
+
+  .line-up-giant .stand-words {
+    bottom: 1.5rem;
+  }
+
+  /* On a phone these are rows to swipe through too. */
+  @media (max-width: 63.99rem) {
+    .blades-low {
+      --tall: min(100vw, 48svh);
+
+      & .blade-picture {
+        width: var(--wide, 210%);
+      }
+    }
+
+    .line-up {
+      --tall: min(92vw, 44svh);
+      --over: 3.25rem;
+      --foot: 6rem;
+      margin-inline: 0;
+      padding-inline: var(--spacing-page);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      scroll-padding-inline: var(--spacing-page);
+    }
+
+    .line-up-giant {
+      --tall: min(110vw, 52svh);
+      --over: calc(var(--slant) * var(--tall));
+      --foot: 7.5rem;
+      margin-inline: calc(var(--over) * -0.62);
+      padding-inline: 0;
+      overflow: visible;
+    }
+
+    .stand:not(:only-child) {
+      flex: 0 0 min(66vw, 24rem);
+      scroll-snap-align: start;
+
+      & .stand-words {
+        left: 1.5rem;
+      }
+
+      & .stand-figure {
+        left: 50%;
+      }
+    }
+
+    .stand-words {
+      max-width: 13rem;
+    }
+
+    .line-in {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+  }
+
+  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .blades-low .blade,
+      .stand-pane {
+        animation: open-up linear both;
+        animation-timeline: --row;
+        animation-range: entry calc(12% + var(--place) * 9%) entry
+          calc(66% + var(--place) * 9%);
+      }
+
+      .stand-figure {
+        animation: step-out linear both;
+        animation-timeline: --row;
+        animation-range: entry calc(24% + var(--place) * 9%) entry
+          calc(80% + var(--place) * 9%);
+      }
+
+      /* The giant's panel fills with red instead. */
+      .line-up-giant .stand-pane {
+        animation: none;
+
+        &::before {
+          animation: fill-up linear both;
+          animation-timeline: --row;
+          animation-range: entry 45% contain 15%;
+        }
+      }
+    }
+  }
+
+  @keyframes open-up {
+    from {
+      --open: 0;
+    }
+    to {
+      --open: 1;
+    }
+  }
+
+  @keyframes step-out {
+    from {
+      opacity: 0;
+      translate: 0 9%;
+    }
+    to {
+      opacity: 1;
+      translate: none;
+    }
+  }
+
+  @keyframes fill-up {
+    from {
+      transform: translateY(101%);
+    }
+    to {
       transform: none;
     }
   }
@@ -1190,6 +1487,12 @@
 }
 
 /* Typed, so a scroll can move it. */
+@property --open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 @property --split {
   syntax: "<percentage>";
   inherits: true;
