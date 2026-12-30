@@ -9,6 +9,8 @@ export interface ImageAsset {
   height: number;
   /** Where its subject stands, in percent from the left, for a narrow crop. */
   focus?: number;
+  /** The same for a low crop: which part stays in view, in percent from the top. */
+  level?: number;
 }
 
 export interface FileAsset {

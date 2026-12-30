@@ -31,6 +31,8 @@ export default async function HomePage() {
     getWall(),
     getRenders(),
   ]);
+  // The mascot is no sword: he stands further down, on his own.
+  const guest = models.find((model) => model.slug === "telimedo-buddy");
   const games = index.filter((project) => project.category === "game");
   const rest = index.filter((project) => project.category !== "game");
 
@@ -58,7 +60,8 @@ export default async function HomePage() {
       />
       <AfterWork
         line={profile.bio[2]}
-        models={models}
+        models={models.filter((model) => model !== guest)}
+        guest={guest}
         wall={wall}
         renders={renders}
         games={games}

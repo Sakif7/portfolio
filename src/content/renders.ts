@@ -498,6 +498,51 @@ export const wall: WallRow[] = [
     ],
   },
   {
+    kind: "line-up",
+    items: [
+      step(
+        "four-swords",
+        "sword-sabre",
+        531,
+        1240,
+        "Long sabre",
+        "For the jet.",
+      ),
+      step(
+        "four-swords",
+        "sword-frame",
+        569,
+        1240,
+        "Frame blade",
+        "For the halo of blades.",
+      ),
+      step(
+        "four-swords",
+        "sword-spine",
+        562,
+        1240,
+        "Spine blade",
+        "For the knife wings.",
+      ),
+      step(
+        "four-swords",
+        "sword-cleaver",
+        598,
+        1240,
+        "Cleaver",
+        "For the Kuro-Oni suit.",
+      ),
+      step(
+        "kuro-oni-blades",
+        "sword-greatsword",
+        524,
+        1240,
+        "Greatsword",
+        "For Kuro-Oni itself.",
+      ),
+    ],
+  },
+  {
     kind: "windows",
     items: [
       show(
@@ -514,10 +559,60 @@ export const wall: WallRow[] = [
         at: [58, 46],
         wide: 2.2,
       }),
-      show("four-swords", "The big swords", "One for each suit.", {
-        at: [47, 50],
-        wide: 1.9,
+      show("palm", "The palm", "The quick way to fire.", {
+        at: [46, 40],
+        wide: 1.1,
       }),
+      show("arm-blade", "The blade", "Or the arm folds out into one.", {
+        at: [54, 38],
+        wide: 1.1,
+      }),
+    ],
+  },
+  {
+    kind: "line-up",
+    items: [
+      step(
+        "armour-crimson",
+        "armour-crimson",
+        658,
+        1240,
+        "Crimson",
+        "What he wears every day.",
+      ),
+      step(
+        "armour-blades",
+        "armour-blades",
+        629,
+        1240,
+        "Blades",
+        "An arm of long knives.",
+      ),
+      step(
+        "armour-dragon",
+        "armour-dragon",
+        641,
+        1240,
+        "Dragon",
+        "Scales, claws and a horn.",
+      ),
+      step(
+        "armour-oni",
+        "armour-oni",
+        639,
+        1240,
+        "Oni",
+        "Red bands, golden horns.",
+      ),
+      step(
+        "both-blades",
+        "both-blades",
+        1026,
+        1151,
+        "Both blades",
+        "The sword, and the arm.",
+      ),
+      step("cloak", "cloak", 622, 1240, "The cloak", "Hood up, mask on."),
     ],
   },
   {
@@ -584,6 +679,24 @@ export const wall: WallRow[] = [
   {
     kind: "windows",
     items: [
+      show("robot-arms", "The robot arms", "They weld the machines together.", {
+        at: [50, 48],
+      }),
+      show(
+        "table-of-light",
+        "The table of light",
+        "It draws what comes next.",
+        { at: [52, 45] },
+      ),
+      show("desk", "The desk", "Where all of it is planned.", { at: [50, 42] }),
+      show("test-range", "The test range", "For trying out a new blade.", {
+        at: [42, 48],
+      }),
+    ],
+  },
+  {
+    kind: "windows",
+    items: [
       show(
         "house-in-the-evening",
         "The house",
@@ -594,6 +707,7 @@ export const wall: WallRow[] = [
       show("festival", "The festival", "Ramen, goldfish and fireworks.", {
         at: [46, 40],
       }),
+      show("market", "The night market", "Open until late.", { at: [52, 50] }),
       show("the-hall", "The hall", "Where Kuro-Oni stands.", { at: [50, 38] }),
     ],
   },

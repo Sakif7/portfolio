@@ -559,6 +559,26 @@ export const projects: Project[] = [
     status: "live",
   },
   {
+    slug: "crimson-katana",
+    title: "Crimson katana",
+    category: "3d",
+    summary: "My own sword: clear red glass with its machinery inside.",
+    description:
+      "My own sword. The blade is clear red, and you can see the machinery inside it.",
+    stack: ["Blender"],
+    cover: {
+      src: "/images/projects/crimson-katana.webp",
+      alt: "Render of a katana with a clear red blade standing in a rock at the edge of a lake, a full moon behind it, its black scabbard lying at its foot",
+      width: 2560,
+      height: 1440,
+      focus: 51,
+      level: 24,
+    },
+    links: [],
+    featured: false,
+    status: "live",
+  },
+  {
     slug: "telimedo-buddy",
     title: "Telimedo buddy",
     category: "3d",

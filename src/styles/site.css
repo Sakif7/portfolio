@@ -834,6 +834,7 @@
     max-width: none;
     height: 100%;
     object-fit: cover;
+    object-position: 50% calc(var(--level, 50) * 1%);
     transform: translateX(calc(var(--focus, 50) * -1%));
   }
 
@@ -1099,6 +1100,14 @@
     }
   }
 
+  /* The more there are in a row, the smaller their names. */
+  .wall-name {
+    font-size: clamp(1.375rem, 0.65rem + 6.2vw / var(--many), 3rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    font-weight: 550;
+  }
+
   .line-up-giant .stand-words {
     bottom: 1.5rem;
   }
@@ -1214,6 +1223,67 @@
     }
     to {
       transform: none;
+    }
+  }
+
+  /* Telimedo's mascot, in the light of his own studio. */
+  .guest {
+    --tall: clamp(20rem, 62svh, 42rem);
+    --over: calc(var(--slant) * var(--tall));
+    position: relative;
+    display: block;
+    height: var(--tall);
+    margin: clamp(4rem, 12vh, 8rem) calc(var(--over) * -0.62) 0;
+    background-color: #e0f6f8;
+    color: var(--color-obsidian);
+    clip-path: polygon(
+      var(--over) 0,
+      100% 0,
+      calc(100% - var(--over)) 100%,
+      0 100%
+    );
+
+    &:focus-visible {
+      outline-offset: -6px;
+    }
+  }
+
+  .guest-picture {
+    position: absolute;
+    top: 50%;
+    left: 62%;
+    width: auto;
+    max-width: none;
+    height: 112%;
+    transform: translate(-50%, -50%);
+    transition: scale 0.9s var(--ease-out-expo);
+
+    .guest:hover & {
+      scale: 1.04;
+    }
+  }
+
+  .guest-words {
+    position: absolute;
+    left: calc(var(--over) * 0.62 + var(--spacing-page));
+    bottom: 2rem;
+    max-width: 24rem;
+  }
+
+  @media (max-width: 63.99rem) {
+    .guest {
+      --tall: min(130vw, 64svh);
+    }
+
+    .guest-picture {
+      top: 40%;
+      left: 56%;
+      height: 96%;
+    }
+
+    .guest-words {
+      bottom: 1.5rem;
+      max-width: 18rem;
     }
   }
 

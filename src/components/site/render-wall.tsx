@@ -76,7 +76,7 @@ export function RenderWall({
                       }
                     />
                     <span className="blade-words">
-                      <span className="block text-large">{item.title}</span>
+                      <span className="wall-name block">{item.title}</span>
                       <span className="blade-line text-plain">
                         <span>{item.line}</span>
                       </span>
@@ -134,7 +134,7 @@ function Stand({
       <p className="stand-words">
         <span
           id={id}
-          className={cn("block", giant ? "text-statement" : "text-large")}
+          className={cn("block", giant ? "text-statement" : "wall-name")}
         >
           {item.title}
         </span>

@@ -8,20 +8,26 @@ import { RENDER_QUALITY } from "./render-quality";
 import { RenderWall } from "./render-wall";
 import { SiteLink } from "./site-link";
 
+/** The mascot's picture, its backdrop faded into the colour of his band. */
+const GUEST_PICTURE = "/images/projects/telimedo-buddy-band.webp";
+
 /**
- * The night side, after the work: his models as three leaning windows, side
+ * The night side, after the work: his three swords as leaning windows, side
  * by side at the cut's own angle, the one you look at opening wider; under
- * them what he made for the garden, and then the games.
+ * them what he made for the garden, Telimedo's mascot, and then the games.
  */
 export function AfterWork({
   line,
   models,
+  guest,
   wall,
   renders,
   games,
 }: {
   line: string;
   models: Project[];
+  /** The one that isn't like the others: he has a band to himself. */
+  guest?: Project;
   /** The garden's renders that are shown here… */
   wall: WallRow[];
   /** …out of all of them. */
@@ -58,7 +64,10 @@ export function AfterWork({
                   sizes="(min-width: 64rem) 72vw, 150vw"
                   className="blade-picture"
                   style={
-                    { "--focus": model.cover.focus ?? 50 } as CSSProperties
+                    {
+                      "--focus": model.cover.focus ?? 50,
+                      "--level": model.cover.level ?? 50,
+                    } as CSSProperties
                   }
                 />
               ) : null}
@@ -88,6 +97,23 @@ export function AfterWork({
           </SiteLink>
         </p>
       </section>
+      {guest?.cover ? (
+        <SiteLink href="/3d" className="guest">
+          <Image
+            src={GUEST_PICTURE}
+            alt={guest.cover.alt}
+            width={guest.cover.width}
+            height={guest.cover.height}
+            quality={RENDER_QUALITY}
+            sizes="(min-width: 64rem) 70vw, 130vw"
+            className="guest-picture"
+          />
+          <span className="guest-words">
+            <span className="block text-statement">{guest.title}</span>
+            <span className="mt-2 block text-say">{guest.summary}</span>
+          </span>
+        </SiteLink>
+      ) : null}
       <div className="mt-[clamp(4rem,12vh,8rem)] px-page">
         <ProjectRows title="Games" projects={games} />
       </div>
