@@ -27,7 +27,7 @@ const FILES = [
   "  halo.mjs",
 ];
 const CODE = [
-  "// walk to the middle, the rest comes by itself",
+  "// he stands in the middle, the rest comes by itself",
   "export async function rise(him, suit, blade) {",
   "  await him.stance('iai');",
   "  crane.reach(him);",

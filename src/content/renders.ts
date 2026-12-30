@@ -51,7 +51,7 @@ export const renders: RenderSet[] = [
       ],
       [
         wide(
-          "hall",
+          "the-hall",
           "The hall",
           "The hall under the workshop: Kuro-Oni on its platform before a round window, between red lamps",
         ),
@@ -83,14 +83,51 @@ export const renders: RenderSet[] = [
     ],
   },
   {
+    title: "The lab",
+    line: "Under the workshop, behind the lift: a dock where the suits wait in glass, and machines that build machines.",
+    rows: [
+      [
+        wide(
+          "dock",
+          "The dock",
+          "A round hall underground: four suits in glass cases round a lit platform, robot arms folded under the ceiling, a red reactor at the back",
+        ),
+      ],
+      [
+        wide(
+          "robot-arms",
+          "Robot arms",
+          "Two red robot arms weld a small samurai machine together behind a railing",
+        ),
+        wide(
+          "table-of-light",
+          "The table of light",
+          "A round table draws Kuro-Oni in red lines of light; model kits stand in the cabinet behind it",
+        ),
+      ],
+      [
+        wide(
+          "desk",
+          "The desk",
+          "A desk with three screens: a wire drawing of Kuro-Oni, lines of code, and the gauges of the lab",
+        ),
+        wide(
+          "test-range",
+          "The test range",
+          "Sakif throws a red crescent of light down a shooting range, and the targets swing",
+        ),
+      ],
+    ],
+  },
+  {
     title: "Sakif",
     line: "Me, in low poly, with a metal arm that opens into a cannon or folds out into a blade.",
     rows: [
       [
         wide(
-          "cannon",
+          "cannon-braced",
           "The cannon",
-          "Sakif fires his metal arm as a cannon: a white and crimson beam across the whole picture",
+          "Sakif fires his metal arm as a cannon, the arm straight and his other hand holding it down: a white and crimson beam",
         ),
       ],
       [
@@ -118,29 +155,56 @@ export const renders: RenderSet[] = [
     ],
   },
   {
-    title: "Four armours",
-    line: "In the garden he changes from one into the other, plate by plate.",
+    title: "Four suits",
+    line: "Each is a whole set, with its own arms and legs, its own way to fly and a cannon of its own. At the dock they form on him out of splinters.",
     rows: [
       [
+        wide(
+          "power-up",
+          "Powering up",
+          "Sakif low in his iai stance on the platform: red splinters run over his arms and legs and lock into armour, robot hands above him",
+        ),
+      ],
+      [
         figure(
-          "armour-crimson",
-          "Crimson",
-          "The Crimson armour: a slim steel arm and shin plates with thin red lines",
+          "set-oni",
+          "Kuro-Oni",
+          "In the air before a pale moon, in white, black and red armour with claws for feet, a broad cleaver on his shoulder",
         ),
         figure(
-          "armour-blades",
-          "Blades",
-          "The Blades armour: the arm is made of long knives that fan out at the shoulder",
+          "set-wings",
+          "Knife wings",
+          "In flight with two great wings made of black blades, a sword like a spine in his hand",
         ),
         figure(
-          "armour-dragon",
-          "Dragon",
-          "The Dragon armour: scales and claws, with horns at the shoulder",
+          "set-jet",
+          "Jet",
+          "Hovering on swept black wings, a long curved sabre in both hands",
         ),
         figure(
-          "armour-oni",
-          "Oni",
-          "The Oni armour: red glowing bands, with golden horns at shoulder and knee",
+          "set-halo",
+          "Halo of blades",
+          "Hovering with six long blades round him like a halo, scales on his arms and legs, an open frame of a sword in his hand",
+        ),
+      ],
+    ],
+  },
+  {
+    title: "The swords",
+    line: "His katana has a clear red blade with its machinery showing. With a suit on, it grows into one of the four big ones.",
+    rows: [
+      [
+        strip(
+          "katana",
+          "The katana",
+          "A katana with a translucent red blade, small machine parts inside it, and its black scabbard below",
+        ),
+      ],
+      [
+        wide(
+          "four-swords",
+          "Long sabre, frame blade, spine blade, cleaver",
+          "Four swords almost as long as a man, one above the other: a curved sabre, an open frame, a row of vertebrae and a broad cleaver",
         ),
       ],
     ],
@@ -174,42 +238,29 @@ export const renders: RenderSet[] = [
     ],
   },
   {
-    title: "Flight suits",
-    line: "The same for the whole body, and made to fly.",
+    title: "Four armours",
+    line: "The arms and legs that came before the suits. Crimson is what he still wears every day.",
     rows: [
       [
         figure(
-          "suit-oni",
-          "Kuro-Oni",
-          "Hovering before a pale moon in white, black and red armour, with two engines and an armoured tail",
+          "armour-crimson",
+          "Crimson",
+          "The Crimson armour: a slim steel arm and shin plates with thin red lines",
         ),
         figure(
-          "suit-wings",
-          "Knife wings",
-          "In flight with two great wings made of black blades with red edges",
+          "armour-blades",
+          "Blades",
+          "The Blades armour: the arm is made of long knives that fan out at the shoulder",
         ),
         figure(
-          "suit-jet",
-          "Jet",
-          "From behind, hovering: swept white wings with red fire under them",
+          "armour-dragon",
+          "Dragon",
+          "The Dragon armour: scales and claws, with horns at the shoulder",
         ),
         figure(
-          "suit-halo",
-          "Halo of blades",
-          "Hovering with six long blades standing round him like a halo",
-        ),
-      ],
-    ],
-  },
-  {
-    title: "The sword",
-    line: "A clear red blade with its machinery showing, and the scabbard it comes out of.",
-    rows: [
-      [
-        strip(
-          "katana",
-          "The sword",
-          "A katana with a translucent red blade, small machine parts inside it, and its black scabbard below",
+          "armour-oni",
+          "Oni",
+          "The Oni armour: red glowing bands, with golden horns at shoulder and knee",
         ),
       ],
     ],
