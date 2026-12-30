@@ -218,17 +218,18 @@ export class Chips {
 
 // ---- smoke: round puffs that are eaten up from their edge. Two tones, as if
 // they were painted
-const SMOKE_V = `attribute vec4 iP, iV, iC; uniform float now; varying vec2 vP; varying float vT, vS, vK;
+const SMOKE_V = `attribute vec4 iP, iV, iC; uniform float now; varying vec2 vP; varying float vT, vS, vK, vH;
 void main() { float t = now - iP.w, s = t / iV.w; vT = s; vS = iC.y; vK = iC.z; vP = position.xy; if (t < 0. || s >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  vec3 p = iP.xyz + iV.xyz * (1. - exp(-2.6 * t)) / 2.6 + vec3(.05, .22, -.03) * t * t; vec4 q = viewMatrix * vec4(p, 1.); float a = iC.y * 6.28 + t * (iC.y - .5) * 2.; q.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * iC.x * (.35 + .95 * (1. - exp(-5. * s))); gl_Position = projectionMatrix * q; }`;
+  vec3 p = iP.xyz + iV.xyz * (1. - exp(-2.6 * t)) / 2.6 + vec3(.05, .22, -.03) * t * t; vec4 q = viewMatrix * vec4(p, 1.); float a = iC.y * 6.28 + t * (iC.y - .5) * 2.; vec2 o = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * iC.x * (.35 + .95 * (1. - exp(-5. * s))); q.xy += o;
+  vH = p.y + dot(viewMatrix[1].xy, o) - iC.w; gl_Position = projectionMatrix * q; }`;
 const SMOKE_F = /* glsl */ `
-uniform vec3 light, dark, rim; varying vec2 vP; varying float vT, vS, vK;
+uniform vec3 light, dark, rim; varying vec2 vP; varying float vT, vS, vK, vH;
 float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   float r = length(vP), v = n(vP * 1.9 + vS * 31.) * .62 + n(vP * 4.3 - vS * 17.) * .38, body = 1. - r - (v - .30) * .62 - vT * vT * .95; if (body < 0.) discard;
   // lit from above; while it is young the light of the shot is still in it
-  float up = smoothstep(-.34, .34, vP.y * .6 + (v - .5) * .9), a = smoothstep(0., .22, body) * mix(.62, .30, vT) * vK, glow = pow(1. - vT, 5.) * mix(.95, .35, up);
+  float up = smoothstep(-.34, .34, vP.y * .6 + (v - .5) * .9), a = smoothstep(0., .22, body) * mix(.62, .30, vT) * vK * smoothstep(0., .38, vH), glow = pow(1. - vT, 5.) * mix(.95, .35, up);
   gl_FragColor = vec4(mix(mix(dark, light, up), rim, glow) * a, a); }`;
 
 // ---- fire: tongues that are eaten up from their edge, white hot where they
@@ -308,6 +309,8 @@ export class Smoke {
    * @param way   where it goes, in metres a second
    * @param size  how large each puff gets
    * @param slow  how soon the air stops it; only for fire
+   * @param floor how high the ground is: there smoke gets thin, so that no edge
+   *              is seen where it stands on it
    * @param even  0 to 1: how much they all fly at one speed
    */
   puff(
@@ -322,6 +325,7 @@ export class Smoke {
       k = 1,
       slow = 2.2,
       even = 0,
+      floor = -99,
     } = {},
   ) {
     const rnd = (x) => (Math.random() * 2 - 1) * x;
@@ -349,7 +353,7 @@ export class Smoke {
         size * (0.6 + Math.random() * 0.7),
         Math.random(),
         k,
-        slow,
+        this.burns ? slow : floor,
       );
       this.until = Math.max(this.until, this.clock + l + 0.1);
     }

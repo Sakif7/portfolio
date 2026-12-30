@@ -310,6 +310,36 @@ export class Dolls {
     }
   }
 
+  /** Cut from afar: see Cutting. */
+  cleave(high, n, way, side) {
+    const met = [];
+    for (const d of this.list) {
+      const y = d.top > 0.7 ? high(d.at) : null;
+      if (y === null || y - d.at.y < 0.45) continue;
+      const at = new V(d.at.x, Math.min(y, d.at.y + d.top - 0.12), d.at.z);
+      this.cut(d, at, n, way, side);
+      met.push(at);
+    }
+    return met;
+  }
+
+  /** Cut several times at once: see Targets. */
+  mince(near, across, some) {
+    return this.list
+      .filter((d) => near(d) && d.top > 0.9)
+      .flatMap((d) =>
+        [1.42, 1.12, 0.8].map((k) => {
+          const y = k + (Math.random() - 0.5) * 0.12;
+          const at = new V(d.at.x, d.at.y + y, d.at.z);
+          return {
+            y,
+            act: () =>
+              y < d.top - 0.05 && this.cut(d, at, across(), some(), some()),
+          };
+        }),
+      );
+  }
+
   cut(d, at, n, moved, along) {
     const back = d.turn.clone().invert();
     const p = at.clone().sub(d.at).applyQuaternion(back);

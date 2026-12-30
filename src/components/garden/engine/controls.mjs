@@ -23,6 +23,10 @@ const PRESS = {
   KeyT: "armour",
   KeyZ: "suit",
   KeyY: "wings",
+  Digit1: "skill1",
+  Digit2: "skill2",
+  Digit3: "skill3",
+  Digit4: "skill4",
 };
 /** What goes on for as long as its key is down. */
 const HELD = ["cut", "arm"];
@@ -63,6 +67,9 @@ const PAD = {
   14: "blade",
   15: "fang",
 };
+// with the right trigger held, the four buttons are the skills of his sword
+const TRIGGER = 7;
+const SKILLS = { 0: "skill1", 1: "skill2", 2: "skill3", 3: "skill4" };
 
 export class Controls {
   /**
@@ -98,6 +105,7 @@ export class Controls {
     this.stick = null; // a thumb on the left half of a touch screen
     this.fingers = new Map();
     this.pads = new Set();
+    this.trigger = false; // the right one is held
     this.thumb = { x: 0, y: 0 }; // the left stick
     this.pushed = null; // which way it points, until it comes back
     this.posing = false; // photo mode: the arrows go through the poses
@@ -392,12 +400,17 @@ export class Controls {
       pace: run ? "sprint" : this.walk ? "walk" : "run",
       turn: this.turn,
       zoom: this.wheel,
-      up: this.on && (this.keys.has("Space") || this.pads.has("0")),
-      down: this.on && (this.keys.has("KeyC") || this.pads.has("1")),
+      up: this.on && (this.keys.has("Space") || this.lone("0")),
+      down: this.on && (this.keys.has("KeyC") || this.lone("1")),
     };
     this.turn = [0, 0];
     this.wheel = 1;
     return out;
+  }
+
+  /** Is this button of the gamepad held, without the trigger? */
+  lone(i) {
+    return this.pads.has(i) && !this.trigger;
   }
 
   pad(dt) {
@@ -410,6 +423,7 @@ export class Controls {
     this.thumb = { x, y };
     if (Math.hypot(x, y) > 0.4 || p.buttons.some((b) => b.pressed))
       this.use(/054c|playstation|dual ?s/i.test(p.id) ? "ps" : "pad");
+    this.trigger = !!p.buttons[TRIGGER]?.pressed;
     for (const [i, name] of Object.entries(PAD)) {
       const on = p.buttons[i]?.pressed;
       const was = this.pads.has(i);
@@ -444,10 +458,7 @@ export class Controls {
       y,
       lx: soft(p.axes[2]) * Math.abs(p.axes[2]),
       ly: soft(p.axes[3]) * Math.abs(p.axes[3]),
-      run:
-        p.buttons[5]?.pressed ||
-        p.buttons[7]?.pressed ||
-        p.buttons[10]?.pressed,
+      run: p.buttons[5]?.pressed || p.buttons[10]?.pressed,
     };
   }
 
@@ -461,6 +472,7 @@ export class Controls {
         this.press(name);
       } else this.press(way ?? PANEL[i] ?? name);
     } else if (this.posing) this.press(ARROW[i] ?? PANEL[i] ?? name);
+    else if (this.trigger && SKILLS[i]) this.press(SKILLS[i]);
     // in the air this one goes down, and that one gets him out of the way
     else if (this.flying && i === "1") return;
     else if (this.flying && i === "4") this.press("dodge");

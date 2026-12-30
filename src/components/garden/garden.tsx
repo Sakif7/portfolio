@@ -380,9 +380,11 @@ export function Garden({
         return setStone(detail);
       case "range":
         return setRange(detail);
-      case "arm": {
+      case "arm":
+      case "skill": {
+        const did = what === "skill" ? what : detail;
         const { arm: tried } = recall();
-        if (!tried.includes(detail)) remember({ arm: [...tried, detail] });
+        if (!tried.includes(did)) remember({ arm: [...tried, did] });
         return;
       }
       case "stamping":

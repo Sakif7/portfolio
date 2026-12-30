@@ -369,6 +369,43 @@ export class Cutting {
     }
   }
 
+  /**
+   * Cut from afar. high(at): how high the cut goes past there, or null; n: what
+   * it lies across, way: where it goes. Returns where it went through.
+   */
+  cleave(high, n, way) {
+    const met = [];
+    if (!this.group.visible) return met;
+    n = n.clone();
+    n.y = Math.max(n.y, 0.5);
+    n.normalize();
+    for (const p of this.poles) {
+      const y = p.top > 0.3 ? high(p.at) : null;
+      if (y === null) continue;
+      const h = Math.min(y - p.at.y - FOOT, p.top - 0.12);
+      if (h < 0.14) continue;
+      this.cut(p, h, n, way);
+      met.push(new V(p.at.x, p.at.y + FOOT + h, p.at.z));
+    }
+    return met;
+  }
+
+  /** Cut several times at once: see Targets. */
+  mince(near, across, some) {
+    if (!this.group.visible) return [];
+    return this.poles
+      .filter((p) => near(p) && p.top > 0.45)
+      .flatMap((p) =>
+        [0.8, 0.52, 0.27].map((k) => {
+          const h = p.top * (k + (Math.random() - 0.5) * 0.12);
+          return {
+            y: h,
+            act: () => h < p.top - 0.06 && this.cut(p, h, across(), some()),
+          };
+        }),
+      );
+  }
+
   /** The sword is home: now everything falls, from the top down. */
   drop() {
     const list = this.due.sort((a, b) => b.h - a.h);

@@ -16,6 +16,8 @@ const soft = (x) => {
 };
 const HOLD = ["cc_sword", "cc_sword_case", "cc_sword_sheathed"];
 const [, CASE, SWORD] = HOLD;
+/** How high his hips are when he stands, in metres. */
+const STANDS = 0.96;
 const UP = new V(0, 1, 0);
 /** All of his metal arm. */
 export const LEFT =
@@ -211,6 +213,7 @@ export class Walker {
     this.grip = null; // for how long the key for his sword is down
     this.out = false; // the sword is in his hand
     this.carry = 0; // 0: moves of empty hands, 1: moves with the sword out
+    this.homing = false; // after his skill the sword goes home
     this.then = null; // the pose that waits for the sword to be drawn or put away
     this.phase = 0;
     this.speed = 0;
@@ -314,7 +317,8 @@ export class Walker {
     const e = { sword: false, arm: false };
     for (const m of [this.arms, this.act]) {
       const o = m && this.once[m.name];
-      if (!o?.bite || m.t < o.bite[0] || m.t > o.bite[1]) continue;
+      const in_ = ([a, b]) => m.t >= a && m.t <= b;
+      if (!o?.bite || !(in_(o.bite) || o.more?.some(in_))) continue;
       if (o.edge !== "arm") e.sword = true;
       // the other arm goes along, and cuts with it
       if (o.edge === "arm" || (this.bladed && this.out)) e.arm = true;
@@ -363,6 +367,12 @@ export class Walker {
     if (this.dodging) return a.t < 0.1;
     if (this.fires) return a.t < this.once[a.name].fire;
     return this.cutting && a.t < this.once[a.name].bite[0] + 0.02;
+  }
+
+  /** One of his skills has begun and hasn't left the blade: he still aims. */
+  get aims() {
+    const o = this.once[this.act?.name];
+    return o?.cast !== undefined && this.act.t < o.cast;
   }
 
   /** All of him is behind a shot out of his metal arm. */
@@ -439,11 +449,11 @@ export class Walker {
   }
 
   // in the air his arms cut alone, two ways in turn
-  slash() {
+  slash(as) {
     const u = this.arms;
-    if (u?.air) u.next = true;
-    if (u) return;
-    const name = this.out ? "cut_1" : (this.bladed?.cut ?? "iai_1");
+    if (u?.air && !as) u.next = true;
+    if (u) return false;
+    const name = as ?? (this.out ? "cut_1" : (this.bladed?.cut ?? "iai_1"));
     this.arms = {
       name,
       t: this.once[name].hold ?? 0,
@@ -451,6 +461,46 @@ export class Walker {
       told: {},
       air: true,
     };
+    return true;
+  }
+
+  /**
+   * One of the skills of his sword: see skills/. Out of a cut it follows without
+   * a stop. With the sword at home he draws it for that, if it has no way of its
+   * own out of the scabbard, and puts it away again.
+   */
+  skill(what) {
+    const a = this.act;
+    const home = !this.out || !!a?.name.startsWith("iai_");
+    const [mine, own] = [`skill_${what}`, `iai_${what}`];
+    const name = (home || !this.once[mine]) && this.once[own] ? own : mine;
+    if (!this.once[name] || !this.clip(name)) return false;
+    this.giveWay();
+    // in the air only his arms do it. The storm is so quick that it's all of
+    // him: for that he stands, or the suit carries him
+    const jumps = a?.name === "jump";
+    if (what === "storm") {
+      if (jumps && !this.flies) return false;
+    } else if (jumps || this.flies) return this.slash(name);
+    if (this.arms && !this.arms.home) return false;
+    if (a && (this.cutting || this.dodging)) {
+      const { chain } = this.once[a.name];
+      if (chain !== undefined && a.t < chain + LATE) {
+        this.want = name;
+        return true;
+      }
+    } else if (this.busy && !(jumps && this.flies)) return false;
+    if (this.arms) {
+      this.arms = null;
+      this.show(false);
+    }
+    this.homing = false;
+    if (name === mine && !this.out) {
+      this.begin("draw", this.once.draw.fade);
+      this.want = name;
+      this.homing = true;
+    } else this.begin(name, this.once[name].fade);
+    return true;
   }
 
   // which cut comes after this one
@@ -509,6 +559,7 @@ export class Walker {
     if (this.arms || a?.name.startsWith("iai_") || a?.name === "sheathe")
       this.show(false);
     this.arms = this.want = this.then = this.grip = null;
+    this.homing = false;
     const name = this.out ? "sword_dodge" : "dodge";
     this.begin(name, POSE[a?.name]?.low ? 0.2 : this.once[name].fade);
     return true;
@@ -573,6 +624,12 @@ export class Walker {
       this.mix(this.sum, this.one, w, i === 0);
     });
     this.settle(this.sum);
+  }
+
+  // under a roof he can't go so high: only k of the way up from where he stands
+  lower(k) {
+    const y = this.nq + 1;
+    this.sum[y] -= Math.max(0, this.sum[y] - STANDS) * (1 - k);
   }
 
   settle(out) {
@@ -768,8 +825,10 @@ export class Walker {
     if (a) carried = this.advance(a, dt, m.speed);
     const now = this.act;
     if (now?.of) this.several(now);
-    else if (now) this.read(now.name, now.t, this.sum);
-    else if (this.flies) {
+    else if (now) {
+      this.read(now.name, now.t, this.sum);
+      if (now.low) this.lower(now.low);
+    } else if (this.flies) {
       this.flight.pose(t, dt);
       this.grab(this.sum);
     } else this.moving(t, dt, this.sum);
@@ -892,7 +951,8 @@ export class Walker {
       return 0;
     }
     // the longer he's in the air, the slower
-    a.t += dt * (this.airborne ? (this.float ?? 1) : (o.rate ?? 1));
+    const jumps = a.name === "jump" && this.airborne;
+    a.t += dt * (jumps ? (this.float ?? 1) : (o.rate ?? 1));
     const heavy = this.heavy === a.name;
     if (this.grip !== null && o.hold !== undefined) {
       if (was <= o.hold && a.t > o.hold) a.t = o.hold;
@@ -919,10 +979,12 @@ export class Walker {
     } else if (a.t >= (o.chain ?? Infinity) && this.follow(a, o, heavy)) {
       // the next one is on its way
     } else if (a.name === "draw" && a.t >= end && this.want) {
+      const next = this.want;
       this.want = null;
-      this.begin("cut_1", this.once.cut_1.fade);
+      this.begin(next, this.once[next].fade);
     } else if (a.t >= end || walks) {
       this.want = this.then = null;
+      const home = o.skill && this.homing;
       // his arms bring the sword home while he goes
       if (walks && o.arms && a.t < o.click + 0.1)
         this.arms = { name: a.name, t: a.t, k: 1, told: a.told, home: true };
@@ -930,6 +992,11 @@ export class Walker {
         null,
         a.name === "jump" ? 0.16 : speed > 0.05 ? 0.24 : o.to ? 0.32 : 0.4,
       );
+      // he had it in the scabbard before
+      if (home) {
+        this.homing = false;
+        this.sword(false);
+      }
     }
     // some moves go back; k: only a part of the way
     return (o.back ? step : Math.max(0, step)) * (a.k ?? 1);
@@ -955,13 +1022,16 @@ export class Walker {
     if (o.bite) once("swing", o.bite[0] - 0.05, m.name);
     once("fire", o.fire, m.name);
     once("stab", o.stab, m.name);
+    once("cast", o.cast, m.name);
+    for (const k in o.marks) once(k, o.marks[k], m.name);
     once("step", o.touch, { foot: 0, speed: 5.5 });
     if (m.name === "jump") {
       once("leave", o.leave);
       once("land", o.land);
     }
-    // the sword is where the clip has it
-    if (!c.shown || !/^(cut|iai)_/.test(o.of ?? m.name)) return;
+    // the sword is where the clip has it, as soon as he has come into the move
+    if (!c.shown || !/^(cut|iai|skill)_/.test(o.of ?? m.name)) return;
+    if (o.skill && this.fade.t < this.fade.sec && m === this.act) return;
     const out = c.shown.evaluate(clamp(m.t, 0, c.sec - 1e-4))[0] > 0.5;
     if (out !== this.out && (!o.to || m.t <= o.to)) {
       this.show(out);

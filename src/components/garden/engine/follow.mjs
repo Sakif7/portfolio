@@ -48,9 +48,12 @@ export class Follow {
     this.now = 3.9;
     this.side = SIDE; // to his right; below zero to his left
     this.near = 1; // how much of the way back it goes
+    this.rise = 0; // how much higher than usual it stands
+    this.tilt = 0; // and how much further up it looks, in radians
     /**
-     * Something may ask for another side of him, and closer: { side, near, to };
-     * to: what stays in the middle of the picture on the way there and back.
+     * Something may ask for another side of him, and closer: { side, near, to,
+     * rise, tilt }; to: what stays in the middle of the picture on the way there
+     * and back; rise and tilt: see above.
      */
     this.over = null;
     this.depth = 8; // how far off that is
@@ -79,6 +82,7 @@ export class Follow {
     this.idle = 9;
     this.side = SIDE;
     this.near = 1;
+    this.rise = this.tilt = 0;
     this.look(9, mover); // nine seconds pass at once: it has found its room
   }
 
@@ -121,6 +125,8 @@ export class Follow {
     this.side += aside;
     this.yaw = wrap(this.yaw + aside / this.depth);
     this.near += ((over?.near ?? 1) - this.near) * ease(dt, over ? 6 : 3);
+    this.rise += ((over?.rise ?? 0) - this.rise) * ease(dt, over ? 7 : 5);
+    this.tilt += ((over?.tilt ?? 0) - this.tilt) * ease(dt, over ? 5 : 3);
     const { at } = this;
     const flat = ease(dt, 13);
     at.x += (mover.p.x - at.x) * flat;
@@ -145,12 +151,17 @@ export class Follow {
     const { at, ground, eye, aim, camera, high, quick } = this;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    const cp = Math.cos(this.pitch);
-    const sp = Math.sin(this.pitch);
+    const pitch = clamp(this.pitch + this.tilt, -0.95, 0.62);
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
     const fast = clamp((mover.speed - 4.4) / 2.2, 0, 1) * (1 - high);
     const far = this.far * this.near + 0.45 * fast + high * (0.6 + 0.7 * quick);
     // over his shoulder; the pivot sits a little higher when looking down
-    const pivot = aim.set(at.x, at.y + 1.46 - 0.1 * sp - 0.2 * quick, at.z);
+    const pivot = aim.set(
+      at.x,
+      at.y + 1.46 - 0.1 * sp - 0.2 * quick + this.rise,
+      at.z,
+    );
     const right = new THREE.Vector3(-cos, 0, sin);
     const which = Math.sign(this.side) || 1;
     const out = Math.abs(this.side) * (1 - 0.45 * high);

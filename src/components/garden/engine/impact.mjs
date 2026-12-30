@@ -146,6 +146,7 @@ export class Impact {
           life: 0.75 + 0.5 * k,
           wild: 0.35,
           k: 0.42,
+          floor,
         },
       );
     }
@@ -157,8 +158,22 @@ export class Impact {
     const p = new V(at.x, floor + 0.05, at.z);
     this.dust(p, 1);
     this.ring(new V(at.x, floor + 0.12, at.z), new V(0, 1, 0), 2.6, 0.36, 0.45);
+    this.clods(p, on);
+    if (on === "grass") return;
+    const c = this.cracks.pop();
+    this.cracks.unshift(c);
+    c.mesh.position.copy(p).setY(floor + 0.015);
+    c.mesh.rotation.set(-Math.PI / 2, 0, Math.random() * 6);
+    Object.assign(c, { t: 0, sec: 4.2, size: [1.5, 1.5] });
+    c.mesh.material.uniforms.seed.value = Math.random();
+  }
+
+  /** Pieces of the ground fly up. on: what it is made of there. */
+  clods(p, on, much = 0) {
     const soft_ = on === "grass" || on === "gravel";
-    this.chips.throw(p, soft_ ? 34 : 18, new V(0, 2.6, 0), {
+    const n = much || (soft_ ? 34 : 18);
+    const k = much ? 1.6 : 1;
+    this.chips.throw(p, n, new V(0, 2.6 * k, 0), {
       tones: soft_
         ? [
             [0.05, 0.035, 0.02],
@@ -169,19 +184,12 @@ export class Impact {
             [0.16, 0.15, 0.14],
             [0.09, 0.085, 0.08],
           ],
-      size: [0.02, 0.06],
+      size: [0.02, 0.06 * k * k],
       thin: 0.7,
-      wild: 2.6,
+      wild: 2.6 * k,
       life: 2.2,
-      r: 0.35,
+      r: 0.35 * k,
     });
-    if (on === "grass") return;
-    const c = this.cracks.pop();
-    this.cracks.unshift(c);
-    c.mesh.position.copy(p).setY(floor + 0.015);
-    c.mesh.rotation.set(-Math.PI / 2, 0, Math.random() * 6);
-    Object.assign(c, { t: 0, sec: 4.2, size: [1.5, 1.5] });
-    c.mesh.material.uniforms.seed.value = Math.random();
   }
 
   update(dt) {

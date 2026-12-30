@@ -9,6 +9,8 @@ export const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 export const PACE = { walk: 1.75, run: 4.3, sprint: 6.6 };
 const WIDTH = 0.24;
+/** No key is down. */
+const STILL = { x: 0, y: 0, pace: "walk" };
 
 export class Mover {
   constructor(ground, walker) {
@@ -192,7 +194,9 @@ export class Mover {
 
   // in the air: only where he goes is decided elsewhere
   fly(t, dt, go, look) {
-    this.air.update(dt, go);
+    // (in his storm of cuts he is everywhere, and goes nowhere)
+    const stays = this.walker.act?.name === "iai_storm";
+    this.air.update(dt, stays ? STILL : go);
     this.push.set(0, 0, 0);
     this.was.set(0, 0, 0);
     this.aim = null;
@@ -214,6 +218,18 @@ export class Mover {
     if (!a) return null;
     const { act, cutting, fires, once } = this.walker;
     if (a.after && act === a.after) return null;
+    // one of his skills: only which way, and until it leaves the blade
+    if (a.way !== undefined) {
+      const { aims } = this.walker;
+      if (aims) a.seen = true;
+      if (!act || (a.seen && !aims)) {
+        this.aim = null;
+        return null;
+      }
+      const diff = wrap(a.way - this.yaw);
+      this.yaw += clamp(diff * (1 - Math.exp(-dt * 22)), -20 * dt, 20 * dt);
+      return null;
+    }
     // to shoot at it he only turns to it
     if (fires) {
       if (act.t > once[act.name].fire) {

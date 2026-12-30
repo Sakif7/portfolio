@@ -30,8 +30,14 @@ export function Hints() {
   );
 }
 
-/** What his metal arm and his armour can do, by what the garden calls it. */
+/** What his sword, his metal arm and his armour can do, by what the garden calls it. */
 const ARM: [what: string, key: string, says: string, pad: Pad][] = [
+  [
+    "skill",
+    "1 2 3 4",
+    "sword skills",
+    ["RT + A B X Y", "R2 + \u2715 \u25cb \u25a1 \u25b3"],
+  ],
   ["shot", "R", "blast", ["LT", "L2"]],
   ["ray", "Hold R", "cannon", ["Hold LT", "Hold L2"]],
   ["blade", "V", "blade", ["\u2190", "\u2190"]],

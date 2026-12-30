@@ -14,6 +14,11 @@ const KEYS: [key: string, what: string, pad?: Pad | null][] = [
   ["F", "draw the sword, put it away", ["LB", "L1"]],
   ["Click", "cut, again and again; hold it for a heavy one", ["X", "\u25a1"]],
   ["Right click", "dodge", ["B", "\u25cb"]],
+  [
+    "1, 2, 3, 4",
+    "skills of his sword: flying crescent, storm of cuts, leap, dragon",
+    ["RT + A, B, X, Y", "R2 + \u2715, \u25cb, \u25a1, \u25b3"],
+  ],
   ["R", "a blast out of his metal palm; hold it for the cannon", ["LT", "L2"]],
   [
     "V",

@@ -109,6 +109,7 @@ export class Picture {
         cloud: v(new THREE.Vector3(1, 1, 1)),
         glow: v(0.064),
         cool: v(0),
+        hush: v(0),
       }),
     };
     this.mirrored = new THREE.PerspectiveCamera();

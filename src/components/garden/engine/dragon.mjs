@@ -130,36 +130,7 @@ export class Dragon {
       this.make(L.goldV, L.goldF, { defines: { CARP: 1 } }),
     );
     this.carp.matrixAutoUpdate = false;
-    // its body: rings, each a little further back; and the crest on it
-    const p = [];
-    const index = [];
-    for (let i = 0; i < RINGS; i++)
-      for (let k = 0; k <= SIDES; k++) p.push(i, (k / SIDES) * Math.PI * 2, 0);
-    const n = SIDES + 1;
-    for (let i = 0; i < RINGS - 1; i++)
-      for (let k = 0; k < SIDES; k++) {
-        const o = i * n + k;
-        index.push(o, o + 1, o + n, o + 1, o + n + 1, o + n);
-      }
-    const from = p.length / 3;
-    for (let i = 0; i < RINGS; i++) p.push(i, 0, 1, i, 1, 1);
-    for (let i = 0; i < RINGS - 1; i++) {
-      const o = from + i * 2;
-      index.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
-    }
-    // two long whiskers that trail beside it
-    for (const s of [2, 3]) {
-      const o = p.length / 3;
-      for (let i = 0; i < 26; i++) p.push(i * 0.62, 0, s, i * 0.62, 1, s);
-      for (let i = 0; i < 25; i++) {
-        const a = o + i * 2;
-        index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-    g.setIndex(index);
-    this.body = this.add(g, this.make(L.dragonV, L.dragonF));
+    this.body = this.add(coils(RINGS, SIDES), this.make(L.dragonV, L.dragonF));
     this.head = this.add(head(), this.make(L.goldV, L.goldF));
     this.legs = [
       [15, 1],
@@ -379,14 +350,55 @@ export class Dragon {
   }
 }
 
-const GOLD = [0.74, 0.27, 0.025, 0];
-const RIM = [1.5, 0.95, 0.34, 0];
-const PALE = [1, 0.66, 0.24, 0];
-const FLAME = [0.9, 0.09, 0.018, 0.6];
-const HOT = [1, 0.92, 0.7, 2];
+/**
+ * Its body, for the shader to lay along its spine: rings, each a little further
+ * back, the crest on it, and two long whiskers. x: which ring, y: how far round,
+ * z: what of it.
+ */
+export function coils(rings, sides) {
+  // its body: rings, each a little further back; and the crest on it
+  const p = [];
+  const index = [];
+  for (let i = 0; i < rings; i++)
+    for (let k = 0; k <= sides; k++) p.push(i, (k / sides) * Math.PI * 2, 0);
+  const n = sides + 1;
+  for (let i = 0; i < rings - 1; i++)
+    for (let k = 0; k < sides; k++) {
+      const o = i * n + k;
+      index.push(o, o + 1, o + n, o + 1, o + n + 1, o + n);
+    }
+  const from = p.length / 3;
+  for (let i = 0; i < rings; i++) p.push(i, 0, 1, i, 1, 1);
+  for (let i = 0; i < rings - 1; i++) {
+    const o = from + i * 2;
+    index.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+  }
+  // two long whiskers that trail beside it
+  for (const s of [2, 3]) {
+    const o = p.length / 3;
+    for (let i = 0; i < 26; i++) p.push(i * 0.62, 0, s, i * 0.62, 1, s);
+    for (let i = 0; i < 25; i++) {
+      const a = o + i * 2;
+      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setIndex(index);
+  return g;
+}
+
+/** What it is made of. The fourth number: 0 skin, below 1 it flickers, 2 it glows. */
+const GOLDEN = {
+  GOLD: [0.74, 0.27, 0.025, 0],
+  RIM: [1.5, 0.95, 0.34, 0],
+  PALE: [1, 0.66, 0.24, 0],
+  FLAME: [0.9, 0.09, 0.018, 0.6],
+  HOT: [1, 0.92, 0.7, 2],
+};
 
 /** Its head: it looks along z, y is up. A metre and a half from horn to nose. */
-function head() {
+export function head({ GOLD, RIM, PALE, FLAME, HOT } = GOLDEN) {
   const f = new Armour();
   const o = { bevel: 0.02, lines: false, edge: RIM };
   const two = (list) =>
@@ -575,7 +587,7 @@ function head() {
 }
 
 /** One of its legs, on the left or on the right: bent back, three claws. */
-function leg(side) {
+export function leg(side, { GOLD, PALE, FLAME, HOT } = GOLDEN) {
   const f = new Armour();
   const s = (x, y, z) => [x * side, y, z];
   f.bar(

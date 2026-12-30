@@ -137,7 +137,7 @@ export class Flyer {
     this.acc.set(0, 0, 0);
     this.fast = this.turn = 0;
     this.roll = null;
-    this.quick = false;
+    this.quick = this.falls = false;
     this.from = p.y;
     mover.leap = false;
     mover.drop = 0;
@@ -151,6 +151,22 @@ export class Flyer {
     if (this.roll || this.t < this.ready) return false;
     this.roll = { t: 0, side };
     this.tell("roll");
+    return true;
+  }
+
+  /**
+   * Straight down, as if something had let go of him. What comes of it is told
+   * with "crash": there `fell` is true. Not over water, and not out of a step's
+   * height.
+   */
+  plunge() {
+    const { p } = this.mover;
+    if (!this.on || this.falls || this.t < this.ready) return false;
+    const floor = this.floor(p.x, p.z);
+    if (this.wet(p.x, p.z, floor) || !this.firm(p.x, p.z)) return false;
+    if (p.y - floor < 2) return false;
+    this.falls = true;
+    this.roll = null;
     return true;
   }
 
@@ -203,8 +219,14 @@ export class Flyer {
       rate = size > 0.08 || lift ? 3.4 : 2.7;
     }
     if (this.t < this.ready + BURST && flies) goal.y += 3.4;
+    let most = 46;
+    if (this.falls) {
+      goal.set(Math.sin(mover.yaw) * 5, -38, Math.cos(mover.yaw) * 5);
+      [rate, most] = [9, 190];
+      if (this.wet(p.x, p.z, this.floor(p.x, p.z))) this.falls = false;
+    }
     const step = goal.sub(v).multiplyScalar(1 - Math.exp(-dt * rate));
-    v.add(step.clampLength(0, 46 * dt));
+    v.add(step.clampLength(0, most * dt));
     if (this.roll) {
       const r = this.roll;
       r.t += dt;
@@ -456,6 +478,8 @@ export class Flyer {
     ground.perch = null;
     ground.astray = ground.room(p.x, p.z) < WIDTH;
     if (this.stands()) ground.perch = this.over;
-    this.tell(quick > HARD ? "crash" : "land", { quick });
+    const fell = !!this.falls;
+    this.falls = false;
+    this.tell(fell || quick > HARD ? "crash" : "land", { quick, fell });
   }
 }

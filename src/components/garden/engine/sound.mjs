@@ -636,6 +636,24 @@ export class Sound {
     });
   }
 
+  /**
+   * One of the skills of his sword. what: the "crescent" leaves the blade; the
+   * "flurry" of the storm, and how all of it falls "apart"; the "whirl" of the
+   * leap, and the "quake"; light that the blade will "gather", and the "roar".
+   */
+  skill(what) {
+    const say = {
+      crescent: { loud: -11, air: 1.2 },
+      flurry: { loud: -13, air: 0.8 },
+      apart: { loud: -10, air: 1.6 },
+      whirl: { loud: -14, air: 0.6 },
+      quake: { loud: -8, air: 1.6 },
+      gather: { loud: -14, air: 1 },
+      roar: { loud: -8, air: 1.9 },
+    }[what];
+    if (say) this.play(what, say);
+  }
+
   /** Smoke comes out of it; or there was nothing left in it. */
   vent(empty = false) {
     this.play(empty ? "spent" : "vent", { loud: empty ? -25 : -27, air: 0.5 });

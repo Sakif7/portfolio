@@ -29,6 +29,8 @@ export type FlightSuit = "oni" | "knife" | "jet" | "halo";
 
 /** What his metal arm is. */
 export type ArmShape = "hand" | "cannon" | "blade";
+/** What his sword can do beyond cutting. */
+export type Skill = "crescent" | "storm" | "leap" | "dragon";
 
 /** A mask from the festival: which one, and where he has it. */
 export interface Worn {
@@ -357,6 +359,8 @@ export interface Happenings {
   range: boolean;
   /** What his metal arm just did: "shot", "ray", or became a "blade". */
   arm: string;
+  /** One of the skills of his sword has begun. */
+  skill: Skill;
   /** Up in the garden, in the hall under the workshop, or beyond the fence. */
   where: Where;
   /** On the way to another place. wait: it is still being fetched. */
@@ -438,6 +442,8 @@ export interface Game {
   suit(on?: boolean): boolean;
   /** What it has on its back; without a word: the next of the four. */
   wings(kind?: FlightSuit): boolean;
+  /** One of the skills of his sword, where he looks. */
+  skill(name: Skill): boolean;
   lens(blur: number): void;
   photo(): Promise<Blob | null>;
   press(name: string): boolean;

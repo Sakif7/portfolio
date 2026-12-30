@@ -2113,11 +2113,11 @@
 .keys {
   display: grid;
   grid-template-columns: auto auto;
-  gap: clamp(0.15rem, 0.5vh, 0.75rem) 1.5rem;
+  gap: clamp(0.1rem, 0.42vh, 0.7rem) 1.5rem;
   align-items: center;
   margin: 0;
   color: var(--soft);
-  font-size: clamp(0.85rem, min(1.3vw, 1.94vh), 1.2rem);
+  font-size: clamp(0.78rem, min(1.3vw, 1.84vh), 1.15rem);
 }
 
 .keys dt {

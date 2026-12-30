@@ -24,6 +24,7 @@ import { Mover, wrap } from "./mover.mjs";
 import { Picture } from "./picture.mjs";
 import { PLACE, PLACES, START, Ways, heading } from "./places.mjs";
 import { Props } from "./props.mjs";
+import { MOVES as SKILL, SKILLS, Skills } from "./skills/index.mjs";
 import { Sound } from "./sound.mjs";
 import { DAB, DOWN, Stamping } from "./stamping.mjs";
 import { loadSite } from "./site.mjs";
@@ -206,6 +207,7 @@ export async function startGame(canvas, o) {
   let mover;
   let wishes;
   let weapon = null;
+  let skills = null;
   const him = await loadHim(data.hero, rig, {
     world,
     light,
@@ -221,6 +223,9 @@ export async function startGame(canvas, o) {
       else if (what === "sheathe") sound.sheathe();
       else if (what === "click") sound.guard();
       else if (what === "fire" || what === "stab") weapon?.fire(d);
+      else if (what === "cast") skills?.mark(d);
+      else if (["rises", "dives", "strikes", "gathers", "goes"].includes(what))
+        skills?.mark(d, what);
       if (state.where === "garden") {
         if (what === "leave") wishes?.hear("jump");
         else if (what === "swing") wishes?.hear("cut");
@@ -310,7 +315,7 @@ export async function startGame(canvas, o) {
     },
     shake,
     tell: (what) => ARM.includes(what) && tell("arm", what),
-    lens: (view) => (follow.over = view),
+    lens: (view) => (follow.over = skills?.view ?? view),
     sees: () => state.mode !== "photo" && (!state.game || !!state.game.roam),
     // among people he only shoots into the sky
     sky: () => {
@@ -403,7 +408,34 @@ export async function startGame(canvas, o) {
       return ground.height(x, z) < top ? top : null;
     },
     shake,
-    on: (what, d) => soars(what, d),
+    on: (what, d) => {
+      soars(what, d);
+      // out of the sky onto his sword
+      if (what === "crash" && d.fell) skills.strikes(mover.p.clone(), 1.2);
+    },
+  });
+  // what his sword can do beyond cutting
+  skills = new Skills({
+    him,
+    mover,
+    follow,
+    scene: world.scene,
+    light,
+    ground,
+    camera,
+    sound,
+    weapon,
+    impact: wings.impact,
+    plunge: () => wings.plunge(),
+    roof: () =>
+      state.where === "garden" &&
+      mover.p.y < 2.5 &&
+      indoors(mover.p.x, -mover.p.z),
+    things: weapon.things,
+    sea: weapon.sea,
+    wet: weapon.wet,
+    shake,
+    tell: (name) => tell("skill", name),
   });
   const dressed = o.armour ? armours.wear(o.armour, { now: true }) : null;
   if (o.suit) {
@@ -428,6 +460,11 @@ export async function startGame(canvas, o) {
     o.signal,
   )
     .then((moves) => him.learn(moves, ARMS))
+    .then(() =>
+      read(`${o.base ?? "/garden/"}moves/skills.bin`, undefined, o.signal),
+    )
+    .then((moves) => him.learn(moves, SKILL))
+    .then(() => sound.bring("skills"))
     .then(() => sound.bring("arm"))
     .then(() => targets.ready())
     .catch(() => {});
@@ -1688,6 +1725,10 @@ export async function startGame(canvas, o) {
         "arm",
         "blade",
         "armour",
+        "skill1",
+        "skill2",
+        "skill3",
+        "skill4",
       ].includes(name);
       if (prayer.on && hands) return (prayer.leave(), true);
       if (errand.on && hands) return ((errand.on = false), true);
@@ -1700,6 +1741,8 @@ export async function startGame(canvas, o) {
       if (name === "dodge") return (dodge(), true);
       if (name === "arm") return (aimed(), true);
       if (name === "blade") return (weapon.blade(), true);
+      if (name.startsWith("skill"))
+        return (skilled(SKILLS[name.slice(5) - 1]), true);
       if (name === "wind") return wind();
       if (name === "cloak") return (wear(), true);
       if (name === "mask") return masked();
@@ -1725,7 +1768,7 @@ export async function startGame(canvas, o) {
     if (name === "armour") return mode === "photo" && armour();
     if (name === "suit") return mode === "photo" && wings.wear();
     if (name === "wings") return mode === "photo" && another();
-    if (name === "arm" || name === "blade") return false;
+    if (/^(arm|blade|skill.)$/.test(name)) return false;
     tell("key", name);
     return name !== "enter" && name !== "cut";
   }
@@ -1744,6 +1787,13 @@ export async function startGame(canvas, o) {
   function aimed() {
     if (state.trip || state.veil) return;
     weapon.press();
+  }
+  // one of the skills of his sword, where he looks or is steered to
+  function skilled(name) {
+    if (state.trip || state.veil || state.jump) return false;
+    if (!skills.use(name, controls.push({ arrows: false }))) return false;
+    face.show("angry", 1.1);
+    return true;
   }
   // a cut goes to what is in reach, bamboo or straw, with a step
   function strike() {
@@ -1838,7 +1888,7 @@ export async function startGame(canvas, o) {
   function step(real, ask) {
     const { mode, game } = state;
     // a game may slow him and all that moves; the visitor's time runs on
-    const dt = real * (game?.time?.() ?? 1);
+    const dt = real * (game?.time?.() ?? skills.time());
     state.t += dt;
     const { t } = state;
     const go = ask ?? controls.read(real);
@@ -1882,6 +1932,7 @@ export async function startGame(canvas, o) {
       head,
     );
     mover.pose(hero);
+    skills.pose(hero);
     moods(dt);
     him.show(
       dt,
@@ -1903,14 +1954,20 @@ export async function startGame(canvas, o) {
     const { sword, arm: forearm } = walker.edges;
     if (sword) walker.blade(...blade);
     if (forearm) weapon.edge(...ridge);
-    slash.update(dt, sword, ...blade);
+    const skill = skills.now;
+    slash.update(dt, sword && !skill, ...blade);
     streak.update(dt, forearm, ...ridge);
     if (state.where === "garden") {
-      const edges = [sword ? blade : null, forearm ? ridge : null];
+      // in the storm he cuts from everywhere: see there
+      const edges = [
+        sword && skill !== "storm" ? blade : null,
+        forearm ? ridge : null,
+      ];
       cutting.update(dt, edges, walker.quiet, mover.p);
       targets.update(t, dt, edges, mover.p);
     }
     armours.update(dt, mover.p);
+    skills.update(dt, real);
     weapon.update(dt);
     gleam.update(dt);
     game?.update(dt, real);
@@ -1993,6 +2050,7 @@ export async function startGame(canvas, o) {
         );
     film.m.out.uniforms.dim.value = state.dim * (state.bright ?? 1);
     film.m.out.uniforms.warm.value = state.warm;
+    film.m.out.uniforms.hush.value = skills.hush;
     const title =
       mode === "title"
         ? 1
@@ -2197,6 +2255,7 @@ export async function startGame(canvas, o) {
     fang: fanged,
     suit: (on) => wings.wear(on),
     wings: (kind) => wings.swap(kind),
+    skill: skilled,
     /** The blur behind him in a photo, 0 to 24. */
     lens: (wide) => (state.lens = wide),
     /** The picture on screen as a file, without words and panels. */
@@ -2232,6 +2291,7 @@ export async function startGame(canvas, o) {
       cutting,
       targets,
       weapon,
+      skills,
       armours,
       warm,
       armed,
@@ -2270,6 +2330,7 @@ export async function startGame(canvas, o) {
       targets.dispose();
       armours.dispose();
       weapon.dispose();
+      skills.dispose();
       mask.dispose();
       fang.dispose();
       wings.dispose();

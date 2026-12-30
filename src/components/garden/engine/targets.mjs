@@ -243,12 +243,63 @@ export class Targets {
     };
   }
 
+  /**
+   * A cut that flies: what stands between two lines across its way comes apart
+   * where it passes.
+   * @param from  its middle at first
+   * @param way   where it goes, level
+   * @param side  along its edge, from the lower end to the upper one
+   * @param a, b  from how many metres of its way to how many
+   * @param wide  how far its edge reaches to each side
+   * @returns where it cut something
+   */
+  cleave(from, way, side, a, b, wide) {
+    const l = Math.hypot(side.x, side.z) || 1;
+    const met = [];
+    const high = (at) => {
+      const [x, z] = [at.x - from.x, at.z - from.z];
+      const s = x * way.x + z * way.z;
+      const off = (x * side.x + z * side.z) / l;
+      if (s < a || s >= b || Math.abs(off) > wide) return null;
+      return from.y + way.y * s + (off / l) * side.y;
+    };
+    const n = new V().crossVectors(side, way).normalize();
+    if (n.y < 0) n.negate();
+    for (const x of [this.cutting, this.dolls])
+      met.push(...x.cleave(high, n, way, side));
+    if (high(this.bell) !== null && Math.abs(high(this.bell) - this.bell.y) < 1)
+      this.brass(this.bell.clone().sub(way), way, 1, 0.3)?.hit();
+    return met;
+  }
+
+  /**
+   * More cuts at once than one can see through all that stands round a place.
+   * Nothing of it falls by itself: returns what has to be done for that, the
+   * highest first.
+   */
+  mince(at, wide) {
+    const list = [];
+    const near = (q) => Math.hypot(q.at.x - at.x, q.at.z - at.z) < wide;
+    const some = () => {
+      const a = Math.random() * 6.283;
+      return new V(Math.sin(a), 0, Math.cos(a));
+    };
+    const across = () =>
+      some()
+        .multiplyScalar(0.35 + Math.random() * 0.4)
+        .setY(1)
+        .normalize();
+    for (const x of [this.cutting, this.dolls])
+      list.push(...x.mince(near, across, some));
+    return list.sort((a, b) => b.y - a.y);
+  }
+
   /** What a shot does on its way: petals come down. */
-  through(from, way, far, k) {
+  through(from, way, far, k, near = 0.5) {
     this.blossoms ??= this.count();
     const p = new V();
     let last = "";
-    for (let s = 0.5; s < Math.min(far, 24); s += CELL / 2) {
+    for (let s = Math.max(0.5, near); s < Math.min(far, 24); s += CELL / 2) {
       p.copy(from).addScaledVector(way, s);
       const key = this.cell(p.x, p.y, p.z);
       if (key === last) continue;

@@ -772,7 +772,7 @@ void main() {
 
 /** The film look: glow, darker corners, and Blender's colours from a table. */
 export const outF = /* glsl */ `
-precision highp sampler3D; uniform sampler2D t, bl; uniform sampler3D lut; uniform float frame, vig, asp, dim, warm, glow, cool, mist, now; uniform vec3 cloud; varying vec2 vUv; ${NOISE}
+precision highp sampler3D; uniform sampler2D t, bl; uniform sampler3D lut; uniform float frame, vig, asp, dim, warm, glow, cool, mist, now, hush; uniform vec3 cloud; varying vec2 vUv; ${NOISE}
 // through a cloud: it rushes past on all sides, and closes from the edge to the middle
 vec3 clouded(vec3 c) {
   vec2 q = (vUv - .5) * vec2(asp, 1.); float r = length(q), a = atan(q.y, q.x) * 1.9, l = log(r + .06);
@@ -781,7 +781,10 @@ vec3 clouded(vec3 c) {
   return mix(c, cloud * (.74 + .52 * n), k);
 }
 void main() {
-  vec3 c = texture2D(t, vUv).rgb + texture2D(bl, vUv).rgb * glow; c = mix(c, (c * .45 + dot(c, vec3(.3, .55, .15)) * vec3(.46, .53, .62)) * .80, cool); if (mist > .001) c = clouded(c); vec2 q = (vUv - .5) * 2.; q.x *= min(1., asp / 1.7778);
+  vec3 c = texture2D(t, vUv).rgb + texture2D(bl, vUv).rgb * glow; c = mix(c, (c * .45 + dot(c, vec3(.3, .55, .15)) * vec3(.46, .53, .62)) * .80, cool); if (mist > .001) c = clouded(c);
+  // while the world holds its breath only what is red still burns
+  if (hush > .001) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, l / (1. + .6 * l) * vec3(.16, .18, .25) + max(0., c.r - 1.6 * max(c.g, c.b)) * vec3(1.05, .02, .045) + max(0., c.r - 2.6) * vec3(.62, .02, .03) + max(vec3(0.), c - 4.4) * 1.3, hush); }
+  vec2 q = (vUv - .5) * 2.; q.x *= min(1., asp / 1.7778);
   c *= mix(vig, 1., 1. - smoothstep(.52, 1.42, length(q / vec2(.98, .92)))); c = mix(c, dot(c, vec3(.3, .55, .15)) * vec3(1.35, .95, .62), warm) * dim;
   vec3 x = clamp((log2(max(c, vec3(1e-6))) + 10.) / 16., 0., 1.), o = texture(lut, (x * 39. + .5) / 40.).rgb;
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + frame * 3.1, vec2(.06711056, .00583715)))); gl_FragColor = vec4(o + (n - .5) / 255., 1.);

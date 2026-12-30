@@ -174,6 +174,11 @@ export class Wings {
     return this.flyer.on;
   }
 
+  /** Straight down onto what is under him: see Flyer. */
+  plunge() {
+    return this.flyer.plunge();
+  }
+
   /** Fetches the suit, how he comes down and the land from above, ahead of time. */
   ready() {
     const get = (file) => read(this.base + file, undefined, this.signal);
