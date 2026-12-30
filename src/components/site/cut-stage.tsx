@@ -12,6 +12,7 @@ import {
   FAREWELL,
   forgetNight,
   GARDEN,
+  GRIP_DOWN,
   measure,
   momentAt,
   NO_NIGHT,
@@ -151,7 +152,7 @@ export function CutStage({
         if (daylight) daylight.style.opacity = (near * 0.85).toFixed(3);
         if (glow) glow.style.opacity = (1 - near * 0.3).toFixed(3);
         if (!handle) return;
-        const down = 0.4 * screen.height; // it sits at nine tenths of the height
+        const down = GRIP_DOWN * screen.height;
         const inset = Math.min(
           screen.width - 44,
           Math.max(44, x - screen.slant * down),
@@ -160,29 +161,31 @@ export function CutStage({
         handle.toggleAttribute("data-off", own < 0.75);
         handle.setAttribute(
           "aria-valuenow",
-          String(Math.round((x / screen.width) * 100)),
+          String(Math.round(Math.min(1, Math.max(0, x / screen.width)) * 100)),
         );
       };
 
       const draw = () => {
         if (!pinned && !front) return;
         const m = momentAt(keys, pinned ? at : 0, screen);
-        // On the front the cut can be pulled, and leans to the pointer; both
-        // let go as the first stroke starts.
+        // On the front the cut can be pulled, and leans to the pointer. The
+        // first stroke takes it on from wherever it was pulled to.
         const own =
           front && at < 1 ? Math.max(0, 1 - at / (keys[1].at + 0.3)) : 0;
         const { x: pulled, lean } = pull.current;
-        const free = m.x + (pulled + lean) * own * own * (3 - 2 * own);
-        const x = Math.min(
-          toX("right", screen),
-          Math.max(toX("left", screen), free),
-        );
+        const left = toX("left", screen);
+        const kept =
+          front && at < keys[2].at
+            ? (m.x - left) / (toX("front", screen) - left)
+            : 0;
+        const free = m.x + pulled * kept + lean * own * own * (3 - 2 * own);
+        const x = Math.min(toX("right", screen), Math.max(left, free));
         let night = nightOf(x, screen);
         if (pinned) {
           // A side that's all covered is taken away, so nothing of it can
           // glint along an edge.
           show(
-            x <= toX("left", screen) ? -1 : m.day,
+            x <= left ? -1 : m.day,
             x >= toX("right", screen) ? -1 : m.night,
           );
           drift(m);

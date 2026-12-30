@@ -23,6 +23,9 @@ export interface Screen {
   picture: number;
 }
 
+/** How far under the middle the grip sits, as a part of the height. */
+export const GRIP_DOWN = 0.4;
+
 const CLEAR = 6; // px past the edge, so not even the red shows
 
 export function measure(element: Element): Screen {

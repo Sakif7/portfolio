@@ -439,6 +439,23 @@
     }
   }
 
+  @media (max-width: 47.99rem), (max-aspect-ratio: 1/1) {
+    /* When the day is all open, the photograph runs out into the ice along the
+       cut's own slant, for the words in that corner. At rest it's under the
+       night. */
+    .day > .front-picture::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        calc(90deg + var(--lean)),
+        transparent 55%,
+        var(--color-ice) 67%
+      );
+      mask-image: linear-gradient(to bottom, transparent 44%, #000 63%);
+    }
+  }
+
   /*
    * The front's words. The two halves of the name stand at the two sides,
    * with what belongs to each under it; both panes lay them out the same, so
@@ -502,6 +519,11 @@
       max-width: 11.5em;
       margin-top: 0.5rem;
       text-align: right;
+    }
+
+    /* With the day all open the grip stands in this corner, under the words. */
+    .day .front-last-copy {
+      margin-bottom: 5.5rem;
     }
 
     /* A thumb's width of day under the cut is no place to read. */

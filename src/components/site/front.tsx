@@ -71,8 +71,9 @@ export function FrontDay({ profile }: { profile: Profile }) {
 }
 
 /**
- * The front's night side: the same bench by the same lake, drawn as a game,
- * and on it the one he plays as, looking at his blade where he looks at his phone.
+ * The front's night side: the same bench by the same lake, and on it the one
+ * he plays as, low poly as in the game. He sits as in the photograph and
+ * looks at the small machine on his hand where the other looks at his phone.
  * Everything lies where it lies in the photograph, so the cut runs from the
  * one into the other. Three pictures of the same moment, one for each light,
  * added together: the moon's, the daylight that falls on him across the cut,
@@ -88,7 +89,7 @@ export function FrontNight({ profile }: { profile: Profile }) {
         <div className="front-beyond isolate">
           <Image
             src="/images/site/lake-night.webp"
-            alt="The same bench by the same lake at night, drawn low poly. On it a game character with spiked hair, glasses, a red and black coat and a metal arm: one leg drawn up on the bench, he looks at the crimson sword in his hands, the moon behind him"
+            alt="The same bench by the same lake at night. On it, in the same pose, his low poly game character: spiked hair, glasses, a red and black coat and a metal arm. He looks at a small black and red robot standing on his metal hand, the moon behind him"
             fill
             priority
             quality={90}
