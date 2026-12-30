@@ -268,9 +268,13 @@ export function apart(p, k, s) {
   put("e", s[2], way);
   return o;
 }
-/** It waits with the katana drawn: the point before it, the sheath behind. */
+/**
+ * It waits with the katana drawn: that low before it, the big blade at its left
+ * hip as a scabbard is held, the thumb at the mouth and the rest behind it.
+ */
 export const TWIN = {
   hang: 0,
+  overL: 1,
   y: 1.44,
   lean: 0,
   bend: 13,
@@ -290,28 +294,30 @@ export const TWIN = {
   tdown: -26,
   tbend: 40,
 };
+/** The big blade at its hip: its hand, which way it points, where its edge looks. */
+const HIP = [
+  [0.5, -0.7, 0.12],
+  [0.32, -0.26, -0.91],
+  [0.08, 0.96, -0.25],
+];
 /** Where both blades are meanwhile, and while it does something else: see apart(). */
 export const BLADES = {
   plant: {
     k: [
-      [-0.88, -0.27, 0.19],
-      [-0.62, 0.7, -0.36],
+      [-0.68, -0.6, 0.3],
+      [-0.3, -0.3, 0.9],
     ],
-    s: [
-      [0.33, -0.69, 0.72],
-      [0.91, -0.22, 0.35],
-      [-0.34, -0.88, 0.33],
-    ],
+    s: HIP,
   },
   march: {
     k: [
-      [-0.62, -0.68, 0.14],
-      [-0.32, -0.36, 0.88],
+      [-0.64, -0.68, 0.12],
+      [-0.32, -0.34, 0.88],
     ],
     s: [
-      [0.68, -0.7, 0.02],
-      [0.36, -0.3, -0.88],
-      [0, -0.95, 0.3],
+      [0.54, -0.72, 0.04],
+      [0.24, -0.22, -0.95],
+      [0.06, 0.97, -0.22],
     ],
   },
   skate: {
@@ -320,9 +326,9 @@ export const BLADES = {
       [-0.56, 0.06, -0.83],
     ],
     s: [
-      [0.8, -0.38, -0.1],
-      [0.52, 0.06, -0.85],
-      [0.1, -1, 0],
+      [0.74, -0.46, -0.16],
+      [0.4, 0.08, -0.91],
+      [0.1, 0.99, 0.13],
     ],
   },
   soar: {
@@ -331,9 +337,9 @@ export const BLADES = {
       [-0.78, -0.1, -0.62],
     ],
     s: [
-      [0.88, -0.14, 0],
-      [0.78, -0.1, -0.62],
-      [0, -1, 0.1],
+      [0.82, -0.3, 0],
+      [0.7, -0.1, -0.7],
+      [0.1, 0.99, -0.04],
     ],
   },
   crouch: {
@@ -342,9 +348,9 @@ export const BLADES = {
       [-0.6, 0.5, -0.62],
     ],
     s: [
-      [0.8, -0.42, 0.3],
-      [0.84, -0.1, -0.52],
-      [-0.1, -0.98, 0.14],
+      [0.66, -0.5, 0.24],
+      [0.6, 0.02, -0.8],
+      [0.1, 0.99, 0.1],
     ],
   },
 };
@@ -355,7 +361,8 @@ export const BLADES = {
 const cut = (S, which = "k") => {
   const all = ["top", "hit", "after"].map((n) => {
     const { k, s, ...p } = S[n];
-    return apart({ ...TWIN, ...p }, k, s);
+    // when the big blade strikes too, that hand turns round on its handle
+    return apart({ ...TWIN, overL: S.heavy ? 0 : 1, ...p }, k, s);
   });
   // the axis they turn round, from the top to where they land
   const [a, b] = all.map((o) => new V(o.ax, o.ay, o.az));
@@ -384,9 +391,9 @@ const kesa = cut({
       [-0.3, 0.78, -0.55],
     ],
     s: [
-      [0.5, -0.48, 0.36],
-      [0.42, -0.42, 0.8],
-      [-0.2, -0.9, -0.36],
+      [0.48, -0.62, 0.2],
+      [0.4, -0.2, -0.89],
+      [0.08, 0.97, -0.2],
     ],
   },
   hit: {
@@ -403,9 +410,9 @@ const kesa = cut({
       [-0.12, 0.1, 0.99],
     ],
     s: [
-      [0.7, -0.5, 0.18],
-      [0.8, -0.4, 0.45],
-      [-0.3, -0.9, -0.2],
+      [0.52, -0.66, 0.0],
+      [0.5, -0.2, -0.84],
+      [0.1, 0.97, -0.18],
     ],
   },
   after: {
@@ -422,9 +429,9 @@ const kesa = cut({
       [0.74, -0.42, -0.52],
     ],
     s: [
-      [0.72, -0.5, -0.12],
-      [0.8, -0.3, -0.52],
-      [-0.2, -0.95, 0.2],
+      [0.5, -0.66, -0.1],
+      [0.62, -0.2, -0.76],
+      [0.12, 0.97, -0.16],
     ],
   },
 });
@@ -445,9 +452,9 @@ const back = cut({
       [0.86, -0.1, -0.5],
     ],
     s: [
-      [0.72, -0.5, -0.14],
-      [0.8, -0.3, -0.52],
-      [-0.2, -0.95, 0.2],
+      [0.5, -0.66, -0.1],
+      [0.62, -0.2, -0.76],
+      [0.12, 0.97, -0.16],
     ],
   },
   hit: {
@@ -464,9 +471,9 @@ const back = cut({
       [0.1, 0.06, 0.99],
     ],
     s: [
-      [0.74, -0.46, 0.06],
-      [0.92, -0.28, -0.2],
-      [-0.2, -0.95, 0.2],
+      [0.52, -0.66, 0.0],
+      [0.5, -0.2, -0.84],
+      [0.1, 0.97, -0.18],
     ],
   },
   after: {
@@ -483,9 +490,9 @@ const back = cut({
       [-0.9, 0.24, -0.34],
     ],
     s: [
-      [0.6, -0.48, 0.4],
-      [0.62, -0.34, 0.7],
-      [-0.2, -0.93, -0.26],
+      [0.48, -0.62, 0.16],
+      [0.36, -0.22, -0.9],
+      [0.08, 0.97, -0.2],
     ],
   },
 });
@@ -646,14 +653,25 @@ const DRAW = {
     rz: 0.5,
     ryaw: -4,
   },
+  // the mouth of the sheath before its belly, and its right hand on the hilt
   s: [
-    [0.42, -0.62, 0.34],
-    [0.62, -0.3, -0.72],
-    [-0.1, -0.94, 0.3],
+    [0.16, -0.5, 0.42],
+    [0.62, -0.26, -0.74],
+    [0.17, 0.97, -0.2],
   ],
   k: [
-    [0.2, -0.3, 0.6],
-    [0.62, -0.3, -0.72],
+    [0.1, -0.56, 0.5],
+    [0.62, -0.26, -0.74],
+  ],
+  // both arms wide, the point just free of the sheath
+  far: [
+    [0.62, -0.42, -0.35],
+    [0.765, -0.09, -0.634],
+    [0.1, 0.99, -0.02],
+  ],
+  free: [
+    [-0.72, -0.36, 0.77],
+    [0.765, -0.09, -0.634],
   ],
 };
 /** Its hand on the hilt, everything wound up. */
@@ -666,11 +684,8 @@ export const SET = {
 export const OUT = {
   ...apart(
     { ...TWIN, ...DRAW.set, y: 1.34, yaw: 12, chest: 6, face: -20, bend: 12 },
-    [
-      [-0.3, -0.14, 0.7],
-      [0.7, 0, -0.5],
-    ],
-    DRAW.s,
+    DRAW.free,
+    DRAW.far,
   ),
   pull: 1,
   free: 0,
@@ -688,7 +703,7 @@ const drawn = cut({
       [-0.3, -0.12, 0.72],
       [0.9, 0.02, 0.3],
     ],
-    s: DRAW.s,
+    s: DRAW.far,
   },
   hit: {
     ...back.hit,
@@ -696,7 +711,11 @@ const drawn = cut({
       [-0.24, -0.24, 0.56],
       [0.06, 0.08, 0.99],
     ],
-    s: DRAW.s,
+    s: [
+      [0.58, -0.56, -0.2],
+      [0.6, -0.16, -0.78],
+      [0.1, 0.98, -0.12],
+    ],
   },
   after: {
     ...back.after,
@@ -704,7 +723,7 @@ const drawn = cut({
       [-0.8, 0.1, 0.24],
       [-0.88, 0.3, -0.36],
     ],
-    s: DRAW.s,
+    s: HIP,
   },
 });
 export const FLASH = drawn;
@@ -712,8 +731,8 @@ export const FLASH = drawn;
 export const HOME = {
   ...apart(
     { ...TWIN, ...DRAW.set, y: 1.4, yaw: 14, chest: 12, face: -26, bend: 12 },
-    DRAW.k,
-    DRAW.s,
+    DRAW.free,
+    DRAW.far,
   ),
   pull: 1,
   free: 0,

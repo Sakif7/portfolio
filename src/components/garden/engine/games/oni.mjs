@@ -20,6 +20,8 @@
 //   hang        0 to 1: its right elbow hangs down, as it does while the big
 //               blade rests on its shoulder
 import * as THREE from "three";
+import { ease } from "./keys.mjs";
+import { THUMB } from "./puppet.mjs";
 import { Wader } from "./wader.mjs";
 
 const { Matrix4: M4, Quaternion: Q, Vector3: V } = THREE;
@@ -160,14 +162,18 @@ export class Oni extends Wader {
         clamp(p.free * 1.6, 0, 1),
       ),
     );
+    // its left hand takes it halfway, and lets go of it halfway
+    const holds = (this.holds = ease(p.own * 1.9));
+    const hold = new V(...grip).applyMatrix4(tool);
+    const thumb = new V().setFromMatrixColumn(tool, 1);
     this.arm(
       chest,
       dt,
       1,
-      new V(...grip).applyMatrix4(tool),
-      new V().setFromMatrixColumn(tool, 1),
+      from.lerp(hold, holds),
+      holds < 1 ? THUMB.clone().lerp(thumb, holds).normalize() : thumb,
       [1, -0.5, -0.3],
-      { over: p.overL, edge: undefined },
+      { over: p.overL * holds, loose: 1 - holds },
     );
   }
 
@@ -223,7 +229,8 @@ export class Oni extends Wader {
     }
     // its left hand is a claw as long as it holds nothing
     const claw =
-      (!(p.own > 0) && p.two < 0.35) || (p.overL > 0.04 && p.overL < 0.96);
+      (p.own > 0 ? this.holds < 0.9 : p.two < 0.35) ||
+      (p.overL > 0.04 && p.overL < 0.96);
     parts.palmL.visible = claw;
     parts.fistL.visible = !claw;
     this.trail(p, dt, root);

@@ -50,8 +50,8 @@ export const PLACES = [
 ];
 export const PLACE = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 
-/** Where he stands when the garden opens. */
-export const START = { at: [1.75, -5.5], face: 352 };
+/** Where he stands when the garden opens: on the lawn, a few steps from everything one can do. */
+export const START = { at: [0.85, -6.85], face: 17 };
 
 /** Degrees clockwise from north, as his heading in the page. */
 export const heading = (deg) => Math.PI - (deg * Math.PI) / 180;

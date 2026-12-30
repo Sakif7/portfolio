@@ -387,6 +387,7 @@ export class Titan {
         ],
         at: track([
           [0, start],
+          [0.02, { overL: 1 }],
           [0.34, M.SET],
           [0.52, { ...M.SET, y: M.SET.y - 0.04, pull: 0.02 }],
           [0.6, M.OUT],
@@ -415,6 +416,7 @@ export class Titan {
           [0.62, { ...M.SHUT, pull: 0.12 }],
           [0.68, M.SHUT],
           [0.76, M.SHUT],
+          [1.02, { overL: 1 }],
           [1.05, { ...PLANT, y: 1.5 }],
         ]),
       };
@@ -825,8 +827,12 @@ export class Titan {
     while (act.hits.length && act.t >= act.hits[0][0]) {
       const [, what] = act.hits.shift();
       if (what === "apart") this.split = true;
-      else if (what === "one") this.split = false;
-      else if (what === "lash") this.spin = { t: 0, sec: 0.6, from: this.yaw };
+      else if (what === "one") {
+        // from here on nothing of how it stood with two blades is left
+        this.split = false;
+        this.w.split = 0;
+      } else if (what === "lash")
+        this.spin = { t: 0, sec: 0.6, from: this.yaw };
       const { side, kind, heavy = false, which } = act;
       this.tell(what, { at: this.p, side, kind, heavy, which });
     }

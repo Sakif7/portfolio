@@ -31,7 +31,7 @@ const FLIP = new M4().makeScale(-1, 1, 1);
 const HANDLE = { greatsword: -6.4, longblade: -5.4, glaive: -15 };
 
 /** Which way the thumb of an empty hand points. */
-const THUMB = new V(0.1, 0.35, 0.9).normalize();
+export const THUMB = new V(0.1, 0.35, 0.9).normalize();
 
 const at = (x, y, z) => new M4().makeTranslation(x, y, z);
 const turn = (lean = 0, yaw = 0, roll = 0) =>
