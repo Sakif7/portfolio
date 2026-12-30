@@ -296,4 +296,74 @@ export const renders: RenderSet[] = [
       ],
     ],
   },
+  {
+    title: "The gate bearer",
+    line: "A giant at the bottom of the lake: old bones grown together with sunken wrecks, the beam of a gate for horns and a red lantern for a heart.",
+    rows: [
+      [
+        wide(
+          "gate-bearer",
+          "The gate bearer",
+          "A skeleton as tall as a tower rises out of the lake at night, the beam of a red gate as its horns, an anchor flying on its chain. Kuro-Oni stands before it and reaches up to its hips",
+        ),
+      ],
+      [
+        figure(
+          "gate-bearer-front",
+          "From the front",
+          "The gate bearer from the front: a dragon's skull under curved red horns, a black sail with a red sun on its back, a rope across its ribs",
+        ),
+        figure(
+          "gate-bearer-side",
+          "From the side",
+          "The gate bearer from the side: long jaws, red light between its ribs, one great hand of bone reaching down",
+        ),
+        figure(
+          "gate-bearer-head",
+          "Its head",
+          "The skull of the gate bearer up close, with narrow yellow eyes and open jaws",
+        ),
+      ],
+    ],
+  },
+  {
+    title: "Two more giants",
+    line: "Made for the same lake: one that fishes with a light, and one that was a swordsman.",
+    rows: [
+      [
+        wide(
+          "lure",
+          "The lure",
+          "A long skull with open jaws lies on the water, a glowing paper lantern hangs before it from a pole; Kuro-Oni raises its greatsword",
+        ),
+        wide(
+          "drowned-ronin",
+          "The drowned ronin",
+          "A giant skeleton under a pagoda roof, one hand on the grip of a sword longer than the gate is wide",
+        ),
+      ],
+      [
+        figure(
+          "lure-front",
+          "On four arms",
+          "The lure crawls on four arms of bone, a lit ship on its back",
+        ),
+        figure(
+          "lure-head",
+          "Its jaws",
+          "The skull of the lure up close, the red lantern behind its ribs",
+        ),
+        figure(
+          "drowned-ronin-front",
+          "About to draw",
+          "The drowned ronin bends over its sheathed sword, with black and red cloth hanging from its shoulders",
+        ),
+        figure(
+          "drowned-ronin-head",
+          "Under the roof",
+          "The skull of the drowned ronin under the tiles of its pagoda roof",
+        ),
+      ],
+    ],
+  },
 ];
