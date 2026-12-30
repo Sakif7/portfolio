@@ -8,6 +8,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 export const PACE = { walk: 1.75, run: 4.3, sprint: 6.6 };
+/** With the sword in his hand he is in a hurry. */
+const ARMED = { walk: 1.75, run: 4.6, sprint: 7.4 };
 const WIDTH = 0.24;
 /** No key is down. */
 const STILL = { x: 0, y: 0, pace: "walk" };
@@ -86,16 +88,17 @@ export class Mover {
         );
       }
     }
+    const pace = walker.out ? ARMED : PACE;
     if (wants) {
       const diff = wrap(view - Math.atan2(go.x, go.y) - this.yaw);
       const fast = clamp(this.speed / PACE.sprint, 0, 1);
       const rate = walker.airborne ? 2.2 : 12 - 7 * fast;
       this.yaw += clamp(diff * (1 - Math.exp(-dt * 12)), -rate * dt, rate * dt);
       const ahead = Math.cos(wrap(view - Math.atan2(go.x, go.y) - this.yaw));
-      goal = PACE[go.pace] * size * clamp(0.12 + 0.95 * ahead, 0.1, 1);
+      goal = pace[go.pace] * size * clamp(0.12 + 0.95 * ahead, 0.1, 1);
     }
     // he comes out of a dodge running
-    if (walker.dodging && size > 0.08) goal = PACE[go.pace] * size * 0.8;
+    if (walker.dodging && size > 0.08) goal = pace[go.pace] * size * 0.8;
     const lunge = this.strike(dt);
     const up = goal > this.speed;
     // out of a run a cut carries him on

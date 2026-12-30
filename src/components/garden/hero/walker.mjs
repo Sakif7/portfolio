@@ -23,13 +23,21 @@ const UP = new V(0, 1, 0);
 export const LEFT =
   /^(shoulderl|arm_\w+l$|forearm_\w+l$|handl$|(thumb|index|middle|ring|pinky)\w*l$)/;
 
-// The three gaits: the speed they were recorded at, metres in one loop of two
-// steps, and when in the loop his left and right foot come down.
-const GAITS = [
-  { name: "walk", speed: 1.8, stride: 1.62, falls: [0.8, 0.31] },
-  { name: "run", speed: 4.85, stride: 2.99, falls: [0.87, 0.41] },
-  { name: "sprint", speed: 7, stride: 3.5, falls: [0.93, 0.43] },
-];
+// The gaits: the speed they were made for, metres in one loop of two steps, and
+// when in the loop his left and right foot come down. With the sword out he
+// runs another way.
+const GAITS = {
+  "": [
+    { name: "walk", speed: 1.8, stride: 1.62, falls: [0.8, 0.31] },
+    { name: "run", speed: 4.85, stride: 2.99, falls: [0.87, 0.41] },
+    { name: "sprint", speed: 7, stride: 3.5, falls: [0.93, 0.43] },
+  ],
+  sword_: [
+    { name: "walk", speed: 1.8, stride: 1.62, falls: [0.8, 0.31] },
+    { name: "run", speed: 4.6, stride: 2.76, falls: [0.87, 0.41] },
+    { name: "sprint", speed: 7.4, stride: 3.55, falls: [0.93, 0.43] },
+  ],
+};
 
 // Moves that play through once. of, from, to: which part of whose clip it is.
 // bite: when the edge cuts. chain: from when the next cut may follow. free:
@@ -643,16 +651,25 @@ export class Walker {
   moving(t, dt, buf) {
     const v = this.speed;
     const idle = 1 - soft(v / 1.15);
-    let i = 0;
-    while (i < GAITS.length - 2 && v > GAITS[i + 1].speed) i++;
-    const [a, b] = [GAITS[i], GAITS[i + 1]];
-    const k = clamp((v - a.speed) / (b.speed - a.speed), 0, 1);
-    const slow = v < GAITS[0].speed ? 0.6 + 0.4 * (v / GAITS[0].speed) : 1;
-    const stride = (a.stride + (b.stride - a.stride) * k) * slow;
+    // (not while his arms are only bringing it home)
+    const armed = this.out && !this.once[this.arms?.name]?.arms;
+    this.carry = clamp(this.carry + (armed ? dt : -dt) / 0.35, 0, 1);
+    const sword = soft(this.carry);
+    const ways = Object.entries(GAITS).map(([set, all]) => {
+      let i = 0;
+      while (i < all.length - 2 && v > all[i + 1].speed) i++;
+      const [a, b] = [all[i], all[i + 1]];
+      const k = clamp((v - a.speed) / (b.speed - a.speed), 0, 1);
+      const slow = v < all[0].speed ? 0.6 + 0.4 * (v / all[0].speed) : 1;
+      const stride = (a.stride + (b.stride - a.stride) * k) * slow;
+      return { set, a, b, k, stride, share: set ? sword : 1 - sword };
+    });
+    const stride = ways.reduce((sum, w) => sum + w.stride * w.share, 0);
     const was = this.phase;
     this.phase = (this.phase + (v * dt) / stride) % 1;
     if (v > 0.5 && !this.act)
       for (const foot of [0, 1]) {
+        const { a, b, k } = ways[sword > 0.5 ? 1 : 0];
         const f = a.falls[foot] + (b.falls[foot] - a.falls[foot]) * k;
         const passed =
           was <= this.phase
@@ -666,10 +683,6 @@ export class Walker {
       this.mix(buf, this.one, w, start);
       start = false;
     };
-    // (not while his arms are only bringing it home)
-    const armed = this.out && !this.once[this.arms?.name]?.arms;
-    this.carry = clamp(this.carry + (armed ? dt : -dt) / 0.35, 0, 1);
-    const sword = soft(this.carry);
     if (idle > 0 && sword < 1) {
       this.life.update(t, dt);
       this.grab(this.one);
@@ -680,20 +693,14 @@ export class Walker {
       put(idle * sword);
     }
     if (idle < 1)
-      for (const [set, share] of [
-        ["", 1 - sword],
-        ["sword_", sword],
-      ])
+      for (const { set, a, b, k, share } of ways)
         for (const [g, w] of [
           [a, 1 - k],
           [b, k],
         ]) {
           if (share * w <= 0) continue;
-          this.read(
-            set + g.name,
-            this.phase * this.clips[g.name].sec,
-            this.one,
-          );
+          const name = set + g.name;
+          this.read(name, this.phase * this.clips[name].sec, this.one);
           put(share * w * (1 - idle));
         }
     this.settle(buf);
